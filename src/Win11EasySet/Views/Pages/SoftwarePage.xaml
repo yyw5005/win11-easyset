@@ -1,0 +1,91 @@
+<Page
+    x:Class="Win11EasySet.Views.Pages.SoftwarePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="clr-namespace:Win11EasySet.Controls"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Title="常用软件">
+    <StackPanel Style="{StaticResource PageContent}">
+        <c:PageHeader Glyph="&#xE719;" Subtitle="通过微软官方的 Windows 包管理器（winget）一键安装 / 卸载，安装包来自各软件官方源" Title="常用软件">
+            <ui:Button Click="OnRefresh" Content="重新检测">
+                <ui:Button.Icon>
+                    <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE72C;" />
+                </ui:Button.Icon>
+            </ui:Button>
+        </c:PageHeader>
+
+        <ui:InfoBar
+            x:Name="NoWingetBar"
+            Title="未检测到 winget"
+            Margin="0,0,0,16"
+            IsClosable="False"
+            IsOpen="False"
+            Message="需要先安装或更新 Microsoft Store 中的「应用安装程序（App Installer）」，安装后点击「重新检测」。"
+            Severity="Warning">
+            <ui:Button Margin="0,0,0,4" Appearance="Primary" Click="OnOpenStore" Content="打开 Microsoft Store 安装" />
+        </ui:InfoBar>
+
+        <TextBlock x:Name="StatusText" Margin="0,0,0,12" Style="{StaticResource CaptionText}" Text="正在检测已安装的软件…" />
+
+        <ItemsControl x:Name="Groups">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionTitle}" Margin="0,8,0,8" Text="{Binding Key}" />
+                        <ItemsControl ItemsSource="{Binding}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Margin="-4,0,-4,0" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border x:Name="Card" Width="296" Margin="4" Padding="16,12" Style="{StaticResource CardBorder}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <Border Width="40" Height="40" Background="{StaticResource BrandGradient}" CornerRadius="10">
+                                                <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" Foreground="White" Text="{Binding Initial}" />
+                                            </Border>
+                                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Style="{StaticResource CaptionText}" Text="{Binding Description}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            </StackPanel>
+                                            <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="0,12,0,0">
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <c:Pill HorizontalAlignment="Left" Text="{Binding StateText}" Tone="Neutral" x:Name="StatePill" />
+                                                    <TextBlock Margin="0,4,0,0" FontSize="11" Foreground="{DynamicResource TextFillColorTertiaryBrush}" MaxWidth="170" Text="{Binding Progress}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Progress}" />
+                                                </StackPanel>
+                                                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal">
+                                                    <ui:ProgressRing Width="16" Height="16" Margin="0,0,8,0" IsIndeterminate="True" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+                                                    <ui:Button x:Name="ActionButton" Click="OnAction" Content="安装" Appearance="Primary" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </Grid>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding Installed}" Value="True">
+                                            <Setter TargetName="ActionButton" Property="Content" Value="卸载" />
+                                            <Setter TargetName="ActionButton" Property="Appearance" Value="Secondary" />
+                                            <Setter TargetName="StatePill" Property="Tone" Value="Success" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                            <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                            <Setter TargetName="Card" Property="BorderThickness" Value="2" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</Page>

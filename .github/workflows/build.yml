@@ -1,0 +1,93 @@
+name: Build
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PROJECT: src/Win11EasySet/Win11EasySet.csproj
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Compute version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $v = "${{ github.ref_name }}".TrimStart('v')
+          } else {
+            $v = "1.0.0"
+          }
+          # 仅保留 主.次.修订 用于程序集版本
+          $core = ($v -split '[-+]')[0]
+          "version=$v" >> $env:GITHUB_OUTPUT
+          "core=$core" >> $env:GITHUB_OUTPUT
+
+      - name: Restore
+        run: dotnet restore ${{ env.PROJECT }} -r win-x64
+
+      - name: Build
+        run: dotnet build ${{ env.PROJECT }} -c Release -r win-x64 --no-restore -p:Version=${{ steps.ver.outputs.core }}
+
+      - name: Publish (single-file, self-contained)
+        run: >
+          dotnet publish ${{ env.PROJECT }} -c Release -r win-x64 --no-restore
+          -p:PublishSingleFile=true -p:SelfContained=true -p:PublishTrimmed=false
+          -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+          -p:Version=${{ steps.ver.outputs.core }}
+          -o publish
+
+      - name: Package zip + SHA256
+        id: pkg
+        shell: pwsh
+        run: |
+          $name = "Win11EasySet-v${{ steps.ver.outputs.version }}-win-x64"
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item publish/Win11EasySet.exe dist/
+          Copy-Item README.md, LICENSE, CHANGELOG.md dist/
+          Compress-Archive -Path dist/* -DestinationPath "$name.zip" -Force
+          $exeHash = (Get-FileHash dist/Win11EasySet.exe -Algorithm SHA256).Hash.ToLower()
+          $zipHash = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower()
+          "$zipHash  $name.zip`n$exeHash  Win11EasySet.exe" | Out-File -Encoding ascii "$name.sha256.txt"
+          Get-Content "$name.sha256.txt"
+          "name=$name" >> $env:GITHUB_OUTPUT
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.pkg.outputs.name }}
+          path: |
+            ${{ steps.pkg.outputs.name }}.zip
+            ${{ steps.pkg.outputs.name }}.sha256.txt
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Win11 EasySet ${{ github.ref_name }}
+          body_path: CHANGELOG.md
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: |
+            ${{ steps.pkg.outputs.name }}.zip
+            ${{ steps.pkg.outputs.name }}.sha256.txt
