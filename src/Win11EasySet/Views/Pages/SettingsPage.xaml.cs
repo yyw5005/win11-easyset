@@ -12,11 +12,11 @@ public sealed record LicenseInfo(string Name, string License, string Note);
 public partial class SettingsPage : Page
 {
     private bool _init = true;
-    private string? _releaseUrl;
 
     public SettingsPage()
     {
         InitializeComponent();
+        LoadUpdateOptions();
         var s = AppSettings.Current;
         Select(ThemeBox, s.Theme);
         Select(BackdropBox, s.Backdrop);
@@ -81,7 +81,7 @@ public partial class SettingsPage : Page
         var dlg = new SaveFileDialog
         {
             Title = "导出我的配置",
-            Filter = "Win11 EasySet 配置 (*.json)|*.json",
+            Filter = "Win11 轻松调优 配置 (*.json)|*.json",
             FileName = $"win11-easyset-{Environment.MachineName}-{DateTime.Now:yyyyMMdd}.json",
             InitialDirectory = AppInfo.ProfilesDir,
         };
@@ -100,7 +100,7 @@ public partial class SettingsPage : Page
         var dlg = new OpenFileDialog
         {
             Title = "导入配置",
-            Filter = "Win11 EasySet 配置 (*.json)|*.json|所有文件 (*.*)|*.*",
+            Filter = "Win11 轻松调优 配置 (*.json)|*.json|所有文件 (*.*)|*.*",
             InitialDirectory = AppInfo.ProfilesDir,
         };
         if (dlg.ShowDialog() != true) return;
@@ -116,6 +116,29 @@ public partial class SettingsPage : Page
 
     private async void OnRecommended(object sender, RoutedEventArgs e) => await Shell.ApplyRecommendedAsync();
 
+    private ReleaseInfo? _release;
+
+    private void LoadUpdateOptions()
+    {
+        AutoCheckBox.IsChecked = AppSettings.Current.AutoCheckUpdate;
+        AutoDownloadBox.IsChecked = AppSettings.Current.AutoDownloadUpdate;
+        TrayBox.IsChecked = AppSettings.Current.KeepInTray;
+        SkippedText.Text = string.IsNullOrEmpty(AppSettings.Current.SkippedVersion) ? "" : $"已跳过的版本：{AppSettings.Current.SkippedVersion}（手动检查时仍会显示）";
+    }
+
+    private void OnUpdateOptions(object sender, RoutedEventArgs e)
+    {
+        AppSettings.Current.AutoCheckUpdate = AutoCheckBox.IsChecked == true;
+        AppSettings.Current.AutoDownloadUpdate = AutoDownloadBox.IsChecked == true;
+        AppSettings.Current.Save();
+    }
+
+    private void OnTrayOption(object sender, RoutedEventArgs e)
+    {
+        AppSettings.Current.KeepInTray = TrayBox.IsChecked == true;
+        AppSettings.Current.Save();
+    }
+
     private async void OnCheckUpdate(object sender, RoutedEventArgs e)
     {
         UpdateRing.Visibility = Visibility.Visible;
@@ -123,12 +146,12 @@ public partial class SettingsPage : Page
         try
         {
             var r = await UpdateService.CheckAsync();
+            _release = r;
             if (r.IsNewer)
             {
                 UpdateText.Text = $"发现新版本 {r.Tag}";
-                _releaseUrl = r.Url;
                 DownloadButton.Visibility = Visibility.Visible;
-                Shell.Toast.Info("检查更新", $"发现新版本 {r.Tag}", "前往下载", () => { ProcessRunner.ShellOpen(r.Url); return Task.CompletedTask; });
+                await UpdateService.PromptAsync(r);
             }
             else
             {
@@ -142,9 +165,15 @@ public partial class SettingsPage : Page
         finally
         {
             UpdateRing.Visibility = Visibility.Collapsed;
+            LoadUpdateOptions();
         }
     }
 
-    private void OnDownload(object sender, RoutedEventArgs e) => ProcessRunner.ShellOpen(_releaseUrl ?? AppInfo.ReleasesUrl);
+    private async void OnDownload(object sender, RoutedEventArgs e)
+    {
+        if (_release != null) await UpdateService.PromptAsync(_release);
+        else ProcessRunner.ShellOpen(AppInfo.ReleasesUrl);
+    }
+
     private void OnOpenDataDir(object sender, RoutedEventArgs e) => ProcessRunner.ShellOpen(AppInfo.DataDir);
 }

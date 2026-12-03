@@ -12,6 +12,17 @@ public sealed class AppSettings
     public bool NavPaneOpen { get; set; } = true;
     public Dictionary<string, string> PowerPlanGuids { get; set; } = new();
 
+    // v1.1：任务栏效果
+    public string TaskbarMode { get; set; } = "Default";   // Default | Clear | Acrylic | Blur | Tinted
+    public uint TaskbarColor { get; set; } = 0x40000000;    // ARGB，默认 25% 不透明黑色
+    /// <summary>关闭主窗口时最小化到托盘（任务栏效果运行时总是如此）。</summary>
+    public bool KeepInTray { get; set; }
+
+    // v1.1：自动更新
+    public bool AutoCheckUpdate { get; set; } = true;
+    public bool AutoDownloadUpdate { get; set; }
+    public string SkippedVersion { get; set; } = "";
+
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     private static AppSettings? _current;
     public static AppSettings Current => _current ??= Load();

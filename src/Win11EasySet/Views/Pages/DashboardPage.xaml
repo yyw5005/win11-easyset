@@ -372,13 +372,13 @@
             <StackPanel>
                 <TextBlock Margin="0,0,0,8" Style="{StaticResource SectionTitle}" Text="快捷操作" />
                 <UniformGrid Margin="-4,0,-4,0" Columns="2">
-                    <ui:CardAction Margin="4" Click="OnNavClick" Tag="cleanup">
+                    <ui:CardAction Margin="4" Click="OnNavClick" Tag="health">
                         <ui:CardAction.Icon>
-                            <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xEA99;" />
+                            <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE95E;" />
                         </ui:CardAction.Icon>
                         <StackPanel>
-                            <TextBlock FontWeight="SemiBold" Text="磁盘清理" />
-                            <TextBlock Style="{StaticResource CaptionText}" Text="扫描可释放空间" />
+                            <TextBlock FontWeight="SemiBold" Text="一键体检" />
+                            <TextBlock Style="{StaticResource CaptionText}" Text="评分并一键修复" />
                         </StackPanel>
                     </ui:CardAction>
                     <ui:CardAction Margin="4" Click="OnNavClick" Tag="startup">
@@ -390,31 +390,31 @@
                             <TextBlock Style="{StaticResource CaptionText}" Text="加快开机速度" />
                         </StackPanel>
                     </ui:CardAction>
-                    <ui:CardAction Margin="4" Click="OnNavClick" Tag="services">
+                    <ui:CardAction Margin="4" Click="OnNavClick" Tag="uninstall">
                         <ui:CardAction.Icon>
-                            <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE912;" />
+                            <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE74D;" />
                         </ui:CardAction.Icon>
                         <StackPanel>
-                            <TextBlock FontWeight="SemiBold" Text="服务优化" />
-                            <TextBlock Style="{StaticResource CaptionText}" Text="关闭不需要的服务" />
+                            <TextBlock FontWeight="SemiBold" Text="软件卸载" />
+                            <TextBlock Style="{StaticResource CaptionText}" Text="卸载并清理残留" />
                         </StackPanel>
                     </ui:CardAction>
-                    <ui:CardAction Margin="4" Click="OnNavClick" Tag="apps">
+                    <ui:CardAction Margin="4" Click="OnNavClick" Tag="maintenance">
                         <ui:CardAction.Icon>
-                            <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE7B8;" />
+                            <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE90F;" />
                         </ui:CardAction.Icon>
                         <StackPanel>
-                            <TextBlock FontWeight="SemiBold" Text="预装应用" />
-                            <TextBlock Style="{StaticResource CaptionText}" Text="批量卸载自带应用" />
+                            <TextBlock FontWeight="SemiBold" Text="系统维护" />
+                            <TextBlock Style="{StaticResource CaptionText}" Text="系统修复 / 驱动 / 组件清理" />
                         </StackPanel>
                     </ui:CardAction>
-                    <ui:CardAction Margin="4" Click="OnNavClick" Tag="network">
+                    <ui:CardAction Margin="4" Click="OnNavClick" Tag="nettest">
                         <ui:CardAction.Icon>
-                            <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE968;" />
+                            <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xEC4A;" />
                         </ui:CardAction.Icon>
                         <StackPanel>
-                            <TextBlock FontWeight="SemiBold" Text="网络工具" />
-                            <TextBlock Style="{StaticResource CaptionText}" Text="DNS / hosts / 网络重置" />
+                            <TextBlock FontWeight="SemiBold" Text="测速与 IP" />
+                            <TextBlock Style="{StaticResource CaptionText}" Text="网速 / 延迟 / 纯净度" />
                         </StackPanel>
                     </ui:CardAction>
                     <ui:CardAction Margin="4" Click="OnRestartExplorerClick">

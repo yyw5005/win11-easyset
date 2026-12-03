@@ -54,7 +54,19 @@ public static class SearchIndex
 
         (string Title, string Glyph, Type Page, string Extra)[] pages =
         {
-            ("系统概览", Glyphs.Home, typeof(DashboardPage), "首页 仪表盘 cpu 内存 显卡 激活"),
+            ("首页", Glyphs.Home, typeof(DashboardPage), "系统概览 仪表盘 cpu 内存 显卡 激活"),
+            ("一键体检", Glyphs.Health, typeof(HealthCheckPage), "体检 评分 一键修复 健康 安全检查"),
+            ("任务栏透明", Glyphs.Color, typeof(TaskbarEffectPage), "透明 亚克力 毛玻璃 translucenttb taskbar"),
+            ("软件卸载", Glyphs.Delete, typeof(UninstallPage), "卸载 残留 强制删除 uninstall 程序和功能"),
+            ("系统维护", Glyphs.Repair, typeof(MaintenancePage), "dism sfc winsxs 组件存储 驱动 备份 更新 休眠 虚拟内存 页面文件"),
+            ("弹窗与广告", Glyphs.Megaphone, typeof(AdBlockPage), "广告 弹窗 推荐 通知 默认浏览器 拦截"),
+            ("磁盘与分区", Glyphs.HardDrive, typeof(DisksPage), "硬盘 smart 健康 温度 分区 通电时间"),
+            ("空间分析", Glyphs.Sort, typeof(SpaceAnalyzerPage), "大文件 文件夹大小 占用 c盘满了"),
+            ("重复文件", Glyphs.Copy, typeof(DuplicatesPage), "重复 相同文件 查重"),
+            ("文件粉碎", Glyphs.Delete, typeof(ShredderPage), "粉碎 彻底删除 shred"),
+            ("连接监控", Glyphs.Link, typeof(NetMonitorPage), "网络连接 端口 netstat 流量 进程联网"),
+            ("测速与 IP 检测", Glyphs.Speed, typeof(NetTestPage), "测速 网速 ping 延迟 ip 纯净度 代理 chatgpt 连通性"),
+            ("硬件信息", Glyphs.Cpu, typeof(HardwarePage), "cpu 显卡 内存条 主板 温度 电池 bios"),
             ("资源管理器", Glyphs.Folder, typeof(ExplorerPage), "explorer"),
             ("任务栏与开始", Glyphs.TaskView, typeof(TaskbarPage), "taskbar start"),
             ("外观", Glyphs.Personalize, typeof(AppearancePage), "主题 深色"),
@@ -67,10 +79,10 @@ public static class SearchIndex
             ("启动项管理", Glyphs.PowerButton, typeof(StartupPage), "开机启动 自启动 startup run"),
             ("服务优化", Glyphs.Manage, typeof(ServicesPage), "services"),
             ("预装应用卸载", Glyphs.Package, typeof(AppsPage), "appx uwp 卸载 自带应用"),
-            ("常用软件", Glyphs.Shop, typeof(SoftwarePage), "winget 安装软件"),
+            ("装机必备", Glyphs.Shop, typeof(SoftwarePage), "常用软件 winget 安装软件 开源软件 更新软件"),
             ("磁盘清理", Glyphs.Broom, typeof(CleanupPage), "垃圾 清理 c盘 空间"),
             ("网络工具", Glyphs.Network, typeof(NetworkPage), "dns hosts winsock"),
-            ("工具箱", Glyphs.Repair, typeof(ToolboxPage), "tools"),
+            ("常用工具", Glyphs.Repair, typeof(ToolboxPage), "工具箱 tools"),
             ("操作历史", Glyphs.History, typeof(HistoryPage), "撤销 回滚 日志 log"),
             ("设置与关于", Glyphs.Settings, typeof(SettingsPage), "主题 更新 导出 导入 配置 许可"),
         };
@@ -84,11 +96,11 @@ public static class SearchIndex
             list.Add(new SearchItem { Title = s.Title, Subtitle = "服务优化 · " + s.Name, Glyph = Glyphs.Manage, Extra = s.Name, Execute = () => Shell.Navigate(typeof(ServicesPage), s.Name) });
 
         foreach (var sw in WingetService.Catalog)
-            list.Add(new SearchItem { Title = sw.Name, Subtitle = "常用软件 · " + sw.Description, Glyph = Glyphs.Download, Extra = sw.Id, Execute = () => Shell.Navigate(typeof(SoftwarePage), sw.Id) });
+            list.Add(new SearchItem { Title = sw.Name, Subtitle = "装机必备 · " + sw.Description, Glyph = Glyphs.Download, Extra = sw.Id, Execute = () => Shell.Navigate(typeof(SoftwarePage), sw.Id) });
 
         list.Add(new SearchItem { Title = "推荐方案（一键优化）", Subtitle = "只包含安全项，先显示对比清单", Glyph = Glyphs.Lightbulb, Extra = "优化 推荐", Execute = () => _ = Shell.ApplyRecommendedAsync() });
         list.Add(new SearchItem { Title = "创建系统还原点", Subtitle = "修改前的完整系统备份", Glyph = Glyphs.UpdateRestore, Extra = "备份 还原", Execute = () => _ = Shell.CreateRestorePointAsync() });
-        list.Add(new SearchItem { Title = "刷新 DNS 缓存", Subtitle = "网络工具 · ipconfig /flushdns", Glyph = Glyphs.Network, Extra = "flushdns", Execute = () => Shell.Navigate(typeof(NetworkPage)) });
+        list.Add(new SearchItem { Title = "刷新 DNS 缓存", Subtitle = "网络工具 · 清除 DNS（域名解析）缓存", Glyph = Glyphs.Network, Extra = "flushdns", Execute = () => Shell.Navigate(typeof(NetworkPage)) });
         list.Add(new SearchItem { Title = "编辑 hosts 文件", Subtitle = "网络工具 · 以管理员身份用记事本打开", Glyph = Glyphs.Edit, Extra = "hosts", Execute = () => Shell.Navigate(typeof(NetworkPage), "hosts") });
         list.Add(new SearchItem { Title = "浏览器强制深色网页", Subtitle = "工具箱 · Edge / Chrome flags 指引", Glyph = Glyphs.Brightness, Extra = "dark mode flags 夜间", Execute = () => Shell.Navigate(typeof(ToolboxPage), "darkweb") });
         return list;

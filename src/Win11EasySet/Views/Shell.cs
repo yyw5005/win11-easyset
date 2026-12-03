@@ -127,7 +127,7 @@ public static class Shell
         if (AppSettings.Current.RestorePointBeforeBatch)
         {
             Toast.Info(title, "正在创建系统还原点，请稍候…");
-            try { await SystemActions.CreateRestorePointAsync($"Win11 EasySet：{title}前"); }
+            try { await SystemActions.CreateRestorePointAsync($"Win11 轻松调优：{title}前"); }
             catch (Exception e) { Toast.Warning("还原点", e.Message + "\n将继续应用（注册表备份与操作历史不受影响）。"); }
         }
 

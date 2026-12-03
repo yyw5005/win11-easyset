@@ -35,9 +35,10 @@ jobs:
           if ("${{ github.ref_type }}" -eq "tag") {
             $v = "${{ github.ref_name }}".TrimStart('v')
           } else {
-            $v = "1.0.0"
+            $v = "1.1.0"
           }
           # 仅保留 主.次.修订 用于程序集版本
+          # 注意：发布文件名 Win11EasySet-v{版本}-win-x64.zip / .sha256.txt 是程序内自动更新的约定，请勿修改
           $core = ($v -split '[-+]')[0]
           "version=$v" >> $env:GITHUB_OUTPUT
           "core=$core" >> $env:GITHUB_OUTPUT
@@ -80,12 +81,24 @@ jobs:
             ${{ steps.pkg.outputs.name }}.sha256.txt
           if-no-files-found: error
 
+      - name: Release notes (this version only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          $text = Get-Content CHANGELOG.md -Raw -Encoding UTF8
+          $m = [regex]::Match($text, "(?ms)^## v$([regex]::Escape($v))\b.*?(?=^## |\z)")
+          $body = if ($m.Success) { $m.Value.Trim() } else { $text }
+          $body += "`n`n---`n下载 ``Win11EasySet-v$v-win-x64.zip``，解压后右键「以管理员身份运行」。可用同名 ``.sha256.txt`` 校验文件完整性。"
+          Set-Content -Path release-notes.md -Value $body -Encoding UTF8
+          Get-Content release-notes.md
+
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          name: Win11 EasySet ${{ github.ref_name }}
-          body_path: CHANGELOG.md
+          name: Win11 轻松调优 ${{ github.ref_name }}
+          body_path: release-notes.md
           draft: false
           prerelease: ${{ contains(github.ref_name, '-') }}
           files: |

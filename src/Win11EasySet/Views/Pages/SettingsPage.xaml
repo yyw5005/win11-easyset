@@ -106,10 +106,21 @@
             </ui:CardControl.Header>
             <StackPanel Orientation="Horizontal">
                 <ui:ProgressRing x:Name="UpdateRing" Width="16" Height="16" Margin="0,0,12,0" IsIndeterminate="True" Visibility="Collapsed" />
-                <ui:Button x:Name="DownloadButton" Margin="0,0,8,0" Appearance="Primary" Click="OnDownload" Content="前往下载" Visibility="Collapsed" />
+                <ui:Button x:Name="DownloadButton" Margin="0,0,8,0" Appearance="Primary" Click="OnDownload" Content="查看并更新" Visibility="Collapsed" />
                 <ui:Button Click="OnCheckUpdate" Content="检查更新" />
             </StackPanel>
         </ui:CardControl>
+        <Border Margin="0,4,0,0" Padding="16,12" Style="{StaticResource CardBorder}">
+            <StackPanel>
+                <CheckBox x:Name="AutoCheckBox" Click="OnUpdateOptions" Content="启动时自动检查更新" />
+                <CheckBox x:Name="AutoDownloadBox" Margin="0,4,0,0" Click="OnUpdateOptions" Content="有新版本时自动在后台下载（安装前仍会询问）" />
+                <TextBlock x:Name="SkippedText" Margin="0,4,0,0" Style="{StaticResource CaptionText}" />
+                <TextBlock Margin="0,4,0,0" Style="{StaticResource CaptionText}" Text="更新包从 GitHub Releases 下载，安装前会用发布页提供的 SHA-256 校验文件核对，不一致则拒绝安装；旧版本会备份为 .bak。" />
+            </StackPanel>
+        </Border>
+        <Border Margin="0,4,0,0" Padding="16,12" Style="{StaticResource CardBorder}">
+            <CheckBox x:Name="TrayBox" Click="OnTrayOption" Content="关闭主窗口时最小化到托盘（不退出程序）" />
+        </Border>
 
         <TextBlock Style="{StaticResource SectionTitle}" Text="关于" />
         <Border Style="{StaticResource CardBorder}">
@@ -120,7 +131,7 @@
                 </Grid.ColumnDefinitions>
                 <Image Width="72" Height="72" VerticalAlignment="Top" Source="pack://application:,,,/Assets/app-256.png" />
                 <StackPanel Grid.Column="1" Margin="20,0,0,0">
-                    <TextBlock FontSize="20" FontWeight="SemiBold" Text="Win11 EasySet" />
+                    <TextBlock FontSize="20" FontWeight="SemiBold" Text="Win11 轻松调优（Win11 EasySet）" />
                     <TextBlock x:Name="AboutVersion" Margin="0,2,0,0" Style="{StaticResource CaptionText}" />
                     <TextBlock Margin="0,8,0,0" Style="{StaticResource BodyText}" Text="原创、开源、免费的 Windows 11 系统设置与调优工具。所有修改均可预览、备份与撤销。" />
                     <WrapPanel Margin="0,8,0,0">

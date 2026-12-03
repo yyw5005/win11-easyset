@@ -37,7 +37,10 @@ public sealed partial class HistoryEntry : ObservableObject
         "registry" => "注册表",
         "service" => "服务",
         "task" => "计划任务",
-        "dns" => "DNS",
+        "dns" => "DNS（域名解析）",
+        "oneway" => "记录",
+        "power" => "电源",
+        "taskbar" => "任务栏",
         _ => Kind,
     };
 }

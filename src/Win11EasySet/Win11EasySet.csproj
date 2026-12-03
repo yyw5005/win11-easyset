@@ -14,8 +14,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
 
-    <Version>1.0.0</Version>
-    <Product>Win11 EasySet</Product>
+    <Version>1.1.0</Version>
+    <Product>Win11 轻松调优</Product>
     <Company>yyw5005</Company>
     <Authors>yyw5005</Authors>
     <Copyright>Copyright © 2026 yyw5005. MIT License.</Copyright>

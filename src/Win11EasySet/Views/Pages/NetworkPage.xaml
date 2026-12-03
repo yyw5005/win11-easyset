@@ -6,7 +6,7 @@
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Title="网络工具">
     <StackPanel Style="{StaticResource PageContent}">
-        <c:PageHeader Glyph="&#xE968;" Subtitle="刷新 DNS、网络重置、一键切换 DNS 并测速、hosts 管理" Title="网络工具" />
+        <c:PageHeader Glyph="&#xE968;" Subtitle="刷新 DNS（域名解析）缓存、网络重置、切换 DNS 并测速、hosts 管理" Title="网络工具" />
 
         <TextBlock Margin="0,0,0,8" Style="{StaticResource SectionTitle}" Text="网络修复" />
         <UniformGrid Margin="-4,0,-4,0" Columns="4">
@@ -33,7 +33,7 @@
                     <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE90F;" />
                 </ui:CardAction.Icon>
                 <StackPanel>
-                    <TextBlock FontWeight="SemiBold" Text="重置 Winsock" />
+                    <TextBlock FontWeight="SemiBold" Text="重置 Winsock（网络套接字）" />
                     <TextBlock Style="{StaticResource CaptionText}" Text="修复 LSP 损坏，需重启" />
                 </StackPanel>
             </ui:CardAction>
@@ -42,14 +42,14 @@
                     <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE839;" />
                 </ui:CardAction.Icon>
                 <StackPanel>
-                    <TextBlock FontWeight="SemiBold" Text="重置 TCP/IP" />
+                    <TextBlock FontWeight="SemiBold" Text="重置 TCP/IP 协议栈" />
                     <TextBlock Style="{StaticResource CaptionText}" Text="恢复协议栈，需重启" />
                 </StackPanel>
             </ui:CardAction>
         </UniformGrid>
 
         <Grid Margin="0,24,0,8">
-            <TextBlock Margin="0" VerticalAlignment="Center" Style="{StaticResource SectionTitle}" Text="切换 DNS" />
+            <TextBlock Margin="0" VerticalAlignment="Center" Style="{StaticResource SectionTitle}" Text="切换 DNS（域名解析服务器）" />
             <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
                 <ComboBox x:Name="AdapterBox" MinWidth="260" Margin="0,0,8,0" DisplayMemberPath="Display" SelectionChanged="OnAdapterChanged" />
                 <ui:Button Click="OnMeasureAll" Content="全部测速">
@@ -94,7 +94,7 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <TextBlock Style="{StaticResource SectionTitle}" Text="hosts 文件" />
+        <TextBlock Style="{StaticResource SectionTitle}" Text="hosts 文件（本机域名映射）" />
         <Border x:Name="HostsCard" Style="{StaticResource CardBorder}">
             <Grid>
                 <Grid.ColumnDefinitions>

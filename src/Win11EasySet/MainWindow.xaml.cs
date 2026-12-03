@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Threading;
 using Win11EasySet.Core;
+using Win11EasySet.Services;
 using Win11EasySet.Views;
 using Win11EasySet.Views.Pages;
 using Wpf.Ui.Abstractions;
@@ -43,6 +44,24 @@ public partial class MainWindow : FluentWindow
             if (e.NewSize.Width < 1100 && RootNavigation.IsPaneOpen) RootNavigation.IsPaneOpen = false;
             else if (e.NewSize.Width >= 1100 && e.PreviousSize.Width < 1100 && AppSettings.Current.NavPaneOpen) RootNavigation.IsPaneOpen = true;
         };
+    }
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        // 任务栏效果需要本程序保持运行：关闭窗口时缩到托盘
+        if (!App.Exiting && (TaskbarService.IsRunning || AppSettings.Current.KeepInTray))
+        {
+            e.Cancel = true;
+            Hide();
+            TrayIcon.Show();
+            return;
+        }
+        if (!App.Exiting)
+        {
+            try { if (TaskbarService.IsRunning) TaskbarService.Stop(); } catch { }
+            TrayIcon.Hide();
+        }
+        base.OnClosing(e);
     }
 
     private async void OnRestorePointClick(object sender, RoutedEventArgs e) => await Shell.CreateRestorePointAsync();

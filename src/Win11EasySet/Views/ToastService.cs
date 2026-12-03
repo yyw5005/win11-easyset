@@ -15,6 +15,9 @@ public sealed class ToastService
 
     public void Attach(Panel host) => _host = host;
 
+    /// <summary>简短的成功提示（供控件内部使用）。</summary>
+    public static void Quick(string message) => Shell.Toast.Success("提示", message);
+
     public void Success(string title, string message, string? actionText = null, Func<Task>? action = null) =>
         Show(title, message, InfoBarSeverity.Success, actionText, action);
 

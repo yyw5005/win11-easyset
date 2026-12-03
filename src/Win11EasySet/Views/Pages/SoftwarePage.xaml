@@ -6,8 +6,8 @@
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Title="常用软件">
     <StackPanel Style="{StaticResource PageContent}">
-        <c:PageHeader Glyph="&#xE719;" Subtitle="通过微软官方的 Windows 包管理器（winget）一键安装 / 卸载，安装包来自各软件官方源" Title="常用软件">
-            <ui:Button Click="OnRefresh" Content="重新检测">
+        <c:PageHeader Glyph="&#xE719;" Subtitle="通过微软官方的 Windows 包管理器（winget）一键安装、更新、卸载，以开源软件为主，安装包来自各软件官方源" Title="装机必备">
+            <ui:Button Click="OnRefresh" Content="检测安装与更新">
                 <ui:Button.Icon>
                     <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE72C;" />
                 </ui:Button.Icon>
@@ -25,7 +25,41 @@
             <ui:Button Margin="0,0,0,4" Appearance="Primary" Click="OnOpenStore" Content="打开 Microsoft Store 安装" />
         </ui:InfoBar>
 
-        <TextBlock x:Name="StatusText" Margin="0,0,0,12" Style="{StaticResource CaptionText}" Text="正在检测已安装的软件…" />
+        <Grid Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ui:TextBox x:Name="FilterBox" PlaceholderText="搜索软件名称或说明（支持拼音首字母）…" TextChanged="OnFilter">
+                <ui:TextBox.Icon>
+                    <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE721;" />
+                </ui:TextBox.Icon>
+            </ui:TextBox>
+            <ComboBox x:Name="CategoryBox" Grid.Column="1" MinWidth="140" Margin="8,0,0,0" SelectionChanged="OnFilter" />
+            <ComboBox x:Name="ScopeBox" Grid.Column="2" MinWidth="140" Margin="8,0,0,0" SelectionChanged="OnFilter">
+                <ComboBoxItem Content="全部软件" IsSelected="True" />
+                <ComboBoxItem Content="只看开源" />
+                <ComboBoxItem Content="已安装" />
+                <ComboBoxItem Content="有可用更新" />
+                <ComboBoxItem Content="未安装" />
+            </ComboBox>
+        </Grid>
+
+        <Border Margin="0,0,0,12" Padding="16,10" Style="{StaticResource CardBorder}">
+            <Grid>
+                <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
+                    <TextBlock x:Name="StatusText" VerticalAlignment="Center" Style="{StaticResource CaptionText}" Text="点击「检测安装与更新」读取本机状态" />
+                </StackPanel>
+                <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                    <TextBlock x:Name="SelectedText" Margin="0,0,12,0" VerticalAlignment="Center" Style="{StaticResource CaptionText}" />
+                    <ui:Button x:Name="BatchInstallButton" Margin="0,0,8,0" Appearance="Primary" Click="OnBatchInstall" Content="安装勾选的软件" IsEnabled="False" />
+                    <ui:Button x:Name="UpdateAllButton" Click="OnUpdateAll" Content="一键更新全部" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <c:OperationConsole x:Name="Console" ConsoleHeight="180" />
 
         <ItemsControl x:Name="Groups">
             <ItemsControl.ItemTemplate>
@@ -50,12 +84,19 @@
                                                 <RowDefinition Height="Auto" />
                                                 <RowDefinition Height="Auto" />
                                             </Grid.RowDefinitions>
+                                            <Grid>
                                             <Border Width="40" Height="40" Background="{StaticResource BrandGradient}" CornerRadius="10">
                                                 <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" Foreground="White" Text="{Binding Initial}" />
                                             </Border>
+                                            <CheckBox MinWidth="0" Margin="-6,-6,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Click="OnCheck" IsChecked="{Binding IsChecked, Mode=TwoWay}" ToolTip="勾选后可批量安装" />
+                                            </Grid>
                                             <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                                                <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Style="{StaticResource CaptionText}" Text="{Binding Description}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock MaxWidth="150" FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                                    <c:Pill x:Name="LicensePill" Margin="6,0,0,0" Text="开源" Tone="Success" />
+                                                </StackPanel>
+                                                <TextBlock Style="{StaticResource CaptionText}" Text="{Binding Description}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Description}" />
+                                                <ui:HyperlinkButton Padding="0" Click="OnHomepage" Content="项目主页" FontSize="11" />
                                             </StackPanel>
                                             <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="0,12,0,0">
                                                 <StackPanel VerticalAlignment="Center">
@@ -74,6 +115,15 @@
                                             <Setter TargetName="ActionButton" Property="Content" Value="卸载" />
                                             <Setter TargetName="ActionButton" Property="Appearance" Value="Secondary" />
                                             <Setter TargetName="StatePill" Property="Tone" Value="Success" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsOpenSource}" Value="False">
+                                            <Setter TargetName="LicensePill" Property="Text" Value="免费非开源" />
+                                            <Setter TargetName="LicensePill" Property="Tone" Value="Neutral" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding HasUpdate}" Value="True">
+                                            <Setter TargetName="ActionButton" Property="Content" Value="更新" />
+                                            <Setter TargetName="ActionButton" Property="Appearance" Value="Primary" />
+                                            <Setter TargetName="StatePill" Property="Tone" Value="Caution" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                             <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />

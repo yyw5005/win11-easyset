@@ -58,7 +58,7 @@ public partial class DashboardPage : Page
             MachineText.Text = $"{s.ComputerName} · {s.UserName}";
             CpuNameText.Text = s.CpuName;
             CpuCoresText.Text = s.CpuCores;
-            GpuNameText.Text = s.Gpus.FirstOrDefault() ?? "—";
+            GpuNameText.Text = s.Gpus.FirstOrDefault() ?? "无法读取";
             MemTotalText.Text = $"共 {SystemInfoService.FormatBytes(s.TotalMemory)}";
 
             InfoList.ItemsSource = new List<InfoRow>
@@ -66,7 +66,7 @@ public partial class DashboardPage : Page
                 new("处理器", s.CpuName),
                 new("显卡", string.Join(" / ", s.Gpus)),
                 new("内存", SystemInfoService.FormatBytes(s.TotalMemory)),
-                new("主板", string.IsNullOrWhiteSpace(s.Board) ? "—" : s.Board),
+                new("主板", string.IsNullOrWhiteSpace(s.Board) ? "无法读取" : s.Board),
                 new("系统", $"{s.OsName} {s.DisplayVersion}"),
                 new("内部版本", s.Build),
                 new("计算机名", s.ComputerName),
@@ -115,17 +115,20 @@ public partial class DashboardPage : Page
             {
                 GpuRing.Value = g;
                 GpuRing.Label = null;
+                GpuSubText.Text = "3D 引擎占用（性能计数器实测）";
             }
             else
             {
+                GpuRing.Value = 0;
                 GpuRing.Label = "—";
+                GpuSubText.Text = _info.GpuUnavailable ? "无法读取（本机未提供 GPU 性能计数器）" : "正在读取…";
             }
             NetDownText.Text = SystemInfoService.FormatBytes(s.NetDownBps) + "/s";
             NetUpText.Text = "上传 " + SystemInfoService.FormatBytes(s.NetUpBps) + "/s";
 
             Push(_cpu, s.Cpu);
             Push(_mem, s.Memory);
-            Push(_gpu, s.Gpu ?? 0);
+            if (s.Gpu is { } gv) Push(_gpu, gv);
             Push(_net, s.NetDownBps + s.NetUpBps);
             CpuSpark.Values = _cpu.ToArray();
             MemSpark.Values = _mem.ToArray();
@@ -183,6 +186,10 @@ public partial class DashboardPage : Page
         var page = tag switch
         {
             "cleanup" => typeof(CleanupPage),
+            "health" => typeof(HealthCheckPage),
+            "uninstall" => typeof(UninstallPage),
+            "maintenance" => typeof(MaintenancePage),
+            "nettest" => typeof(NetTestPage),
             "startup" => typeof(StartupPage),
             "services" => typeof(ServicesPage),
             "apps" => typeof(AppsPage),

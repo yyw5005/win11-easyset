@@ -33,6 +33,7 @@ public partial class App : Application
         StartupService.EnsureRegistered();
         ServiceOptimizer.EnsureRegistered();
         NetworkService.EnsureRegistered();
+        HistoryService.RegisterUndo("oneway", _ => throw new FriendlyException("该操作不可自动撤销（如卸载软件、删除文件），此记录仅供查看。移入回收站的文件可在回收站中还原。"));
 
         ApplyTheme(AppSettings.Current.Theme);
 
@@ -40,9 +41,38 @@ public partial class App : Application
             Logger.Warn("当前未以管理员身份运行，修改系统级设置会失败。");
 
         Logger.Info($"{AppInfo.AppName} {AppInfo.VersionText} 启动，系统内部版本 {SystemActions.OsBuild}");
+        MaintenanceService.EnsureRegistered();
         var window = new MainWindow();
         MainWindow = window;
-        window.Show();
+        StartInTray = e.Args.Any(a => string.Equals(a, "--tray", StringComparison.OrdinalIgnoreCase));
+        if (AppSettings.Current.TaskbarMode != nameof(TaskbarMode.Default))
+        {
+            try { TaskbarService.Start(); TrayIcon.Show(); }
+            catch (Exception ex) { Logger.Warn("启动任务栏效果失败：" + ex.Message); }
+        }
+        if (StartInTray) TrayIcon.Show();
+        else window.Show();
+        if (AppSettings.Current.AutoCheckUpdate) _ = UpdateService.BackgroundCheckAsync();
+    }
+
+    /// <summary>以 --tray 参数启动（开机自启）：只显示托盘图标，不打开主窗口。</summary>
+    public static bool StartInTray { get; private set; }
+
+    /// <summary>用户真正要退出（而不是关闭到托盘）。</summary>
+    public static bool Exiting { get; private set; }
+
+    public static void ExitApp()
+    {
+        Exiting = true;
+        try { if (TaskbarService.IsRunning) TaskbarService.Stop(); } catch { }
+        TrayIcon.Hide();
+        Current.Shutdown();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        TrayIcon.Hide();
+        base.OnExit(e);
     }
 
     public static WindowBackdropType Backdrop => AppSettings.Current.Backdrop switch

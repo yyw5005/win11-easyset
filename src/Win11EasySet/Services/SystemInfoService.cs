@@ -70,9 +70,9 @@ public sealed class SystemInfoService : IDisposable
             DisplayVersion = RegistryHelper.GetString(Cv, "DisplayVersion") ?? "",
             Build = ubr != null ? $"{build}.{ubr}" : build,
             Edition = RegistryHelper.GetString(Cv, "EditionID") ?? "",
-            CpuName = (RegistryHelper.GetString(@"HKLM\HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString") ?? "未知处理器").Trim(),
+            CpuName = (RegistryHelper.GetString(@"HKLM\HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString") ?? "无法读取").Trim(),
             CpuCores = cores > 0 ? $"{cores} 核 {Environment.ProcessorCount} 线程" : $"{Environment.ProcessorCount} 线程",
-            Gpus = gpus.Count > 0 ? gpus : new List<string> { "未识别到显卡" },
+            Gpus = gpus.Count > 0 ? gpus : new List<string> { "无法读取" },
             TotalMemory = mem.ullTotalPhys,
             Board = board == null ? "" : $"{board.GetValueOrDefault("Manufacturer")} {board.GetValueOrDefault("Product")}".Trim(),
             InstallDate = installUnix is { } u and > 0 ? DateTimeOffset.FromUnixTimeSeconds((uint)u).LocalDateTime.ToString("yyyy-MM-dd") : "",
@@ -194,6 +194,9 @@ public sealed class SystemInfoService : IDisposable
             return null;
         }
     }
+
+    /// <summary>本机没有「GPU Engine」性能计数器（无法读取 GPU 占用）。</summary>
+    public bool GpuUnavailable => _gpuUnavailable;
 
     public void Dispose() => _gpuCounters?.ForEach(c => c.Dispose());
 

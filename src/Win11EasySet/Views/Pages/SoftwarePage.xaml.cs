@@ -1,17 +1,22 @@
 using System.Windows;
 using System.Windows.Controls;
+using Win11EasySet.Core;
 using Win11EasySet.Services;
 
 namespace Win11EasySet.Views.Pages;
 
 public partial class SoftwarePage : Page, IRefreshable, IHighlightable
 {
-    private bool _loaded;
+    private bool _loaded, _busy;
 
     public SoftwarePage()
     {
         InitializeComponent();
-        Groups.ItemsSource = WingetService.Catalog.GroupBy(s => s.Category).ToList();
+        CategoryBox.Items.Add("全部分类");
+        foreach (var c in WingetService.Catalog.Select(s => s.Category).Distinct()) CategoryBox.Items.Add(c);
+        CategoryBox.SelectedIndex = 0;
+        ApplyFilter();
+        StatusText.Text = $"共 {WingetService.Catalog.Count} 款，其中开源 {WingetService.Catalog.Count(s => s.IsOpenSource)} 款。点击「检测安装与更新」读取本机状态。";
         Loaded += async (_, _) =>
         {
             if (_loaded) return;
@@ -19,6 +24,26 @@ public partial class SoftwarePage : Page, IRefreshable, IHighlightable
             await RefreshAsync();
         };
     }
+
+    private void ApplyFilter()
+    {
+        if (Groups == null || CategoryBox == null || ScopeBox == null) return;
+        var q = FilterBox?.Text?.Trim() ?? "";
+        IEnumerable<SoftwareItem> src = WingetService.Catalog;
+        if (CategoryBox.SelectedIndex > 0) src = src.Where(s => s.Category == (string)CategoryBox.SelectedItem);
+        src = ScopeBox.SelectedIndex switch
+        {
+            1 => src.Where(s => s.IsOpenSource),
+            2 => src.Where(s => s.Installed == true),
+            3 => src.Where(s => s.HasUpdate),
+            4 => src.Where(s => s.Installed == false),
+            _ => src,
+        };
+        if (q.Length > 0) src = src.Where(s => Pinyin.Match(s.Name, q) || s.Description.Contains(q, StringComparison.OrdinalIgnoreCase) || s.Id.Contains(q, StringComparison.OrdinalIgnoreCase));
+        Groups.ItemsSource = src.GroupBy(s => s.Category).ToList();
+    }
+
+    private void OnFilter(object sender, RoutedEventArgs e) => ApplyFilter();
 
     public async Task RefreshAsync()
     {
@@ -30,13 +55,20 @@ public partial class SoftwarePage : Page, IRefreshable, IHighlightable
             return;
         }
         NoWingetBar.IsOpen = false;
-        StatusText.Text = "正在通过 winget 检测已安装的软件（首次可能需要 10~30 秒）…";
-        foreach (var s in WingetService.Catalog) s.Installed = null;
+        StatusText.Text = "正在通过 winget 检测已安装的软件和可用更新（首次可能需要 10~60 秒）…";
         try
         {
             var ids = await WingetService.GetInstalledIdsAsync();
-            foreach (var s in WingetService.Catalog) s.Installed = ids.Contains(s.Id);
-            StatusText.Text = $"已安装 {WingetService.Catalog.Count(s => s.Installed == true)} / {WingetService.Catalog.Count} 款。安装过程静默进行，请勿关闭本程序。";
+            foreach (var s in WingetService.Catalog) { s.Installed = ids.Contains(s.Id); s.AvailableVersion = ""; }
+            Dictionary<string, string> ups;
+            try { ups = await WingetService.GetUpgradesAsync(); }
+            catch (Exception e) { ups = new(); Logger.Warn("检测可用更新失败：" + e.Message); }
+            foreach (var s in WingetService.Catalog)
+                if (s.Installed == true && ups.TryGetValue(s.Id, out var v)) s.AvailableVersion = v;
+            var installed = WingetService.Catalog.Count(s => s.Installed == true);
+            var updates = WingetService.Catalog.Count(s => s.HasUpdate);
+            StatusText.Text = $"已安装 {installed} / {WingetService.Catalog.Count} 款，其中 {updates} 款有可用更新（winget 实时检测）。";
+            ApplyFilter();
         }
         catch (Exception e)
         {
@@ -60,36 +92,114 @@ public partial class SoftwarePage : Page, IRefreshable, IHighlightable
         catch (Exception ex) { Shell.ShowError("打开商店", ex); }
     }
 
+    private void OnHomepage(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is SoftwareItem s && s.Homepage.Length > 0)
+        {
+            try { ProcessRunner.ShellOpen(s.Homepage); }
+            catch (Exception ex) { Shell.ShowError("打开主页", ex); }
+        }
+    }
+
+    private void OnCheck(object sender, RoutedEventArgs e)
+    {
+        var n = WingetService.Catalog.Count(s => s.IsChecked);
+        SelectedText.Text = n == 0 ? "" : $"已勾选 {n} 款";
+        BatchInstallButton.IsEnabled = n > 0 && !_busy;
+    }
+
     private async void OnAction(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is not SoftwareItem item) return;
-        if (!WingetService.IsAvailable)
-        {
-            NoWingetBar.IsOpen = true;
-            return;
-        }
-        var uninstall = item.Installed == true;
-        if (uninstall && !await Shell.Dialogs.ConfirmAsync("卸载软件", $"确定要卸载「{item.Name}」吗？", "卸载", danger: true)) return;
+        if (!WingetService.IsAvailable) { NoWingetBar.IsOpen = true; return; }
+        var mode = item.HasUpdate ? "update" : item.Installed == true ? "uninstall" : "install";
+        if (mode == "uninstall" && !await Shell.Dialogs.ConfirmAsync("卸载软件", $"确定要卸载「{item.Name}」吗？", "卸载", danger: true)) return;
+        await RunOneAsync(item, mode, null);
+    }
 
+    private async Task<bool> RunOneAsync(SoftwareItem item, string mode, Controls.OperationConsole? log)
+    {
         item.IsBusy = true;
-        item.Progress = uninstall ? "正在卸载…" : "正在下载并安装…";
+        item.Progress = mode switch { "update" => "正在更新…", "uninstall" => "正在卸载…", _ => "正在下载并安装…" };
         try
         {
-            void Report(string line) => Dispatcher.BeginInvoke(() => item.Progress = line);
-            if (uninstall) await WingetService.UninstallAsync(item, Report);
-            else await WingetService.InstallAsync(item, Report);
-            item.Installed = !uninstall;
-            item.Progress = uninstall ? "已卸载" : "安装完成";
-            Shell.Toast.Success("常用软件", $"{item.Name} {(uninstall ? "已卸载" : "安装完成")}");
+            void Report(string line)
+            {
+                Dispatcher.BeginInvoke(() => item.Progress = line);
+                log?.Append($"[{item.Name}] {line}");
+            }
+            switch (mode)
+            {
+                case "update": await WingetService.UpgradeAsync(item, Report); item.AvailableVersion = ""; break;
+                case "uninstall": await WingetService.UninstallAsync(item, Report); item.Installed = false; break;
+                default: await WingetService.InstallAsync(item, Report); item.Installed = true; break;
+            }
+            item.Progress = mode switch { "update" => "已更新", "uninstall" => "已卸载", _ => "安装完成" };
+            log?.Append($"[{item.Name}] {item.Progress}");
+            if (log == null) Shell.Toast.Success("装机必备", $"{item.Name} {item.Progress}");
+            return true;
         }
         catch (Exception ex)
         {
             item.Progress = "失败";
-            Shell.ShowError(item.Name, ex);
+            log?.Append($"[{item.Name}] 失败：{ex.Message}");
+            if (log == null) Shell.ShowError(item.Name, ex);
+            return false;
         }
         finally
         {
             item.IsBusy = false;
         }
+    }
+
+    private async void OnBatchInstall(object sender, RoutedEventArgs e)
+    {
+        var chosen = WingetService.Catalog.Where(s => s.IsChecked && s.Installed != true).ToList();
+        if (chosen.Count == 0) { Shell.Toast.Info("批量安装", "勾选的软件都已经安装了。"); return; }
+        if (!await Shell.Dialogs.ConfirmAsync("批量安装", $"将依次静默安装 {chosen.Count} 款软件：\n\n{string.Join("、", chosen.Select(c => c.Name))}\n\n安装包来自各软件官方源，过程中请不要关闭本程序。", "开始安装")) return;
+        _busy = true;
+        BatchInstallButton.IsEnabled = UpdateAllButton.IsEnabled = false;
+        var ct = Console.Begin($"批量安装 {chosen.Count} 款软件");
+        var ok = 0;
+        foreach (var s in chosen)
+        {
+            if (ct.IsCancellationRequested) { Console.Append("已取消剩余的安装。"); break; }
+            if (await RunOneAsync(s, "install", Console)) ok++;
+            s.IsChecked = false;
+        }
+        Console.End(ok == chosen.Count, $"完成：成功 {ok} 款，共 {chosen.Count} 款");
+        _busy = false;
+        UpdateAllButton.IsEnabled = true;
+        OnCheck(this, e);
+    }
+
+    private async void OnUpdateAll(object sender, RoutedEventArgs e)
+    {
+        var winget = WingetService.FindWinget();
+        if (winget == null) { NoWingetBar.IsOpen = true; return; }
+        if (!await Shell.Dialogs.ConfirmAsync("一键更新全部",
+                "将运行「winget upgrade --all」，静默更新本机所有能被 winget 识别、且有新版本的软件（不只是本页列出的软件）。\n更新期间相关软件可能会被关闭。确定继续吗？", "开始更新")) return;
+        _busy = true;
+        UpdateAllButton.IsEnabled = BatchInstallButton.IsEnabled = false;
+        var ct = Console.Begin("一键更新全部软件");
+        Console.Append("中文说明：正在通过 winget 检查并安装所有可用更新，下方为 winget 原始输出。");
+        try
+        {
+            var r = await ProcessRunner.RunAsync(winget, "upgrade --all --silent --source winget --include-unknown --accept-package-agreements --accept-source-agreements --disable-interactivity",
+                7_200_000, new System.Text.UTF8Encoding(false), line =>
+                {
+                    var l = line.Trim();
+                    if (l.Length > 0 && l.Any(char.IsLetterOrDigit) && !l.All(c => "█▒-\\|/ ".Contains(c))) Console.Append(l);
+                }, ct);
+            Console.End(r.Ok, r.Ok ? "全部更新完成" : $"部分更新可能失败（退出码 0x{r.ExitCode:X8}），详见上方输出");
+            Logger.Write(r.Ok ? LogLevel.Success : LogLevel.Warning, "winget 一键更新全部：" + (r.Ok ? "完成" : $"退出码 0x{r.ExitCode:X8}"));
+        }
+        catch (Exception ex)
+        {
+            Console.End(false, ex.Message);
+        }
+        _busy = false;
+        UpdateAllButton.IsEnabled = true;
+        await RefreshAsync();
     }
 }

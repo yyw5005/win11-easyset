@@ -11,8 +11,8 @@ public static class AppInfo
     /// <summary>GitHub 仓库名。</summary>
     public const string RepoName = "win11-easyset";
 
-    public const string AppName = "Win11 EasySet";
-    public const string AppNameCn = "Win11 EasySet · Windows 11 调优助手";
+    public const string AppName = "Win11 轻松调优";
+    public const string AppNameCn = "Win11 轻松调优（Win11 EasySet）";
 
     public static string RepoUrl => $"https://github.com/{RepoOwner}/{RepoName}";
     public static string ReleasesUrl => $"{RepoUrl}/releases";

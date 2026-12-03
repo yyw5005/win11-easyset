@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:pages="clr-namespace:Win11EasySet.Views.Pages"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-    Title="Win11 EasySet"
+    Title="Win11 轻松调优"
     Width="1280"
     Height="820"
     MinWidth="1000"
@@ -30,7 +30,7 @@
 
         <ui:TitleBar
             x:Name="TitleBar"
-            Title="Win11 EasySet"
+            Title="Win11 轻松调优"
             Grid.Row="0"
             Height="48">
             <ui:TitleBar.Icon>
@@ -91,18 +91,23 @@
             FrameMargin="0"
             IsBackButtonVisible="Collapsed"
             IsPaneToggleVisible="True"
-            OpenPaneLength="232"
+            OpenPaneLength="236"
             PaneDisplayMode="Left"
             Transition="FadeInWithSlide"
             TransitionDuration="220">
             <ui:NavigationView.MenuItems>
-                <ui:NavigationViewItem Content="系统概览" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:DashboardPage}">
+                <ui:NavigationViewItem Content="首页" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:DashboardPage}">
                     <ui:NavigationViewItem.Icon>
                         <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE80F;" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="一键体检" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:HealthCheckPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE95E;" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
 
-                <ui:NavigationViewItemHeader Text="个性化" />
+                <ui:NavigationViewItemHeader Text="系统设置" />
                 <ui:NavigationViewItem Content="资源管理器" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:ExplorerPage}">
                     <ui:NavigationViewItem.Icon>
                         <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE8B7;" />
@@ -111,6 +116,11 @@
                 <ui:NavigationViewItem Content="任务栏与开始" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:TaskbarPage}">
                     <ui:NavigationViewItem.Icon>
                         <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE7C4;" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="任务栏透明" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:TaskbarEffectPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE790;" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="外观" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:AppearancePage}">
@@ -123,8 +133,6 @@
                         <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE8FD;" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
-
-                <ui:NavigationViewItemHeader Text="隐私与安全" />
                 <ui:NavigationViewItem Content="隐私与通知" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:PrivacyPage}">
                     <ui:NavigationViewItem.Icon>
                         <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE72E;" />
@@ -135,8 +143,6 @@
                         <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xEA18;" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
-
-                <ui:NavigationViewItemHeader Text="系统" />
                 <ui:NavigationViewItem Content="系统与电源" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:SystemPage}">
                     <ui:NavigationViewItem.Icon>
                         <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE713;" />
@@ -152,6 +158,23 @@
                         <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE7FC;" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
+
+                <ui:NavigationViewItemHeader Text="软件管理" />
+                <ui:NavigationViewItem Content="软件卸载" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:UninstallPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE74D;" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="装机必备" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:SoftwarePage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE719;" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="预装应用" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:AppsPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE7B8;" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="启动项" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:StartupPage}">
                     <ui:NavigationViewItem.Icon>
                         <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE7E8;" />
@@ -163,32 +186,71 @@
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
 
-                <ui:NavigationViewItemHeader Text="应用" />
-                <ui:NavigationViewItem Content="预装应用" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:AppsPage}">
-                    <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE7B8;" />
-                    </ui:NavigationViewItem.Icon>
-                </ui:NavigationViewItem>
-                <ui:NavigationViewItem Content="常用软件" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:SoftwarePage}">
-                    <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE719;" />
-                    </ui:NavigationViewItem.Icon>
-                </ui:NavigationViewItem>
-
-                <ui:NavigationViewItemHeader Text="工具" />
+                <ui:NavigationViewItemHeader Text="清理与维护" />
                 <ui:NavigationViewItem Content="磁盘清理" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:CleanupPage}">
                     <ui:NavigationViewItem.Icon>
                         <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xEA99;" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="系统维护" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:MaintenancePage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE90F;" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="弹窗与广告" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:AdBlockPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE789;" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+
+                <ui:NavigationViewItemHeader Text="磁盘工具" />
+                <ui:NavigationViewItem Content="磁盘与分区" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:DisksPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xEDA2;" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="空间分析" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:SpaceAnalyzerPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE8CB;" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="重复文件" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:DuplicatesPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE8C8;" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="文件粉碎" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:ShredderPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE74D;" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+
+                <ui:NavigationViewItemHeader Text="网络" />
                 <ui:NavigationViewItem Content="网络工具" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:NetworkPage}">
                     <ui:NavigationViewItem.Icon>
                         <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE968;" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
-                <ui:NavigationViewItem Content="工具箱" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:ToolboxPage}">
+                <ui:NavigationViewItem Content="连接监控" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:NetMonitorPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE71B;" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="测速与 IP 检测" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:NetTestPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xEC4A;" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+
+                <ui:NavigationViewItemHeader Text="工具箱" />
+                <ui:NavigationViewItem Content="常用工具" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:ToolboxPage}">
                     <ui:NavigationViewItem.Icon>
                         <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE90F;" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="硬件信息" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:HardwarePage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xEEA1;" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
             </ui:NavigationView.MenuItems>
