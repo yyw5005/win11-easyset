@@ -4,9 +4,9 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:c="clr-namespace:Win11EasySet.Controls"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-    Title="网络工具">
+    Title="网络设置">
     <StackPanel Style="{StaticResource PageContent}">
-        <c:PageHeader Glyph="&#xE968;" Subtitle="刷新 DNS（域名解析）缓存、网络重置、切换 DNS 并测速、hosts 管理" Title="网络工具" />
+        <c:PageHeader Glyph="&#xE968;" Subtitle="刷新 DNS（域名解析）缓存、网络重置、切换 DNS 并测速、hosts 管理" Title="网络设置" />
 
         <TextBlock Margin="0,0,0,8" Style="{StaticResource SectionTitle}" Text="网络修复" />
         <UniformGrid Margin="-4,0,-4,0" Columns="4">

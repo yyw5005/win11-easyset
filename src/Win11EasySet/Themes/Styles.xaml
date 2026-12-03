@@ -9,7 +9,8 @@
         设计规范（Fluent 2）：
         • 间距统一使用 8px 栅格：4 / 8 / 12 / 16 / 24 / 32
         • 卡片圆角 8，主视觉块圆角 12
-        • 图标：Segoe Fluent Icons（Win10 回退 Segoe MDL2 Assets）
+        • 图标：导航与分类使用 WPF-UI 自带的 Fluent 图标（SymbolIcon，Win10 也能显示），其余沿用 Segoe Fluent Icons
+        • 每个功能分类有固定的颜色（见 Views/UiKit.cs 中的 Palette）
         • 颜色全部引用 WPF-UI 主题资源，深浅色与强调色跟随系统
     -->
 
@@ -68,6 +69,12 @@
         <Setter Property="CornerRadius" Value="8" />
         <Setter Property="Padding" Value="16" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Style.Triggers>
+            <!--  悬停时边框略微加深，让卡片有可交互的层次感  -->
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorSecondaryBrush}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <!--  页面内容容器：统一左右 32、上 24、下 32 的留白，并限制最大宽度，超宽屏下居中  -->
@@ -79,6 +86,7 @@
     <!--  页面标题  -->
     <Style TargetType="c:PageHeader">
         <Setter Property="Margin" Value="0,0,0,24" />
+        <Setter Property="Accent" Value="{StaticResource BrandGradient}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:PageHeader">
@@ -92,7 +100,7 @@
                             Width="48"
                             Height="48"
                             VerticalAlignment="Center"
-                            Background="{StaticResource BrandGradient}"
+                            Background="{TemplateBinding Accent}"
                             CornerRadius="12">
                             <TextBlock
                                 FontSize="22"

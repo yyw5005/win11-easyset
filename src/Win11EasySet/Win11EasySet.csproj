@@ -14,14 +14,17 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
 
-    <Version>1.1.0</Version>
-    <Product>Win11 轻松调优</Product>
+    <Version>1.2.0</Version>
+    <Product>一维PC工具箱</Product>
+    <AssemblyTitle>一维PC工具箱</AssemblyTitle>
     <Company>yyw5005</Company>
     <Authors>yyw5005</Authors>
     <Copyright>Copyright © 2026 yyw5005. MIT License.</Copyright>
-    <Description>开源的 Windows 11 系统设置与调优工具</Description>
+    <Description>一维PC工具箱：开源的 Windows 系统调优、软件与驱动更新、清理维护、4K 壁纸工具箱</Description>
     <NeutralLanguage>zh-CN</NeutralLanguage>
     <SatelliteResourceLanguages>zh-Hans;en</SatelliteResourceLanguages>
+
+    <!-- 程序文件名保持 Win11EasySet.exe：v1.1.0 的自动更新会在安装包中查找这个文件名 -->
 
     <!-- 单文件自包含发布（dotnet publish -c Release -r win-x64） -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

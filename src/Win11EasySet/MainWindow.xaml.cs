@@ -26,6 +26,9 @@ public partial class MainWindow : FluentWindow
             SystemThemeWatcher.Watch(this, App.Backdrop, true);
 
         RootNavigation.SetPageProviderService(_pages);
+        UpdateBadges();
+        Shell.BadgesChanged += UpdateBadges;
+        SoftwareUpdateService.CountChanged += UpdateBadges;
 
         SearchBox.TextChanged += OnSearchTextChanged;
         SearchBox.SuggestionChosen += OnSuggestionChosen;
@@ -62,6 +65,19 @@ public partial class MainWindow : FluentWindow
             TrayIcon.Hide();
         }
         base.OnClosing(e);
+    }
+
+    /// <summary>导航栏角标：软件可更新数量；驱动问题设备 + 可用驱动更新数量。数据都来自上次真实检查的结果。</summary>
+    public void UpdateBadges()
+    {
+        var s = AppSettings.Current;
+        SoftwareUpdateNav.InfoBadge = s.SoftwareUpdateCount > 0
+            ? new InfoBadge { Value = s.SoftwareUpdateCount > 99 ? "99+" : s.SoftwareUpdateCount.ToString(), Severity = InfoBadgeSeverity.Attention }
+            : null;
+        var d = Math.Max(0, s.DriverProblemCount) + Math.Max(0, s.DriverUpdateCount);
+        DriverNav.InfoBadge = d > 0
+            ? new InfoBadge { Value = d > 99 ? "99+" : d.ToString(), Severity = s.DriverProblemCount > 0 ? InfoBadgeSeverity.Critical : InfoBadgeSeverity.Attention }
+            : null;
     }
 
     private async void OnRestorePointClick(object sender, RoutedEventArgs e) => await Shell.CreateRestorePointAsync();

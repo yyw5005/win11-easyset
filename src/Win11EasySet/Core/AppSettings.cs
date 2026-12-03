@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Win11EasySet.Core;
 
-/// <summary>程序自身的设置（主题、背景材质、确认偏好等），保存在 %LocalAppData%\Win11EasySet\settings.json。</summary>
+/// <summary>程序自身的设置（主题、背景材质、确认偏好等），保存在 %LocalAppData%\YiWeiPCToolbox\settings.json。</summary>
 public sealed class AppSettings
 {
     public string Theme { get; set; } = "system";        // system | light | dark
@@ -22,6 +22,26 @@ public sealed class AppSettings
     public bool AutoCheckUpdate { get; set; } = true;
     public bool AutoDownloadUpdate { get; set; }
     public string SkippedVersion { get; set; } = "";
+
+    // v1.2：软件更新
+    /// <summary>启动时在后台检查软件更新，并在托盘提示数量。</summary>
+    public bool CheckSoftwareUpdatesOnStartup { get; set; }
+    /// <summary>忽略更新的软件（winget ID）。</summary>
+    public List<string> IgnoredSoftwareUpdates { get; set; } = new();
+    public DateTime? SoftwareLastChecked { get; set; }
+    public int SoftwareUpdateCount { get; set; } = -1;
+
+    // v1.2：驱动
+    public DateTime? DriverLastChecked { get; set; }
+    public int DriverUpdateCount { get; set; } = -1;
+    public int DriverProblemCount { get; set; } = -1;
+
+    // v1.2：壁纸
+    /// <summary>每天自动把桌面壁纸换成必应每日一图。</summary>
+    public bool WallpaperDailyBing { get; set; }
+    public string WallpaperLastDailyDate { get; set; } = "";
+    /// <summary>壁纸填充方式：Fill | Fit | Stretch | Center | Tile | Span。</summary>
+    public string WallpaperFit { get; set; } = "Fill";
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     private static AppSettings? _current;

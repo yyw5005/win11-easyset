@@ -14,6 +14,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        AppInfo.ApplyAppUserModelId();
 
         // 全局异常兜底：任何未处理异常都只提示，不让程序崩溃
         DispatcherUnhandledException += OnDispatcherUnhandledException;
@@ -52,7 +53,10 @@ public partial class App : Application
         }
         if (StartInTray) TrayIcon.Show();
         else window.Show();
+        if (AppInfo.MigratedFromLegacy) Logger.Info($"已从旧数据目录 {AppInfo.LegacyDataDir} 复制备份、历史与设置到 {AppInfo.DataDir}");
         if (AppSettings.Current.AutoCheckUpdate) _ = UpdateService.BackgroundCheckAsync();
+        if (AppSettings.Current.CheckSoftwareUpdatesOnStartup) _ = SoftwareUpdateService.BackgroundCheckAsync();
+        if (AppSettings.Current.WallpaperDailyBing) WallpaperService.StartDailyTimer();
     }
 
     /// <summary>以 --tray 参数启动（开机自启）：只显示托盘图标，不打开主窗口。</summary>

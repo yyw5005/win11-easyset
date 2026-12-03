@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:pages="clr-namespace:Win11EasySet.Views.Pages"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-    Title="Win11 轻松调优"
+    Title="一维PC工具箱"
     Width="1280"
     Height="820"
     MinWidth="1000"
@@ -30,7 +30,7 @@
 
         <ui:TitleBar
             x:Name="TitleBar"
-            Title="Win11 轻松调优"
+            Title="一维PC工具箱"
             Grid.Row="0"
             Height="48">
             <ui:TitleBar.Icon>
@@ -91,166 +91,189 @@
             FrameMargin="0"
             IsBackButtonVisible="Collapsed"
             IsPaneToggleVisible="True"
-            OpenPaneLength="236"
+            OpenPaneLength="248"
             PaneDisplayMode="Left"
             Transition="FadeInWithSlide"
             TransitionDuration="220">
             <ui:NavigationView.MenuItems>
                 <ui:NavigationViewItem Content="首页" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:DashboardPage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE80F;" />
+                        <ui:SymbolIcon Foreground="#3B82F6" Symbol="Home24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
+
+                <ui:NavigationViewItemHeader Text="体检优化" />
                 <ui:NavigationViewItem Content="一键体检" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:HealthCheckPage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE95E;" />
+                        <ui:SymbolIcon Foreground="#10B981" Symbol="HeartPulse24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="游戏与性能" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:PerformancePage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Foreground="#10B981" Symbol="Games24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="启动项" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:StartupPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Foreground="#10B981" Symbol="Rocket24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="服务优化" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:ServicesPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Foreground="#10B981" Symbol="WrenchSettings24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
 
                 <ui:NavigationViewItemHeader Text="系统设置" />
                 <ui:NavigationViewItem Content="资源管理器" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:ExplorerPage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE8B7;" />
+                        <ui:SymbolIcon Foreground="#6366F1" Symbol="FolderOpen24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="任务栏与开始" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:TaskbarPage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE7C4;" />
-                    </ui:NavigationViewItem.Icon>
-                </ui:NavigationViewItem>
-                <ui:NavigationViewItem Content="任务栏透明" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:TaskbarEffectPage}">
-                    <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE790;" />
-                    </ui:NavigationViewItem.Icon>
-                </ui:NavigationViewItem>
-                <ui:NavigationViewItem Content="外观" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:AppearancePage}">
-                    <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE771;" />
+                        <ui:SymbolIcon Foreground="#6366F1" Symbol="PanelBottom20" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="右键菜单" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:ContextMenuPage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE8FD;" />
+                        <ui:SymbolIcon Foreground="#6366F1" Symbol="TextBulletListSquare24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="隐私与通知" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:PrivacyPage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE72E;" />
+                        <ui:SymbolIcon Foreground="#6366F1" Symbol="LockClosed24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
-                <ui:NavigationViewItem Content="Microsoft Defender" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:DefenderPage}">
+                <ui:NavigationViewItem Content="安全中心（Defender）" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:DefenderPage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xEA18;" />
+                        <ui:SymbolIcon Foreground="#6366F1" Symbol="ShieldCheckmark24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="系统与电源" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:SystemPage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE713;" />
+                        <ui:SymbolIcon Foreground="#6366F1" Symbol="Power24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="Windows 更新" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:UpdatePage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE895;" />
-                    </ui:NavigationViewItem.Icon>
-                </ui:NavigationViewItem>
-                <ui:NavigationViewItem Content="游戏与性能" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:PerformancePage}">
-                    <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE7FC;" />
+                        <ui:SymbolIcon Foreground="#6366F1" Symbol="ArrowSync24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
 
                 <ui:NavigationViewItemHeader Text="软件管理" />
+                <ui:NavigationViewItem x:Name="SoftwareUpdateNav" Content="软件更新" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:SoftwareUpdatePage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Foreground="#F59E0B" Symbol="ArrowCircleUp24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="软件卸载" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:UninstallPage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE74D;" />
+                        <ui:SymbolIcon Foreground="#F59E0B" Symbol="Delete24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="装机必备" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:SoftwarePage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE719;" />
+                        <ui:SymbolIcon Foreground="#F59E0B" Symbol="AppsAddIn24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="预装应用" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:AppsPage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE7B8;" />
-                    </ui:NavigationViewItem.Icon>
-                </ui:NavigationViewItem>
-                <ui:NavigationViewItem Content="启动项" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:StartupPage}">
-                    <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE7E8;" />
-                    </ui:NavigationViewItem.Icon>
-                </ui:NavigationViewItem>
-                <ui:NavigationViewItem Content="服务优化" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:ServicesPage}">
-                    <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE912;" />
+                        <ui:SymbolIcon Foreground="#F59E0B" Symbol="Apps24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
 
-                <ui:NavigationViewItemHeader Text="清理与维护" />
+                <ui:NavigationViewItemHeader Text="驱动管理" />
+                <ui:NavigationViewItem x:Name="DriverNav" Content="驱动检测与更新" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:DriverPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Foreground="#8B5CF6" Symbol="DeveloperBoard24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+
+                <ui:NavigationViewItemHeader Text="清理维护" />
                 <ui:NavigationViewItem Content="磁盘清理" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:CleanupPage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xEA99;" />
+                        <ui:SymbolIcon Foreground="#14B8A6" Symbol="Broom24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="系统维护" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:MaintenancePage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE90F;" />
+                        <ui:SymbolIcon Foreground="#14B8A6" Symbol="Wrench24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="弹窗与广告" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:AdBlockPage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE789;" />
+                        <ui:SymbolIcon Foreground="#14B8A6" Symbol="Megaphone24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
 
                 <ui:NavigationViewItemHeader Text="磁盘工具" />
                 <ui:NavigationViewItem Content="磁盘与分区" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:DisksPage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xEDA2;" />
+                        <ui:SymbolIcon Foreground="#0EA5E9" Symbol="HardDrive20" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="空间分析" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:SpaceAnalyzerPage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE8CB;" />
+                        <ui:SymbolIcon Foreground="#0EA5E9" Symbol="DataPie24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="重复文件" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:DuplicatesPage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE8C8;" />
+                        <ui:SymbolIcon Foreground="#0EA5E9" Symbol="DocumentCopy24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="文件粉碎" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:ShredderPage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE74D;" />
+                        <ui:SymbolIcon Foreground="#0EA5E9" Symbol="DeleteDismiss24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
 
-                <ui:NavigationViewItemHeader Text="网络" />
-                <ui:NavigationViewItem Content="网络工具" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:NetworkPage}">
+                <ui:NavigationViewItemHeader Text="网络工具" />
+                <ui:NavigationViewItem Content="网络设置" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:NetworkPage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE968;" />
+                        <ui:SymbolIcon Foreground="#06B6D4" Symbol="Globe24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="连接监控" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:NetMonitorPage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE71B;" />
+                        <ui:SymbolIcon Foreground="#06B6D4" Symbol="PlugConnected24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="测速与 IP 检测" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:NetTestPage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xEC4A;" />
+                        <ui:SymbolIcon Foreground="#06B6D4" Symbol="Gauge24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+
+                <ui:NavigationViewItemHeader Text="个性化" />
+                <ui:NavigationViewItem Content="壁纸" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:WallpaperPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Foreground="#EC4899" Symbol="ImageMultiple24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="外观" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:AppearancePage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Foreground="#EC4899" Symbol="PaintBrush24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="任务栏透明" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:TaskbarEffectPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Foreground="#EC4899" Symbol="ColorBackground24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+
+                <ui:NavigationViewItemHeader Text="硬件信息" />
+                <ui:NavigationViewItem Content="硬件信息" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:HardwarePage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Foreground="#EF4444" Symbol="DesktopPulse24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
 
                 <ui:NavigationViewItemHeader Text="工具箱" />
                 <ui:NavigationViewItem Content="常用工具" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:ToolboxPage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE90F;" />
-                    </ui:NavigationViewItem.Icon>
-                </ui:NavigationViewItem>
-                <ui:NavigationViewItem Content="硬件信息" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:HardwarePage}">
-                    <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xEEA1;" />
+                        <ui:SymbolIcon Foreground="#F97316" Symbol="Toolbox24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
             </ui:NavigationView.MenuItems>
@@ -258,12 +281,12 @@
             <ui:NavigationView.FooterMenuItems>
                 <ui:NavigationViewItem Content="操作历史" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:HistoryPage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE81C;" />
+                        <ui:SymbolIcon Foreground="#64748B" Symbol="History24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="设置" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:SettingsPage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE713;" />
+                        <ui:SymbolIcon Foreground="#64748B" Symbol="Settings24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
             </ui:NavigationView.FooterMenuItems>

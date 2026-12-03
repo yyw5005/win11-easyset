@@ -1,0 +1,440 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using Win11EasySet.Controls;
+using Win11EasySet.Core;
+using Win11EasySet.Services;
+using Wpf.Ui.Controls;
+using static Win11EasySet.Views.UiKit;
+using Button = Wpf.Ui.Controls.Button;
+using TextBlock = System.Windows.Controls.TextBlock;
+
+namespace Win11EasySet.Views.Pages;
+
+/// <summary>
+/// 壁纸：分类浏览（以 4K 为主）、预览、设为桌面 / 锁屏、下载、收藏、历史、每日自动更换。
+/// 图片全部在运行时从公开来源获取，并在每张图上标明来源与作者。
+/// </summary>
+public sealed class WallpaperPage : ToolPage
+{
+    private readonly WrapPanel _grid = new() { Margin = new Thickness(-6, 0, -6, 0) };
+    private readonly StackPanel _chips = new() { Orientation = Orientation.Horizontal };
+    private readonly TextBlock _hint = Caption("");
+    private readonly ContentControl _status = Host();
+    private readonly Button _more;
+    private readonly ComboBox _fit = new() { MinWidth = 120 };
+    private readonly ComboBox _monitor = new() { MinWidth = 200 };
+    private string _category = "bing";
+    private int _page = 1;
+    private bool _hasMore;
+    private bool _loading;
+    private CancellationTokenSource? _cts;
+    private ScrollViewer? _scroller;
+    private const double CardW = 268, ThumbH = 151;
+
+    public WallpaperPage() : base("壁纸", Glyphs.Personalize,
+        "精选 4K 壁纸，一键设为桌面或锁屏。图片来自必应、Wallhaven、Unsplash 等公开来源，版权归原作者，仅供个人桌面使用",
+        Row(Btn("打开下载文件夹", Glyphs.FolderOpen, () => ProcessRunner.ShellOpen(WallpaperService.DownloadDir))))
+    {
+        Header.Accent = Palette.Gradient(Palette.Personal);
+
+        // 分类
+        var chipScroll = new ScrollViewer { Content = _chips, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Margin = new Thickness(0, 0, 0, 12), PanningMode = PanningMode.HorizontalOnly };
+        foreach (var c in WallpaperService.Categories)
+        {
+            var b = new Button { Content = c.Title, Icon = new SymbolIcon { Symbol = ChipSymbol(c.Key), FontSize = 15 }, Margin = new Thickness(0, 0, 8, 4), Padding = new Thickness(12, 6, 12, 6), Tag = c.Key };
+            b.Click += async (_, _) => await SwitchAsync(c.Key);
+            _chips.Children.Add(b);
+        }
+        Add(chipScroll);
+
+        // 设置条
+        foreach (var (key, text) in WallpaperService.FitModes) _fit.Items.Add(new ComboBoxItem { Content = text, Tag = key });
+        _fit.SelectedIndex = Math.Max(0, Array.FindIndex(WallpaperService.FitModes, f => f.Key == AppSettings.Current.WallpaperFit));
+        _fit.SelectionChanged += (_, _) =>
+        {
+            if (_fit.SelectedItem is ComboBoxItem { Tag: string k }) { AppSettings.Current.WallpaperFit = k; AppSettings.Current.Save(); }
+        };
+        _monitor.Items.Add(new ComboBoxItem { Content = "所有显示器", Tag = "" });
+        _monitor.SelectedIndex = 0;
+        var daily = new Wpf.Ui.Controls.ToggleSwitch { IsChecked = AppSettings.Current.WallpaperDailyBing, Content = "每天自动换成必应每日一图" };
+        daily.Click += async (_, _) =>
+        {
+            AppSettings.Current.WallpaperDailyBing = daily.IsChecked == true;
+            AppSettings.Current.Save();
+            if (daily.IsChecked == true)
+            {
+                WallpaperService.StartDailyTimer();
+                AppSettings.Current.WallpaperLastDailyDate = "";
+                await WallpaperService.DailyCheckAsync();
+                Shell.Toast.Success("每日壁纸", "已开启：程序运行期间（包括在托盘中）每天自动更换一次。建议在「设置」中开启「关闭窗口时最小化到托盘」。");
+            }
+        };
+        var bar = new Grid();
+        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var fitRow = Row(Caption("填充方式  ", false), _fit);
+        fitRow.VerticalAlignment = VerticalAlignment.Center;
+        var monRow = Row(Caption("    应用到  ", false), _monitor);
+        monRow.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(monRow, 1);
+        daily.HorizontalAlignment = HorizontalAlignment.Right;
+        Grid.SetColumn(daily, 2);
+        bar.Children.Add(fitRow);
+        bar.Children.Add(monRow);
+        bar.Children.Add(daily);
+        Add(Card(bar, padding: new Thickness(16, 10, 16, 10)));
+
+        _hint.Margin = new Thickness(2, 4, 0, 12);
+        Add(_hint);
+        Add(_status);
+        Add(_grid);
+        _more = Btn("加载更多", Glyphs.More, LoadMoreAsync);
+        _more.HorizontalAlignment = HorizontalAlignment.Center;
+        _more.Margin = new Thickness(0, 12, 0, 0);
+        _more.Visibility = Visibility.Collapsed;
+        Add(_more);
+        Add(Caption("版权说明：必应图片版权归各摄影师 / 图片社所有；Wallhaven 图片由用户上传，版权归原作者；摄影精选来自 Unsplash（Unsplash 许可）；" +
+                    "「Mac 风格」为本程序原创生成，并非苹果公司的官方壁纸。本程序不内置、不转载任何受版权保护的图片，只在你使用时从来源网站获取。"));
+    }
+
+    private static SymbolRegular ChipSymbol(string key) => key switch
+    {
+        "bing" => SymbolRegular.CalendarToday24,
+        "landscape" => SymbolRegular.MountainTrail24,
+        "city" => SymbolRegular.BuildingSkyscraper24,
+        "space" => SymbolRegular.Planet24,
+        "minimalism" => SymbolRegular.Circle24,
+        "abstract" => SymbolRegular.Shapes24,
+        "animals" => SymbolRegular.AnimalPawPrint24,
+        "nature" => SymbolRegular.LeafThree24,
+        "mac" => SymbolRegular.DesktopMac24,
+        "photo" => SymbolRegular.Camera24,
+        "fav" => SymbolRegular.Heart24,
+        "history" => SymbolRegular.History24,
+        _ => SymbolRegular.Image24,
+    };
+
+    protected override async Task OnFirstShownAsync()
+    {
+        LoadMonitors();
+        _scroller = FindScroller(this);
+        if (_scroller != null) _scroller.ScrollChanged += OnScroll;
+        await SwitchAsync("bing");
+    }
+
+    protected override Task OnReshownAsync()
+    {
+        if (_category is "fav" or "history") return SwitchAsync(_category);
+        return Task.CompletedTask;
+    }
+
+    private void LoadMonitors()
+    {
+        try
+        {
+            foreach (var m in WallpaperService.GetMonitors())
+                _monitor.Items.Add(new ComboBoxItem { Content = m.Name, Tag = m.Id });
+        }
+        catch (Exception e)
+        {
+            Logger.Warn("读取显示器列表失败：" + e.Message);
+        }
+    }
+
+    private static ScrollViewer? FindScroller(DependencyObject d)
+    {
+        var p = VisualTreeHelper.GetParent(d);
+        while (p != null)
+        {
+            if (p is ScrollViewer sv) return sv;
+            p = VisualTreeHelper.GetParent(p);
+        }
+        return null;
+    }
+
+    private async void OnScroll(object sender, ScrollChangedEventArgs e)
+    {
+        if (!IsVisible || _loading || !_hasMore || _scroller == null) return;
+        if (_scroller.ScrollableHeight - _scroller.VerticalOffset < 400) await LoadMoreAsync();
+    }
+
+    private async Task SwitchAsync(string key)
+    {
+        _category = key;
+        foreach (Button b in _chips.Children) b.Appearance = (string)b.Tag == key ? ControlAppearance.Primary : ControlAppearance.Secondary;
+        var cat = WallpaperService.Categories.First(c => c.Key == key);
+        _hint.Text = cat.Hint;
+        _cts?.Cancel();
+        _cts = new CancellationTokenSource();
+        _grid.Children.Clear();
+        _page = 1;
+        _hasMore = false;
+        _more.Visibility = Visibility.Collapsed;
+        await LoadPageAsync(_cts.Token);
+    }
+
+    private async Task LoadMoreAsync()
+    {
+        if (_loading || !_hasMore || _cts == null) return;
+        _page++;
+        await LoadPageAsync(_cts.Token);
+    }
+
+    private async Task LoadPageAsync(CancellationToken ct)
+    {
+        _loading = true;
+        if (_grid.Children.Count == 0) _status.Content = Skeleton.CardList(2, 120);
+        try
+        {
+            var (items, more) = await WallpaperService.FetchAsync(_category, _page, ct);
+            if (ct.IsCancellationRequested) return;
+            _hasMore = more;
+            _status.Content = null;
+            if (items.Count == 0 && _grid.Children.Count == 0)
+            {
+                _status.Content = new EmptyState
+                {
+                    Glyph = _category == "fav" ? "\uE734" : Glyphs.Info,
+                    Title = _category switch { "fav" => "还没有收藏", "history" => "还没有历史记录", _ => "没有找到壁纸" },
+                    Description = _category switch { "fav" => "点击壁纸右下角的心形按钮即可收藏。", "history" => "设置或下载过的壁纸会出现在这里。", _ => "换个分类试试，或稍后再来。" },
+                };
+            }
+            foreach (var r in items)
+            {
+                var item = new WallpaperItem { Record = r, IsFavorite = WallpaperService.Store.IsFavorite(r.Key) };
+                var card = BuildCard(item);
+                _grid.Children.Add(card);
+                FadeIn(card, 260);
+                _ = WallpaperService.LoadThumbAsync(item, ct);
+            }
+            if (_category == "history" && items.Count > 0)
+                _status.Content = Btn("清空历史记录", Glyphs.Delete, async () =>
+                {
+                    WallpaperService.Store.ClearHistory();
+                    await SwitchAsync("history");
+                });
+            _more.Visibility = _hasMore ? Visibility.Visible : Visibility.Collapsed;
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception e)
+        {
+            if (_page > 1) _page--;
+            _status.Content = new EmptyState { Glyph = Glyphs.Error, Title = "加载失败", Description = e.Message };
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    // ───────────────────────── 壁纸卡片 ─────────────────────────
+
+    private FrameworkElement BuildCard(WallpaperItem item)
+    {
+        var img = new System.Windows.Controls.Image { Stretch = Stretch.UniformToFill, Width = CardW, Height = ThumbH };
+        RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+        var placeholder = new Skeleton { Width = CardW, Height = ThumbH };
+        item.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(WallpaperItem.Thumb))
+                Shell.RunOnUi(() => { img.Source = item.Thumb; placeholder.Visibility = Visibility.Collapsed; FadeIn(img, 300); });
+            else if (e.PropertyName == nameof(WallpaperItem.ThumbFailed) && item.ThumbFailed)
+                Shell.RunOnUi(() => placeholder.Visibility = Visibility.Collapsed);
+        };
+        var imgHost = new Grid { Width = CardW, Height = ThumbH, ClipToBounds = true, Cursor = Cursors.Hand };
+        imgHost.Clip = new RectangleGeometry(new Rect(0, 0, CardW, ThumbH), 8, 8);
+        imgHost.Children.Add(placeholder);
+        imgHost.Children.Add(img);
+
+        // 左上角：4K 标签
+        if (item.BadgeText.Length > 0)
+        {
+            var badge = new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(0xB0, 0, 0, 0)), CornerRadius = new CornerRadius(4), Padding = new Thickness(6, 1, 6, 1),
+                Margin = new Thickness(8), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+                Child = new TextBlock { Text = item.BadgeText, Foreground = Brushes.White, FontSize = 11, FontWeight = FontWeights.SemiBold },
+            };
+            imgHost.Children.Add(badge);
+        }
+
+        // 悬停时显示的操作层
+        var overlay = new Grid { Opacity = 0, Background = new LinearGradientBrush(Color.FromArgb(0, 0, 0, 0), Color.FromArgb(0xA0, 0, 0, 0), 90) };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 10) };
+        actions.Children.Add(OverlayBtn("设为壁纸", Glyphs.Personalize, () => SetDesktopAsync(item), true));
+        actions.Children.Add(OverlayBtn("锁屏", Glyphs.Lock, () => SetLockAsync(item)));
+        actions.Children.Add(OverlayBtn("下载", Glyphs.Download, () => DownloadAsync(item)));
+        overlay.Children.Add(actions);
+        imgHost.Children.Add(overlay);
+        imgHost.MouseEnter += (_, _) => overlay.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(150)));
+        imgHost.MouseLeave += (_, _) => overlay.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(200)));
+        imgHost.MouseLeftButtonUp += async (_, e) =>
+        {
+            if (e.OriginalSource is DependencyObject d && IsInside<System.Windows.Controls.Primitives.ButtonBase>(d)) return;
+            await PreviewAsync(item);
+        };
+
+        var busy = new ProgressRing { IsIndeterminate = true, Width = 28, Height = 28, Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        imgHost.Children.Add(busy);
+        item.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(WallpaperItem.IsBusy)) busy.Visibility = item.IsBusy ? Visibility.Visible : Visibility.Collapsed; };
+
+        // 文字区：标题 + 来源 / 作者 + 收藏
+        var fav = new Button { Appearance = ControlAppearance.Transparent, Padding = new Thickness(6), VerticalAlignment = VerticalAlignment.Top, ToolTip = "收藏" };
+        void UpdateFav()
+        {
+            var icon = new SymbolIcon { Symbol = SymbolRegular.Heart24, Filled = item.IsFavorite };
+            if (item.IsFavorite) icon.Foreground = Palette.Brush(Palette.Personal);
+            fav.Icon = icon;
+            fav.ToolTip = item.IsFavorite ? "取消收藏" : "收藏";
+        }
+        UpdateFav();
+        fav.Click += (_, _) =>
+        {
+            item.IsFavorite = !item.IsFavorite;
+            WallpaperService.Store.SetFavorite(item.Record, item.IsFavorite);
+            UpdateFav();
+            Shell.Toast.Success("收藏", item.IsFavorite ? "已加入「我的收藏」。" : "已取消收藏。");
+        };
+        var textGrid = new Grid { Margin = new Thickness(10, 8, 4, 10) };
+        textGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        textGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var title = Text(item.Title, 13, true, wrap: false);
+        title.ToolTip = item.Title;
+        var credit = Caption($"{item.SourceText} · {item.Credit}", false);
+        credit.ToolTip = $"{item.SourceText}\n{item.Credit}{(item.Record.PageUrl.Length > 0 ? "\n" + item.Record.PageUrl : "")}";
+        textGrid.Children.Add(Stack(title, credit));
+        Grid.SetColumn(fav, 1);
+        textGrid.Children.Add(fav);
+
+        var card = new Border { Width = CardW + 2, Margin = new Thickness(6), Padding = new Thickness(0), Child = Stack(imgHost, textGrid) };
+        card.SetResourceReference(StyleProperty, "CardBorder");
+        card.Padding = new Thickness(0);
+        return HoverLift(card);
+    }
+
+    private static bool IsInside<T>(DependencyObject d) where T : DependencyObject
+    {
+        while (d != null)
+        {
+            if (d is T) return true;
+            d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+        }
+        return false;
+    }
+
+    private static Button OverlayBtn(string text, string glyph, Func<Task> onClick, bool primary = false)
+    {
+        var b = Btn(text, glyph, onClick, primary);
+        b.Padding = new Thickness(10, 4, 10, 4);
+        b.Margin = new Thickness(3, 0, 3, 0);
+        b.FontSize = 12;
+        return b;
+    }
+
+    // ───────────────────────── 操作 ─────────────────────────
+
+    private string? SelectedMonitor => _monitor.SelectedItem is ComboBoxItem { Tag: string id } && id.Length > 0 ? id : null;
+
+    private async Task<string?> EnsureFileAsync(WallpaperItem item)
+    {
+        item.IsBusy = true;
+        try
+        {
+            return await WallpaperService.DownloadAsync(item.Record, null, CancellationToken.None);
+        }
+        catch (Exception e)
+        {
+            Shell.ShowError("下载壁纸", e);
+            return null;
+        }
+        finally
+        {
+            item.IsBusy = false;
+        }
+    }
+
+    private async Task SetDesktopAsync(WallpaperItem item)
+    {
+        var file = await EnsureFileAsync(item);
+        if (file == null) return;
+        try
+        {
+            WallpaperService.SetDesktop(file, SelectedMonitor, AppSettings.Current.WallpaperFit);
+            WallpaperService.Store.AddHistory(item.Record);
+            Shell.Toast.Success("桌面壁纸", $"已设为{(SelectedMonitor == null ? "所有显示器的" : "所选显示器的")}桌面壁纸。");
+        }
+        catch (Exception e) { Shell.ShowError("设置桌面壁纸", e); }
+    }
+
+    private async Task SetLockAsync(WallpaperItem item)
+    {
+        var file = await EnsureFileAsync(item);
+        if (file == null) return;
+        if (await WallpaperService.TrySetLockScreenAsync(file))
+        {
+            WallpaperService.Store.AddHistory(item.Record);
+            Shell.Toast.Success("锁屏", "已设为锁屏图片。如果锁屏仍显示「Windows 聚焦」，请在系统设置中把锁屏背景改为「图片」。", "打开锁屏设置",
+                () => { ProcessRunner.ShellOpen("ms-settings:lockscreen"); return Task.CompletedTask; });
+        }
+        else
+        {
+            Shell.Toast.Warning("锁屏", $"系统不允许直接设置锁屏（以管理员身份运行时可能出现这种情况）。图片已保存到：\n{file}\n请在锁屏设置中选择「图片」后点「浏览照片」选择它。", "打开锁屏设置",
+                () => { ProcessRunner.ShellOpen("ms-settings:lockscreen"); return Task.CompletedTask; });
+        }
+    }
+
+    private async Task DownloadAsync(WallpaperItem item)
+    {
+        var file = await EnsureFileAsync(item);
+        if (file == null) return;
+        WallpaperService.Store.AddHistory(item.Record);
+        Shell.Toast.Success("已下载", Path.GetFileName(file), "打开文件夹", () =>
+        {
+            ProcessRunner.ShellOpen("explorer.exe", $"/select,\"{file}\"");
+            return Task.CompletedTask;
+        });
+    }
+
+    private async Task PreviewAsync(WallpaperItem item)
+    {
+        var img = new System.Windows.Controls.Image { Stretch = Stretch.Uniform, MaxHeight = 400, Source = item.Thumb };
+        var ring = new ProgressRing { IsIndeterminate = true, Width = 32, Height = 32, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var imgHost = new Grid { Width = 712, Height = 400 };
+        imgHost.Children.Add(img);
+        imgHost.Children.Add(ring);
+        var info = Stack(
+            Text(item.Title, 14, true),
+            Caption($"来源：{item.SourceText}{(item.ResolutionText.Length > 0 ? "  ·  分辨率 " + item.ResolutionText : "")}"),
+            Caption("署名：" + item.Credit));
+        info.Margin = new Thickness(0, 12, 0, 0);
+        if (item.Record.PageUrl.Length > 0)
+        {
+            var link = new HyperlinkButton { Content = "打开图片来源页", NavigateUri = item.Record.PageUrl, Padding = new Thickness(0, 4, 0, 0) };
+            info.Children.Add(link);
+        }
+        var content = Stack(imgHost, info);
+
+        // 在后台载入大图（生成类壁纸直接渲染原尺寸，其它下载原图）
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var file = await WallpaperService.DownloadAsync(item.Record, null, CancellationToken.None);
+                var bmp = WallpaperService.LoadBitmap(file, 1600);
+                Shell.RunOnUi(() => { img.Source = bmp; ring.Visibility = Visibility.Collapsed; });
+            }
+            catch (Exception e)
+            {
+                Shell.RunOnUi(() => { ring.Visibility = Visibility.Collapsed; info.Children.Add(Caption("原图加载失败：" + e.Message)); });
+            }
+        });
+
+        var res = await Shell.Dialogs.ShowAsync("壁纸预览", content, "设为桌面壁纸", "关闭", "设为锁屏");
+        if (res == ContentDialogResult.Primary) await SetDesktopAsync(item);
+        else if (res == ContentDialogResult.Secondary) await SetLockAsync(item);
+    }
+}

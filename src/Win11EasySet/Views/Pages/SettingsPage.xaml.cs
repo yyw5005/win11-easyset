@@ -81,7 +81,7 @@ public partial class SettingsPage : Page
         var dlg = new SaveFileDialog
         {
             Title = "导出我的配置",
-            Filter = "Win11 轻松调优 配置 (*.json)|*.json",
+            Filter = "一维PC工具箱 配置 (*.json)|*.json",
             FileName = $"win11-easyset-{Environment.MachineName}-{DateTime.Now:yyyyMMdd}.json",
             InitialDirectory = AppInfo.ProfilesDir,
         };
@@ -100,7 +100,7 @@ public partial class SettingsPage : Page
         var dlg = new OpenFileDialog
         {
             Title = "导入配置",
-            Filter = "Win11 轻松调优 配置 (*.json)|*.json|所有文件 (*.*)|*.*",
+            Filter = "一维PC工具箱 配置 (*.json)|*.json|所有文件 (*.*)|*.*",
             InitialDirectory = AppInfo.ProfilesDir,
         };
         if (dlg.ShowDialog() != true) return;

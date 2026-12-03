@@ -29,6 +29,7 @@ public partial class DashboardPage : Page
             GreetingText.Text = $"{Greeting()}，{Environment.UserName}";
             _timer.Start();
             RefreshRecent();
+            BuildCategories();
             await SampleAsync();
             if (!_staticLoaded) await LoadStaticAsync();
         };

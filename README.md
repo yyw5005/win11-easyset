@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="docs/logo.png" width="112" alt="Win11 轻松调优 图标" />
+<img src="docs/logo.png" width="112" alt="一维PC工具箱 图标" />
 
-# Win11 轻松调优（Win11 EasySet）
+# 一维PC工具箱
 
-**原创、开源、免费的 Windows 11 系统设置、清理维护与软件管理工具**
+**原创、开源、免费的 Windows 电脑工具箱：系统调优、软件与驱动更新、清理维护、磁盘与网络工具、4K 壁纸**
 
-每一项修改都能预览、自动备份、一键撤销；所有监控数据都来自本机实时读取。
+每一项修改都能预览、自动备份、一键撤销；所有监控数据都来自本机实时读取。（原名「Win11 轻松调优 / Win11 EasySet」）
 
 [![Build](https://github.com/yyw5005/win11-easyset/actions/workflows/build.yml/badge.svg)](https://github.com/yyw5005/win11-easyset/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/yyw5005/win11-easyset?include_prereleases)](https://github.com/yyw5005/win11-easyset/releases)
@@ -30,7 +30,7 @@
 | `docs/screenshots/startup.png` | `docs/screenshots/cleanup.png` | `docs/screenshots/history.png` |
 
 > ⚠️ **测试说明（请务必阅读）**：本项目在 Linux 环境中编写，并通过 GitHub Actions 在 Windows 上完成编译和打包，
-> **但作者尚未在真实的 Windows 电脑上运行测试过 v1.1.0 的新功能**（软件卸载、系统维护、磁盘工具、一键体检、任务栏透明、自动更新、测速等）。
+> **但作者尚未在真实的 Windows 电脑上运行测试过 v1.1.0 和 v1.2.0 的新功能**（驱动更新、软件更新、壁纸、软件卸载、系统维护、磁盘工具、一键体检、任务栏透明、自动更新、测速等）。
 > 请先在虚拟机或非重要电脑上试用，使用前创建系统还原点；发现问题欢迎提交 Issue。
 
 ## 亮点
@@ -39,13 +39,13 @@
 - **先看再改**：推荐方案、导入配置、批量还原都会先显示「当前 → 将改为」对比清单，可逐项取消勾选；还可设置为每次修改都显示对比清单。
 - **风险透明**：每一项都带彩色风险标签（安全 / 需重启 / 有风险），有风险的项目必须二次确认，并写明对安全与性能的影响。
 - **不绕过系统保护**：遇到 24H2 的 UCPD 保护或组策略锁定时给出友好提示并引导到系统设置；Defender 相关只提供官方入口与组策略开关，不捆绑任何提权工具。
-- **Fluent 2 界面**：Mica / 亚克力背景、圆角卡片、8px 栅格、Segoe Fluent Icons、页面过渡动画、深浅色与强调色跟随系统、可折叠分组导航、骨架屏与空状态、Toast 通知。
+- **Fluent 2 界面**：Mica / 亚克力背景、圆角卡片、8px 栅格、Fluent 图标（每个功能分类有自己的颜色）、卡片悬停上浮、页面过渡动画、深浅色与强调色跟随系统、可折叠分组导航、骨架屏与空状态、Toast 通知。
 - **数据真实**：仪表盘、体检评分、垃圾大小、硬盘健康与温度、硬件信息、网络连接、测速结果、更新数量等全部来自本机实时读取或真实测量；读不到时明确显示「无法读取 / 不支持」，绝不填充示例数字。体检评分的扣分规则逐项公开。
 - **全局搜索**：标题栏搜索框可搜索所有设置项、页面、工具、服务与软件，**支持拼音首字母**（如输入 `xswjkzm` 找到「显示文件扩展名」），回车直达并高亮对应卡片。
 
 ## 功能列表
 
-导航分为：首页 / 一键体检 / 系统设置 / 软件管理 / 清理与维护 / 磁盘工具 / 网络 / 工具箱 / 设置。
+导航分为：首页 / 体检优化 / 系统设置 / 软件管理（更新、卸载、装机必备）/ 驱动管理 / 清理维护 / 磁盘工具 / 网络工具 / 个性化（壁纸、外观、任务栏透明）/ 硬件信息 / 工具箱 / 设置。软件更新和驱动管理在导航栏上用数字角标显示待处理数量（来自上次真实检查的结果）。
 
 ### 首页与一键体检
 - **首页（仪表盘）**：CPU / 内存 / 显卡占用环形仪表与实时曲线（显卡读取「GPU 引擎」性能计数器，本机没有时显示「无法读取」）、网络速率、磁盘占用、系统版本、激活状态、开机时长、设备信息、快捷入口、最近操作。
@@ -65,9 +65,26 @@
 | Microsoft Defender | 安全中心入口、篡改防护说明、通过组策略临时关闭实时保护（有风险）、阻止潜在有害应用 |
 
 ### 软件管理
+- **软件更新**（v1.2）：读取注册表中已安装软件的名称、版本、发布者、安装日期；通过 Windows 包管理器（winget）检查新版本——优先使用微软官方 PowerShell 模块 `Microsoft.WinGet.Client`（结构化数据），没有该模块时解析 `winget upgrade --include-unknown` 的表格输出（按显示宽度切列，兼容中文软件名；被截断的 ID 用 `winget export` 的完整 ID 补全）。支持单个更新、勾选后**一键全部更新**（逐个静默更新并实时输出）、**忽略列表**、显示上次检查时间；可选**启动时自动检查**，有更新时导航栏显示数量并在托盘弹出提示。
 - **软件卸载**（v1.1）：读取注册表卸载信息（64 位、32 位、当前用户）与应用商店应用，显示图标、名称、发布者、版本、大小、安装日期；搜索（支持拼音首字母）、按名称 / 大小 / 日期 / 发布者排序、筛选「最近 30 天安装」与「损坏的条目」；运行官方卸载程序或静默卸载（`QuietUninstallString` 或 MSI `/qn`）；**批量卸载**；卸载后**扫描残留**（安装目录、Program Files、ProgramData、AppData、注册表 Software 下的同名键），按可信度「高 / 中」分级，注册表先导出 .reg 备份（可在操作历史撤销），文件夹移入回收站；**强制删除**卸载程序已丢失的条目；打开安装目录、在注册表中定位、复制卸载命令。
 - **装机必备**（v1.1 扩充到 121 款，其中开源 99 款）：分类浏览（浏览器、压缩解压、办公、影音、图像、开发、系统工具、社交通讯、游戏等）、搜索、只看开源、每款带「开源 / 免费非开源」标签和项目主页；所有 winget ID 均已在 winget 官方源索引中核对存在；**勾选批量安装**、检测已安装与可用更新、单个更新、**一键更新全部**（`winget upgrade --all`，实时输出）。
 - **预装应用**、**启动项**、**服务优化**：同 v1.0。
+
+### 驱动管理（v1.2）
+- **已安装驱动**：通过 WMI `Win32_PnPSignedDriver` 读取每个设备的驱动——设备名称、类别、厂商、版本、日期、签名者、INF 文件；搜索、只看问题设备。
+- **问题设备**：`Win32_PnPEntity` 中 `ConfigManagerErrorCode` 不为 0 的设备会高亮显示，并把错误代码翻译成中文（例如「代码 28：未安装驱动程序」「代码 43：设备报告了问题」）。
+- **驱动更新**：**只使用 Windows 自带的 Windows 更新代理**（`Microsoft.Update.Session` COM 接口，搜索条件 `IsInstalled=0 and Type='Driver'`，与「设置 › Windows 更新 › 可选更新」同源），列出可用驱动的名称、厂商、类别、驱动日期、大小和说明；勾选后逐个下载并安装，实时显示进度（第几个 / 下载中 / 安装中）和结果；安装前可自动创建系统还原点；需要重启时会提示。**不使用任何第三方驱动数据库，也不捆绑驱动。**
+- 驱动备份、删除旧驱动仍在「系统维护」页面，驱动管理页有直达按钮。
+
+### 个性化 · 壁纸（v1.2）
+- **分类**：每日一图、风景、城市、星空宇宙、极简、抽象、动物、自然、Mac 风格、摄影精选、我的收藏、历史记录。以 **4K（3840×2160）及以上**为主。
+- **来源**（全部在使用时从网上获取，程序不内置任何受版权保护的图片）：
+  - 必应每日一图：`https://www.bing.com/HPImageArchive.aspx`，最近 15 天，下载 UHD 原图（3840×2160），显示图片标题与版权署名；
+  - Wallhaven：`https://wallhaven.cc/api/v1/search`（无需密钥），只请求「常规」分类、「安全（SFW）」内容、最低 3840×2160、横向，按近一年热度排序；每张图显示「用户上传 · 原始出处」，版权归原作者；
+  - 摄影精选：Picsum（`https://picsum.photos`，图片来自 Unsplash，按 Unsplash 许可使用），只显示原图不低于 4K 的横向照片，显示摄影师姓名；
+  - **Mac 风格**：苹果 macOS 的默认壁纸受苹果公司版权保护，本程序**不内置、不转载**。这个分类是程序在本机**原创生成**的柔和渐变壁纸（「层峦」波浪与「流光」光斑两种风格 × 8 种配色），按你的屏幕分辨率（至少 4K）渲染，致敬 macOS 的配色风格，并在界面上明确标注「非苹果官方壁纸」，可自由使用。
+- **操作**：缩略图网格（分页加载，滚动到底自动加载更多，缩略图本地缓存）、点击预览大图、**设为桌面壁纸**（Windows 官方 `IDesktopWallpaper` 接口，可选应用到所有显示器或某一台显示器，填充 / 适应 / 拉伸 / 居中 / 平铺 / 跨区）、**设为锁屏**（Windows 的 `LockScreen` 接口；系统拒绝时把图片保存好并引导到锁屏设置）、下载到「图片\一维PC工具箱壁纸」、收藏、历史记录。
+- **每日自动更换**：开启后，程序运行期间（包括最小化在托盘时）每天自动把桌面换成当天的必应每日一图。
 
 ### 清理与维护
 - **磁盘清理**：临时文件、更新缓存、回收站、缩略图、传递优化缓存、错误报告、内存转储、浏览器缓存——先扫描再清理。
@@ -80,12 +97,12 @@
 - **重复文件**：按大小 → 前 64KB 哈希 → 完整 SHA-256 三步比对，每组至少保留一份，删除移入回收站。
 - **文件粉碎**：随机数据覆盖 1 次或 3 次后删除（说明了固态硬盘无法保证 100% 不可恢复）。
 
-### 网络
-- **网络工具**：刷新 DNS（域名解析）缓存、重新获取 IP、重置 Winsock / TCP/IP、切换常用 DNS 并测速、hosts 编辑 / 备份 / 还原 / 重置。
+### 网络工具
+- **网络设置**：刷新 DNS（域名解析）缓存、重新获取 IP、重置 Winsock / TCP/IP、切换常用 DNS 并测速、hosts 编辑 / 备份 / 还原 / 重置。
 - **连接监控**（v1.1）：每个进程的 TCP / UDP 连接（本地地址、远程地址、状态），按进程汇总连接数，全部网卡实时上传 / 下载速率曲线；可结束进程。说明：Windows 没有公开的「按进程流量」接口，因此按进程只显示连接数。
 - **测速与 IP 检测**（v1.1）：对 5 个公共 DNS 服务器测延迟、抖动、丢包；下载测速（Cloudflare 测速服务，或阿里云 / 中科大开源镜像，自动选第一个可用的并注明来源）；上传测速（Cloudflare）；测速记录保存在本地。IP 检测显示公网 IPv4 / IPv6、运营商、ASN、位置，**纯净度结论只依据 ip-api.com 返回的代理 / 机房 / 移动网络标记**，并列出每个来源（ip-api.com、ipinfo.io、Cloudflare）的原始结果，不可用时如实说明；DNS 解析器出口检测；常用网站（含 ChatGPT、Netflix、YouTube 等）**连通性**检测（只代表能否连接，不代表可用或解锁）。所有查询只在点击按钮后进行。
 
-### 工具箱与设置
+### 硬件信息、工具箱与设置
 - **常用工具**：29 个系统工具入口、17 个特殊文件夹、浏览器强制深色网页指引。
 - **硬件信息**（v1.1）：整机与主板、BIOS、处理器、内存条、显卡、显示器、声卡、网卡、电池健康度；温度只显示 Windows 管理接口（ACPI 热区、硬盘）实际报告的数据，没有时明确说明「不支持」，不估算。可一键复制全部信息。
 - **操作历史**：撤销 / 批量撤销 / 回滚；卸载、清理等不可逆操作也会留下记录。
@@ -97,22 +114,28 @@
 ## 下载与使用
 
 1. 前往 [Releases](https://github.com/yyw5005/win11-easyset/releases) 下载 `Win11EasySet-vX.Y.Z-win-x64.zip`，可用同目录的 `.sha256.txt` 校验完整性。
-2. 解压后双击 `Win11EasySet.exe`。程序是单文件自包含版本，**无需安装 .NET**；启动时会请求管理员权限（修改系统设置所必需）。
+2. 解压后双击 `Win11EasySet.exe`（程序已改名为「一维PC工具箱」，但为了让 v1.1.0 等旧版本能自动升级，安装包和程序的**文件名保持不变**）。程序是单文件自包含版本，**无需安装 .NET**；启动时会请求管理员权限（修改系统设置所必需）。
 3. 建议首次使用先点击右上角「创建还原点」，再从「一键体检」或「首页 → 一键推荐优化」开始。
 
 系统要求：Windows 11 23H2 / 24H2（x64）。Windows 10 可以运行，但部分 Win11 专属项目会显示「不适用」。
 
 ### 数据位置
+
+v1.2 起数据目录改为 `%LocalAppData%\YiWeiPCToolbox\`。第一次运行 v1.2 时会把旧目录 `%LocalAppData%\YiWeiPCToolbox\` 里的备份、操作历史、设置等**复制**过来（旧目录保留不删，确认无误后可手动删除）。
+
 | 内容 | 路径 |
 | --- | --- |
-| 注册表自动备份（.reg，双击可恢复） | `%LocalAppData%\Win11EasySet\backup\` |
-| hosts 备份 | `%LocalAppData%\Win11EasySet\backup\hosts\` |
-| 操作历史 | `%LocalAppData%\Win11EasySet\history.json` |
-| 操作日志（按天） | `%LocalAppData%\Win11EasySet\logs\` |
-| 导出的配置方案 | `%LocalAppData%\Win11EasySet\profiles\` |
-| 程序设置（含任务栏效果、更新选项） | `%LocalAppData%\Win11EasySet\settings.json` |
-| 测速记录 | `%LocalAppData%\Win11EasySet\speedtest.json` |
-| 自动更新日志 | `%LocalAppData%\Win11EasySet\logs\update.log` |
+| 注册表自动备份（.reg，双击可恢复） | `%LocalAppData%\YiWeiPCToolbox\backup\` |
+| hosts 备份 | `%LocalAppData%\YiWeiPCToolbox\backup\hosts\` |
+| 操作历史 | `%LocalAppData%\YiWeiPCToolbox\history.json` |
+| 操作日志（按天） | `%LocalAppData%\YiWeiPCToolbox\logs\` |
+| 导出的配置方案 | `%LocalAppData%\YiWeiPCToolbox\profiles\` |
+| 程序设置（含任务栏效果、更新选项） | `%LocalAppData%\YiWeiPCToolbox\settings.json` |
+| 测速记录 | `%LocalAppData%\YiWeiPCToolbox\speedtest.json` |
+| 自动更新日志 | `%LocalAppData%\YiWeiPCToolbox\logs\update.log` |
+| 壁纸收藏与历史（只保存链接与署名） | `%LocalAppData%\YiWeiPCToolbox\wallpapers.json` |
+| 壁纸缩略图缓存 | `%LocalAppData%\YiWeiPCToolbox\cache\wallpaper-thumbs\` |
+| 下载的壁纸 | `图片\一维PC工具箱壁纸\` |
 
 ## 从源码构建
 
@@ -124,7 +147,7 @@ dotnet publish src/Win11EasySet/Win11EasySet.csproj -c Release -r win-x64 -o pub
 
 在 Linux / macOS 上也可以编译（项目已设置 `EnableWindowsTargeting=true`），但只能在 Windows 上运行。推送到 `main` 会由 GitHub Actions 构建并上传产物；推送 `v*` 标签会自动发布 Release（附 zip 与 SHA256）。
 
-应用图标由 `tools/make_icon.py`（Python + Pillow）生成。
+应用图标（蓝色圆角方块 + 白色显示器，屏幕中是一笔「一」）为原创设计，由 `tools/make_icon.py`（Python + Pillow + NumPy）生成，源图见 `assets/icon.png`。
 
 ## 风险提示
 
@@ -136,6 +159,17 @@ dotnet publish src/Win11EasySet/Win11EasySet.csproj -c Release -r win-x64 -o pub
 - 「深度清理（ResetBase）」后已安装的更新无法卸载；「删除旧驱动」「文件粉碎」不可撤销。
 - 任务栏透明依赖 Windows 未公开的窗口合成接口，Windows 11 22H2 以后的新任务栏可能部分或完全无效，**未在 24H2 真机上验证**。
 - 测速与 IP 检测会把你的公网 IP 发送给列出的第三方服务。
+- 驱动更新来自 Windows 更新，但安装驱动仍可能导致设备异常（如黑屏、无声、断网）。请先创建还原点并备份驱动；出现问题可在设备管理器中「回退驱动程序」或使用还原点。
+- 「一键全部更新」会静默运行各软件的官方安装包，部分软件会被自动关闭，请先保存工作。
+- 壁纸来自第三方网站，可用性和内容由这些网站决定；Wallhaven 未登录时每分钟最多 45 次请求。
+
+## 壁纸版权说明
+
+- 本程序**不内置、不转载**任何受版权保护的壁纸，所有网络图片都是在你使用时直接从来源网站获取，并在每张图片上标明来源与作者 / 版权方。
+- 必应每日一图的版权归各摄影师或图片社所有（见图片署名），通常仅限个人桌面使用。
+- Wallhaven 的图片由用户上传，版权归原作者，请遵守原作者的授权要求。
+- 摄影精选的图片来自 Unsplash，按 [Unsplash 许可](https://unsplash.com/license) 使用。
+- 「Mac 风格」壁纸由本程序原创生成，**不是苹果公司的官方壁纸**，可自由使用。macOS、Mac 是苹果公司的商标，本项目与苹果公司无关。
 
 ## 免责声明
 
@@ -146,9 +180,10 @@ dotnet publish src/Win11EasySet/Win11EasySet.csproj -c Release -r win-x64 -o pub
 ## 致谢
 
 - 功能灵感来自开源笔记 [lhj1618GitHub/win-set](https://github.com/lhj1618GitHub/win-set)。本项目仅参考其中公开、通用的注册表与命令知识，所有代码、图标、文案均为原创。
-- v1.1 的功能规划参考了 Geek Uninstaller、BCUninstaller、Dism++、DiskGenius、360 安全卫士、TranslucentTB 等软件**公开介绍的功能点**；没有使用这些软件的任何代码、图标、文案或资源，全部基于 Windows 公开接口与系统自带命令自行实现，也不捆绑任何第三方程序或驱动。
+- v1.1 / v1.2 的功能规划参考了 Geek Uninstaller、BCUninstaller、Dism++、DiskGenius、360 安全卫士、TranslucentTB、驱动精灵、软件管家等软件**公开介绍的功能点**；没有使用这些软件的任何代码、图标、文案或资源，全部基于 Windows 公开接口与系统自带命令自行实现，也不捆绑任何第三方程序或驱动。
 - 界面基于 [WPF-UI](https://github.com/lepoco/wpfui)（MIT），MVVM 基于 [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet)（MIT）。
-- 图标字体使用 Windows 自带的 Segoe Fluent Icons。
+- 图标使用 WPF-UI 自带的 Fluent System Icons（MIT）与 Windows 自带的 Segoe Fluent Icons。
+- 壁纸接口：必应、Wallhaven、Picsum（Unsplash）。软件更新使用微软 winget；驱动更新使用 Windows 更新。
 
 ## 许可证
 

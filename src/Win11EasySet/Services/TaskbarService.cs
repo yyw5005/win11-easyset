@@ -238,7 +238,8 @@ public static class TrayIcon
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hwnd);
 
-    private const int NIM_ADD = 0, NIM_DELETE = 2, NIF_MESSAGE = 1, NIF_ICON = 2, NIF_TIP = 4;
+    private const int NIM_ADD = 0, NIM_MODIFY = 1, NIM_DELETE = 2, NIF_MESSAGE = 1, NIF_ICON = 2, NIF_TIP = 4, NIF_INFO = 0x10, NIIF_INFO = 1;
+    private const int NIN_BALLOONUSERCLICK = 0x405;
     private const int WM_CALLBACK = 0x8000 + 77, WM_LBUTTONUP = 0x202, WM_RBUTTONUP = 0x205, WM_LBUTTONDBLCLK = 0x203;
 
     private static HwndSource? _host;
@@ -274,6 +275,26 @@ public static class TrayIcon
         _added = false;
     }
 
+    /// <summary>在托盘图标上弹出系统通知气泡（必要时先显示托盘图标）。点击气泡打开主界面。</summary>
+    public static void Balloon(string title, string text)
+    {
+        try
+        {
+            Show();
+            if (!_added) return;
+            var d = Data();
+            d.uFlags = NIF_INFO;
+            d.szInfoTitle = title.Length > 63 ? title[..63] : title;
+            d.szInfo = text.Length > 255 ? text[..255] : text;
+            d.dwInfoFlags = NIIF_INFO;
+            Shell_NotifyIcon(NIM_MODIFY, ref d);
+        }
+        catch (Exception e)
+        {
+            Logger.Warn("托盘通知失败：" + e.Message);
+        }
+    }
+
     /// <summary>资源管理器重启后需要重新添加图标。</summary>
     public static void Readd()
     {
@@ -289,7 +310,7 @@ public static class TrayIcon
         uID = 1,
         uCallbackMessage = WM_CALLBACK,
         hIcon = _icon,
-        szTip = "Win11 轻松调优（任务栏效果运行中）",
+        szTip = TaskbarService.IsRunning ? "一维PC工具箱（任务栏效果运行中）" : "一维PC工具箱",
         szInfo = "",
         szInfoTitle = "",
     };
@@ -298,7 +319,7 @@ public static class TrayIcon
     {
         if (msg != WM_CALLBACK) return IntPtr.Zero;
         var ev = (int)l & 0xFFFF;
-        if (ev is WM_LBUTTONUP or WM_LBUTTONDBLCLK) ShowMainWindow();
+        if (ev is WM_LBUTTONUP or WM_LBUTTONDBLCLK or NIN_BALLOONUSERCLICK) ShowMainWindow();
         else if (ev == WM_RBUTTONUP) ShowMenu(hwnd);
         handled = true;
         return IntPtr.Zero;

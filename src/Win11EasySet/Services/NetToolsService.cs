@@ -128,7 +128,7 @@ public static class NetToolsService
     private static HttpClient NewClient(int timeoutSec = 30)
     {
         var h = new HttpClient(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.None, AllowAutoRedirect = true }) { Timeout = TimeSpan.FromSeconds(timeoutSec) };
-        h.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Win11EasySet", AppInfo.VersionText.TrimStart('v')));
+        h.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("YiWeiPCToolbox", AppInfo.VersionText.TrimStart('v')));
         return h;
     }
 

@@ -55,7 +55,8 @@ public sealed class MaintenancePage : ToolPage
         Add(Card(Wrap(
             Btn("读取驱动列表", Glyphs.Refresh, LoadDriversAsync, primary: true),
             Btn("备份全部驱动…", Glyphs.Save, BackupDriversAsync),
-            Btn("删除勾选的旧驱动", Glyphs.Delete, DeleteDriversAsync, danger: true)),
+            Btn("删除勾选的旧驱动", Glyphs.Delete, DeleteDriversAsync, danger: true),
+            Btn("驱动检测与更新", Glyphs.Go, () => Shell.Navigate(typeof(DriverPage)))),
             padding: new Thickness(16, 12, 16, 12)));
         Add(Caption("只列出第三方驱动包。同名驱动存在多个版本时，未在使用的旧版本会被标记并默认勾选；正在使用的驱动系统会拒绝删除。"));
         Add(_driverHost);

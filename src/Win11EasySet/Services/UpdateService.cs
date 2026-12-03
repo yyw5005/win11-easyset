@@ -32,7 +32,7 @@ public static class UpdateService
     private static HttpClient Client(int timeoutSec)
     {
         var http = new HttpClient { Timeout = TimeSpan.FromSeconds(timeoutSec) };
-        http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Win11EasySet", AppInfo.VersionText.TrimStart('v')));
+        http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("YiWeiPCToolbox", AppInfo.VersionText.TrimStart('v')));
         http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         return http;
     }
@@ -107,7 +107,7 @@ public static class UpdateService
                 if (Application.Current?.MainWindow is { IsVisible: true })
                     _ = PromptAsync(r, exe);
                 else
-                    Shell.Toast.Info("发现新版本", $"Win11 轻松调优 {r.Tag} 已发布。");
+                    Shell.Toast.Info("发现新版本", $"一维PC工具箱 {r.Tag} 已发布。");
             });
         }
         catch (Exception e)
@@ -170,7 +170,7 @@ public static class UpdateService
     {
         if (r.Zip == null) throw new FriendlyException("该版本没有可下载的安装包。");
         if (r.Sha == null) throw new FriendlyException("该版本缺少 SHA-256 校验文件，为安全起见拒绝自动安装，请前往网页手动下载。");
-        var dir = Path.Combine(Path.GetTempPath(), "Win11EasySet_update", r.Tag);
+        var dir = Path.Combine(Path.GetTempPath(), "YiWeiPCToolbox_update", r.Tag);
         if (Directory.Exists(dir)) Directory.Delete(dir, true);
         Directory.CreateDirectory(dir);
         using var http = Client(600);
@@ -209,9 +209,12 @@ public static class UpdateService
 
         var extract = Path.Combine(dir, "files");
         ZipFile.ExtractToDirectory(zipPath, extract, true);
-        var exe = Directory.GetFiles(extract, "Win11EasySet.exe", SearchOption.AllDirectories).FirstOrDefault()
-                  ?? throw new FriendlyException("安装包中没有找到 Win11EasySet.exe。");
-        if (expected.TryGetValue("Win11EasySet.exe", out var exeHash) && !(await HashAsync(exe)).Equals(exeHash, StringComparison.OrdinalIgnoreCase))
+        // 程序文件名：目前仍为 Win11EasySet.exe（保证旧版本能自动升级）；也兼容将来可能使用的新文件名
+        var exe = new[] { "Win11EasySet.exe", "一维PC工具箱.exe", "YiWeiPCToolbox.exe" }
+                      .Select(n => Directory.GetFiles(extract, n, SearchOption.AllDirectories).FirstOrDefault())
+                      .FirstOrDefault(f => f != null)
+                  ?? throw new FriendlyException("安装包中没有找到程序文件。");
+        if (expected.TryGetValue(Path.GetFileName(exe), out var exeHash) && !(await HashAsync(exe)).Equals(exeHash, StringComparison.OrdinalIgnoreCase))
             throw new FriendlyException("程序文件 SHA-256 校验不一致，已拒绝安装。");
         Logger.Success($"新版本 {r.Tag} 已下载并通过 SHA-256 校验");
         return exe;
@@ -261,7 +264,7 @@ public static class UpdateService
             }
             Start-Process -FilePath $dst
             """;
-        var file = Path.Combine(Path.GetTempPath(), $"Win11EasySet_update_{Guid.NewGuid():N}.ps1");
+        var file = Path.Combine(Path.GetTempPath(), $"YiWeiPCToolbox_update_{Guid.NewGuid():N}.ps1");
         File.WriteAllText(file, script, new UTF8Encoding(true));
         var ps = Path.Combine(ProcessRunner.System32, "WindowsPowerShell", "v1.0", "powershell.exe");
         Process.Start(new ProcessStartInfo(ps, $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{file}\"")

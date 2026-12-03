@@ -49,7 +49,7 @@ public static class ProfileService
             var p = JsonSerializer.Deserialize<ConfigProfile>(File.ReadAllText(file))
                     ?? throw new FriendlyException("配置文件为空。");
             if (!string.Equals(p.App, "Win11EasySet", StringComparison.OrdinalIgnoreCase))
-                throw new FriendlyException("这不是 Win11 EasySet 的配置文件。");
+                throw new FriendlyException("这不是一维PC工具箱的配置文件。");
             return p;
         }
         catch (JsonException e)

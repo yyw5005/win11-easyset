@@ -361,6 +361,9 @@
             </Border>
         </Grid>
 
+        <!--  ======== 功能分类 + 待处理（代码生成，见 DashboardPage.Categories.cs） ========  -->
+        <StackPanel x:Name="CategoryHost" Margin="0,8,0,0" />
+
         <!--  ======== 快捷操作 + 最近操作 ========  -->
         <Grid Margin="0,16,0,0">
             <Grid.ColumnDefinitions>

@@ -131,9 +131,9 @@
                 </Grid.ColumnDefinitions>
                 <Image Width="72" Height="72" VerticalAlignment="Top" Source="pack://application:,,,/Assets/app-256.png" />
                 <StackPanel Grid.Column="1" Margin="20,0,0,0">
-                    <TextBlock FontSize="20" FontWeight="SemiBold" Text="Win11 轻松调优（Win11 EasySet）" />
+                    <TextBlock FontSize="20" FontWeight="SemiBold" Text="一维PC工具箱" />
                     <TextBlock x:Name="AboutVersion" Margin="0,2,0,0" Style="{StaticResource CaptionText}" />
-                    <TextBlock Margin="0,8,0,0" Style="{StaticResource BodyText}" Text="原创、开源、免费的 Windows 11 系统设置与调优工具。所有修改均可预览、备份与撤销。" />
+                    <TextBlock Margin="0,8,0,0" Style="{StaticResource BodyText}" Text="原创、开源、免费的 Windows 电脑工具箱：系统调优、软件与驱动更新、清理维护、磁盘与网络工具、4K 壁纸。所有修改均可预览、备份与撤销。（原名「Win11 轻松调优」）" />
                     <WrapPanel Margin="0,8,0,0">
                         <ui:HyperlinkButton x:Name="RepoLink" Margin="0,0,8,0" Padding="4,2" Content="GitHub 仓库" />
                         <ui:HyperlinkButton x:Name="IssueLink" Margin="0,0,8,0" Padding="4,2" Content="反馈问题" />
@@ -142,7 +142,7 @@
                     <TextBlock Margin="0,12,0,0" Style="{StaticResource CaptionText}"
                                Text="免责声明：本工具修改的均为 Windows 公开的注册表键、组策略与系统命令。修改系统设置存在一定风险，请在操作前创建还原点。因使用本工具造成的任何损失，作者不承担责任。" />
                     <TextBlock Margin="0,8,0,0" Style="{StaticResource CaptionText}"
-                               Text="致谢：功能灵感来自开源笔记 lhj1618GitHub/win-set。本项目代码、图标与文案均为原创，未使用任何其它软件的代码或资源。" />
+                               Text="致谢：功能灵感来自开源笔记 lhj1618GitHub/win-set。本项目代码、图标与文案均为原创，未使用任何其它软件的代码或资源。壁纸在使用时从必应、Wallhaven、Picsum（Unsplash）获取，版权归原作者；「Mac 风格」壁纸由本程序原创生成，并非苹果官方壁纸。" />
                 </StackPanel>
             </Grid>
         </Border>

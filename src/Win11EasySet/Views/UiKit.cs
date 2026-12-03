@@ -181,7 +181,8 @@ public static class UiKit
     public static void FadeIn(UIElement e, double ms = 220)
     {
         e.Opacity = 0;
-        var tt = new TranslateTransform(0, 8);
+        // 与 HoverLift 共用同一个位移变换，避免互相覆盖
+        var tt = e.RenderTransform as TranslateTransform ?? new TranslateTransform();
         e.RenderTransform = tt;
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         e.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(ms)) { EasingFunction = ease });
@@ -189,12 +190,92 @@ public static class UiKit
     }
 
     public static string Bytes(double b) => Services.SystemInfoService.FormatBytes(b);
+
+    /// <summary>彩色图标块：分类色渐变背景 + 白色 Fluent 图标。</summary>
+    public static Border SymbolTile(SymbolRegular symbol, Color color, double size = 36)
+    {
+        var icon = new SymbolIcon { Symbol = symbol, FontSize = size * 0.5, Foreground = Brushes.White, Filled = false };
+        return new Border
+        {
+            Width = size, Height = size, CornerRadius = new CornerRadius(size * 0.26), Background = Palette.Gradient(color),
+            Child = icon, VerticalAlignment = VerticalAlignment.Center,
+        };
+    }
+
+    /// <summary>文字首字母图标块（软件列表等），颜色按文字稳定取色。</summary>
+    public static Border LetterTile(string text, double size = 36)
+    {
+        var colors = Palette.All;
+        var h = 0;
+        foreach (var ch in text) h = h * 31 + ch;
+        var c = colors[Math.Abs(h) % colors.Length];
+        var t = new TextBlock { Text = text.Length > 0 ? text[..1].ToUpperInvariant() : "?", Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, FontSize = size * 0.42, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size * 0.26), Background = Palette.Gradient(c), Child = t, VerticalAlignment = VerticalAlignment.Center };
+    }
+
+    /// <summary>鼠标悬停时卡片轻微上浮并加深边框，移开后恢复。</summary>
+    public static T HoverLift<T>(T element) where T : FrameworkElement
+    {
+        var tt = element.RenderTransform as TranslateTransform ?? new TranslateTransform();
+        element.RenderTransform = tt;
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        element.MouseEnter += (_, _) =>
+        {
+            tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-2, TimeSpan.FromMilliseconds(140)) { EasingFunction = ease });
+            if (element is Border b) b.SetResourceReference(Border.BorderBrushProperty, "AccentFillColorDefaultBrush");
+        };
+        element.MouseLeave += (_, _) =>
+        {
+            tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease });
+            if (element is Border b) b.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
+        };
+        return element;
+    }
+
+    public static Pill MakePill(string text, PillTone tone) => new() { Text = text, Tone = tone, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+}
+
+/// <summary>功能分类配色：导航图标、页面标题、首页分类卡片统一使用。</summary>
+public static class Palette
+{
+    public static readonly Color Home = Color.FromRgb(0x3B, 0x82, 0xF6);
+    public static readonly Color Health = Color.FromRgb(0x10, 0xB9, 0x81);
+    public static readonly Color SystemSet = Color.FromRgb(0x63, 0x66, 0xF1);
+    public static readonly Color Software = Color.FromRgb(0xF5, 0x9E, 0x0B);
+    public static readonly Color Driver = Color.FromRgb(0x8B, 0x5C, 0xF6);
+    public static readonly Color Clean = Color.FromRgb(0x14, 0xB8, 0xA6);
+    public static readonly Color Disk = Color.FromRgb(0x0E, 0xA5, 0xE9);
+    public static readonly Color Network = Color.FromRgb(0x06, 0xB6, 0xD4);
+    public static readonly Color Personal = Color.FromRgb(0xEC, 0x48, 0x99);
+    public static readonly Color Hardware = Color.FromRgb(0xEF, 0x44, 0x44);
+    public static readonly Color Toolbox = Color.FromRgb(0xF9, 0x73, 0x16);
+    public static readonly Color Settings = Color.FromRgb(0x64, 0x74, 0x8B);
+
+    public static readonly Color[] All = { Home, Health, SystemSet, Software, Driver, Clean, Disk, Network, Personal, Hardware, Toolbox };
+
+    public static LinearGradientBrush Gradient(Color c)
+    {
+        Color Mix(Color a, Color b, double t) => Color.FromRgb((byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
+        var light = Mix(c, Colors.White, 0.18);
+        var dark = Mix(c, Colors.Black, 0.12);
+        var g = new LinearGradientBrush(light, dark, new Point(0, 0), new Point(1, 1));
+        g.Freeze();
+        return g;
+    }
+
+    public static SolidColorBrush Brush(Color c)
+    {
+        var b = new SolidColorBrush(c);
+        b.Freeze();
+        return b;
+    }
 }
 
 /// <summary>v1.1 新工具页的基类：统一的页边距、标题区、首次显示时加载。</summary>
 public abstract class ToolPage : Page
 {
     protected StackPanel Root { get; }
+    protected PageHeader Header { get; }
     private bool _loadedOnce;
 
     protected ToolPage(string title, string glyph, string subtitle, UIElement? actions = null)
@@ -202,7 +283,8 @@ public abstract class ToolPage : Page
         Title = title;
         Root = new StackPanel();
         Root.SetResourceReference(StyleProperty, "PageContent");
-        Root.Children.Add(new PageHeader { Glyph = glyph, Title = title, Subtitle = subtitle, Content = actions });
+        Header = new PageHeader { Glyph = glyph, Title = title, Subtitle = subtitle, Content = actions };
+        Root.Children.Add(Header);
         Content = Root;
         Loaded += async (_, _) =>
         {

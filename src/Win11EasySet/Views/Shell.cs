@@ -127,7 +127,7 @@ public static class Shell
         if (AppSettings.Current.RestorePointBeforeBatch)
         {
             Toast.Info(title, "正在创建系统还原点，请稍候…");
-            try { await SystemActions.CreateRestorePointAsync($"Win11 轻松调优：{title}前"); }
+            try { await SystemActions.CreateRestorePointAsync($"一维PC工具箱：{title}前"); }
             catch (Exception e) { Toast.Warning("还原点", e.Message + "\n将继续应用（注册表备份与操作历史不受影响）。"); }
         }
 
@@ -161,6 +161,11 @@ public static class Shell
             TweakCatalog.Recommended.Select(t => (t, t.RecommendedKey!)));
 
     public static void RaiseTweaksChanged() => TweaksChanged?.Invoke();
+
+    /// <summary>导航栏角标（软件更新数量、驱动问题数量）需要刷新。</summary>
+    public static event Action? BadgesChanged;
+
+    public static void RaiseBadgesChanged() => RunOnUi(() => BadgesChanged?.Invoke());
 
     public static async Task CreateRestorePointAsync()
     {

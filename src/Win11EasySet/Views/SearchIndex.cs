@@ -56,6 +56,9 @@ public static class SearchIndex
         {
             ("首页", Glyphs.Home, typeof(DashboardPage), "系统概览 仪表盘 cpu 内存 显卡 激活"),
             ("一键体检", Glyphs.Health, typeof(HealthCheckPage), "体检 评分 一键修复 健康 安全检查"),
+            ("软件更新", Glyphs.Sync, typeof(SoftwareUpdatePage), "软件 升级 新版本 winget upgrade 更新检测 版本"),
+            ("驱动检测与更新", Glyphs.Devices, typeof(DriverPage), "驱动 驱动更新 设备管理器 问题设备 黄色感叹号 显卡驱动 网卡驱动 声卡"),
+            ("壁纸", Glyphs.Personalize, typeof(WallpaperPage), "壁纸 桌面背景 锁屏 4k 必应 每日一图 mac 苹果 风景 星空"),
             ("任务栏透明", Glyphs.Color, typeof(TaskbarEffectPage), "透明 亚克力 毛玻璃 translucenttb taskbar"),
             ("软件卸载", Glyphs.Delete, typeof(UninstallPage), "卸载 残留 强制删除 uninstall 程序和功能"),
             ("系统维护", Glyphs.Repair, typeof(MaintenancePage), "dism sfc winsxs 组件存储 驱动 备份 更新 休眠 虚拟内存 页面文件"),
@@ -81,7 +84,7 @@ public static class SearchIndex
             ("预装应用卸载", Glyphs.Package, typeof(AppsPage), "appx uwp 卸载 自带应用"),
             ("装机必备", Glyphs.Shop, typeof(SoftwarePage), "常用软件 winget 安装软件 开源软件 更新软件"),
             ("磁盘清理", Glyphs.Broom, typeof(CleanupPage), "垃圾 清理 c盘 空间"),
-            ("网络工具", Glyphs.Network, typeof(NetworkPage), "dns hosts winsock"),
+            ("网络设置", Glyphs.Network, typeof(NetworkPage), "dns hosts winsock"),
             ("常用工具", Glyphs.Repair, typeof(ToolboxPage), "工具箱 tools"),
             ("操作历史", Glyphs.History, typeof(HistoryPage), "撤销 回滚 日志 log"),
             ("设置与关于", Glyphs.Settings, typeof(SettingsPage), "主题 更新 导出 导入 配置 许可"),

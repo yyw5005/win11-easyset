@@ -62,6 +62,6 @@ public static class ToolboxService
         new ToolEntry("临时文件夹", "%Temp%", Glyphs.Folder, Path.GetTempPath(), null, "特殊文件夹"),
         new ToolEntry("ProgramData", "%ProgramData%", Glyphs.Folder, Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), null, "特殊文件夹"),
         new ToolEntry("hosts 所在目录", @"System32\drivers\etc", Glyphs.Folder, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"drivers\etc"), null, "特殊文件夹"),
-        new ToolEntry("本程序备份目录", @"%LocalAppData%\Win11EasySet", Glyphs.Save, AppInfo.DataDir, null, "特殊文件夹"),
+        new ToolEntry("本程序备份目录", @"%LocalAppData%\YiWeiPCToolbox", Glyphs.Save, AppInfo.DataDir, null, "特殊文件夹"),
     };
 }

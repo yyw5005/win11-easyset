@@ -75,11 +75,11 @@ public static class SystemActions
 
     public static void SignOut() => Process.Start(new ProcessStartInfo("shutdown.exe", "/l") { CreateNoWindow = true, UseShellExecute = false });
 
-    public static void Reboot() => Process.Start(new ProcessStartInfo("shutdown.exe", "/r /t 5 /c \"Win11 轻松调优：应用设置后重启\"")
+    public static void Reboot() => Process.Start(new ProcessStartInfo("shutdown.exe", "/r /t 5 /c \"一维PC工具箱：应用设置后重启\"")
     { CreateNoWindow = true, UseShellExecute = false });
 
     /// <summary>创建系统还原点（需要已开启系统保护；Windows 默认 24 小时内只允许创建一次）。</summary>
-    public static async Task<string> CreateRestorePointAsync(string description = "Win11 轻松调优 修改前")
+    public static async Task<string> CreateRestorePointAsync(string description = "一维PC工具箱 修改前")
     {
         Logger.Info("正在创建系统还原点…");
         var script = $$"""

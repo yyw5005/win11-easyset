@@ -1,135 +1,75 @@
-"""Generate the original Win11 EasySet app icon (gear + window, blue→purple gradient).
+"""生成「一维PC工具箱」原创程序图标：蓝色圆角方块 + 白色显示器轮廓，屏幕中是一笔「一」。
 
-Usage: python tools/make_icon.py
-Outputs: src/Win11EasySet/Assets/app.ico, app-256.png, docs/logo.png
+只用两种颜色（品牌蓝渐变 + 白色），无任何第三方素材。
+用法：python tools/make_icon.py（需要 pillow、numpy）
+输出：src/Win11EasySet/Assets/app.ico（16/24/32/48/64/128/256）、app-256.png、assets/icon.png、docs/logo.png
 """
-import math
 import os
+import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.path.join(ROOT, "src", "Win11EasySet", "Assets")
-DOCS = os.path.join(ROOT, "docs")
-S = 1024  # master canvas size
-
-C1 = (37, 99, 235)    # blue
-C2 = (124, 58, 237)   # violet
-C3 = (192, 38, 211)   # magenta-ish accent
+S = 1024
+C1, C2 = (64, 132, 255), (29, 78, 216)  # 品牌蓝：浅 → 深
 
 
-def lerp(a, b, t):
-    return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
+def squircle_mask(size, n=5.0, inset=40):
+    y, x = np.mgrid[0:size, 0:size].astype(np.float64)
+    c = (size - 1) / 2
+    r = size / 2 - inset
+    d = np.abs((x - c) / r) ** n + np.abs((y - c) / r) ** n
+    return np.clip((1 - d) * r / (n * 1.2) + 0.5, 0, 1)
 
 
-def gradient(size):
-    """Diagonal 3-stop gradient."""
-    img = Image.new("RGB", (size, size))
-    px = img.load()
-    for y in range(size):
-        for x in range(size):
-            t = (x + y) / (2 * (size - 1))
-            px[x, y] = lerp(C1, C2, t / 0.7) if t < 0.7 else lerp(C2, C3, (t - 0.7) / 0.3)
-    return img
+def background(size):
+    y, x = np.mgrid[0:size, 0:size] / (size - 1)
+    t = np.clip(0.65 * y + 0.35 * x, 0, 1)[..., None]
+    return np.array(C1) * (1 - t) + np.array(C2) * t
 
 
-def rounded_mask(size, radius):
-    m = Image.new("L", (size, size), 0)
-    ImageDraw.Draw(m).rounded_rectangle((0, 0, size - 1, size - 1), radius=radius, fill=255)
-    return m
+def render():
+    k = 2
+    col = background(S)
+    m = squircle_mask(S)
+    base = np.zeros((S, S, 4))
+    base[..., :3] = col
+    base[..., 3] = 255
+    out = Image.fromarray(base.astype(np.uint8), "RGBA")
 
+    hi = Image.new("L", (S * k, S * k), 0)
+    d = ImageDraw.Draw(hi)
+    d.rounded_rectangle([212 * k, 250 * k, 812 * k, 666 * k], radius=76 * k, fill=255)   # 屏幕
+    d.rounded_rectangle([392 * k, 724 * k, 632 * k, 790 * k], radius=33 * k, fill=255)   # 底座
+    cut = Image.new("L", (S * k, S * k), 0)
+    ImageDraw.Draw(cut).rounded_rectangle([332 * k, 416 * k, 692 * k, 500 * k], radius=42 * k, fill=255)  # 「一」
+    mark = hi.resize((S, S), Image.LANCZOS)
+    cutm = cut.resize((S, S), Image.LANCZOS)
 
-def gear_polygon(cx, cy, r_out, r_in, teeth, tooth_frac=0.45, steps=720):
-    pts = []
-    for i in range(steps):
-        a = 2 * math.pi * i / steps
-        phase = (a * teeth / (2 * math.pi)) % 1.0
-        # smooth-ish trapezoid tooth profile
-        if phase < tooth_frac:
-            r = r_out
-        elif phase < tooth_frac + 0.08:
-            r = r_out - (r_out - r_in) * (phase - tooth_frac) / 0.08
-        elif phase > 1 - 0.08:
-            r = r_in + (r_out - r_in) * (phase - (1 - 0.08)) / 0.08
-        else:
-            r = r_in
-        pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
-    return pts
-
-
-def build_master():
-    bg = gradient(S).convert("RGBA")
-    # soft highlight in the top-left
-    glow = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    ImageDraw.Draw(glow).ellipse((-S * 0.3, -S * 0.45, S * 0.8, S * 0.45), fill=(255, 255, 255, 60))
-    glow = glow.filter(ImageFilter.GaussianBlur(S * 0.08))
-    bg = Image.alpha_composite(bg, glow)
-
-    fg = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    d = ImageDraw.Draw(fg)
-
-    # --- window element (back, top-left) ---
-    wx0, wy0, wx1, wy1 = S * 0.17, S * 0.20, S * 0.70, S * 0.66
-    rad = S * 0.06
-    d.rounded_rectangle((wx0, wy0, wx1, wy1), radius=rad, fill=(255, 255, 255, 235))
-    # title bar strip
-    d.rounded_rectangle((wx0, wy0, wx1, wy0 + S * 0.11), radius=rad, fill=(255, 255, 255, 255))
-    d.rectangle((wx0, wy0 + S * 0.06, wx1, wy0 + S * 0.11), fill=(225, 230, 255, 255))
-    for i, col in enumerate([(124, 58, 237), (99, 102, 241), (37, 99, 235)]):
-        cx = wx0 + S * 0.06 + i * S * 0.055
-        cy = wy0 + S * 0.055
-        d.ellipse((cx - S * 0.017, cy - S * 0.017, cx + S * 0.017, cy + S * 0.017), fill=col + (255,))
-    # content lines (settings rows with toggles)
-    for i in range(3):
-        y = wy0 + S * 0.17 + i * S * 0.085
-        d.rounded_rectangle((wx0 + S * 0.05, y, wx0 + S * 0.25, y + S * 0.03), radius=S * 0.015,
-                            fill=(160, 170, 220, 255))
-        tx = wx0 + S * 0.30
-        on = i != 1
-        d.rounded_rectangle((tx, y - S * 0.01, tx + S * 0.10, y + S * 0.04), radius=S * 0.025,
-                            fill=(124, 58, 237, 255) if on else (200, 205, 230, 255))
-        kx = tx + (S * 0.075 if on else S * 0.025)
-        d.ellipse((kx - S * 0.018, y + S * 0.015 - S * 0.018, kx + S * 0.018, y + S * 0.015 + S * 0.018),
-                  fill=(255, 255, 255, 255))
-
-    # --- gear (front, bottom-right) with shadow ---
-    gcx, gcy = S * 0.665, S * 0.665
-    shadow = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    ImageDraw.Draw(shadow).polygon(gear_polygon(gcx + S * 0.015, gcy + S * 0.025, S * 0.25, S * 0.195, 9),
-                                   fill=(20, 10, 60, 120))
-    shadow = shadow.filter(ImageFilter.GaussianBlur(S * 0.02))
-    fg = Image.alpha_composite(fg, shadow)
-    d = ImageDraw.Draw(fg)
-
-    gear_layer = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(gear_layer)
-    gd.polygon(gear_polygon(gcx, gcy, S * 0.25, S * 0.195, 9), fill=(255, 255, 255, 255))
-    # gradient-filled inner ring
-    ring = gradient(S).convert("RGBA")
-    ring_mask = Image.new("L", (S, S), 0)
-    rd = ImageDraw.Draw(ring_mask)
-    rd.ellipse((gcx - S * 0.155, gcy - S * 0.155, gcx + S * 0.155, gcy + S * 0.155), fill=255)
-    rd.ellipse((gcx - S * 0.075, gcy - S * 0.075, gcx + S * 0.075, gcy + S * 0.075), fill=0)
-    gear_layer.paste(ring, (0, 0), ring_mask)
-    # hole
-    hole = Image.new("L", (S, S), 0)
-    ImageDraw.Draw(hole).ellipse((gcx - S * 0.075, gcy - S * 0.075, gcx + S * 0.075, gcy + S * 0.075), fill=255)
-    gear_layer.paste((255, 255, 255, 255), (0, 0), hole)
-    fg = Image.alpha_composite(fg, gear_layer)
-
-    out = Image.alpha_composite(bg, fg)
-    out.putalpha(rounded_mask(S, int(S * 0.22)))
-    return out
+    shadow = Image.new("RGBA", (S, S), (10, 30, 90, 0))
+    shadow.putalpha(mark.filter(ImageFilter.GaussianBlur(20)).point(lambda v: int(v * 0.35)))
+    shadow = shadow.transform(shadow.size, Image.AFFINE, (1, 0, 0, 0, 1, -16))
+    out.alpha_composite(shadow)
+    out.paste(Image.new("RGBA", (S, S), (255, 255, 255, 255)), (0, 0), mark)
+    out.paste(Image.fromarray(np.dstack([col, np.full((S, S), 255)]).astype(np.uint8), "RGBA"), (0, 0), cutm)
+    a = np.array(out)
+    a[..., 3] = (m * 255).astype(np.uint8)
+    return Image.fromarray(a)
 
 
 def main():
+    img = render()
     os.makedirs(ASSETS, exist_ok=True)
-    os.makedirs(DOCS, exist_ok=True)
-    master = build_master()
-    master.resize((256, 256), Image.LANCZOS).save(os.path.join(ASSETS, "app-256.png"))
-    master.resize((512, 512), Image.LANCZOS).save(os.path.join(DOCS, "logo.png"))
-    sizes = [(16, 16), (20, 20), (24, 24), (32, 32), (40, 40), (48, 48), (64, 64), (128, 128), (256, 256)]
-    master.save(os.path.join(ASSETS, "app.ico"), sizes=sizes)
-    print("icon written")
+    os.makedirs(os.path.join(ROOT, "assets"), exist_ok=True)
+    os.makedirs(os.path.join(ROOT, "docs"), exist_ok=True)
+    img256 = img.resize((256, 256), Image.LANCZOS)
+    img256.save(os.path.join(ASSETS, "app-256.png"))
+    img.resize((512, 512), Image.LANCZOS).save(os.path.join(ROOT, "assets", "icon.png"))
+    img.resize((512, 512), Image.LANCZOS).save(os.path.join(ROOT, "docs", "logo.png"))
+    sizes = [16, 24, 32, 48, 64, 128, 256]
+    frames = [img.resize((s, s), Image.LANCZOS) for s in sizes]
+    frames[-1].save(os.path.join(ASSETS, "app.ico"), format="ICO", sizes=[(s, s) for s in sizes], append_images=frames[:-1])
+    print("图标已生成")
 
 
 if __name__ == "__main__":

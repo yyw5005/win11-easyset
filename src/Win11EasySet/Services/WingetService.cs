@@ -227,16 +227,13 @@ public static class WingetService
         var winget = FindWinget() ?? throw new FriendlyException("未找到 winget。");
         var r = await ProcessRunner.RunAsync(winget, "upgrade --source winget --include-unknown --accept-source-agreements --disable-interactivity", 180_000, new System.Text.UTF8Encoding(false));
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var raw in r.StdOut.Split('\n'))
+        // 按显示宽度切列解析（兼容中文软件名）；被截断的 ID（以「…」结尾）按前缀匹配目录中的软件
+        foreach (var row in WingetTableParser.Parse(r.StdOut))
         {
-            var line = raw.TrimEnd();
-            foreach (var item in Catalog)
-            {
-                var idx = line.IndexOf(" " + item.Id + " ", StringComparison.OrdinalIgnoreCase);
-                if (idx < 0) continue;
-                var rest = line[(idx + item.Id.Length + 2)..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                if (rest.Length >= 2) map[item.Id] = rest[1];
-            }
+            var id = row.Id.EndsWith('…')
+                ? Catalog.Select(c => c.Id).Where(c => c.StartsWith(row.Id.TrimEnd('…'), StringComparison.OrdinalIgnoreCase)).SingleOrDefault()
+                : Catalog.Select(c => c.Id).FirstOrDefault(c => c.Equals(row.Id, StringComparison.OrdinalIgnoreCase));
+            if (id != null) map[id] = row.Available;
         }
         return map;
     }

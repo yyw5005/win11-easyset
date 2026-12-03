@@ -26,7 +26,7 @@ public static class TweakEngine
         {
             snapshot = await Task.Run(() => RegSnapshot.Capture(targets));
             backupFile = WriteBackup(snapshot, tweak.Id,
-                $"Win11 轻松调优 自动备份\n项目：{tweak.Title}\n修改：{tweak.LabelOf(from)} → {tweak.LabelOf(key)}\n时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}\n双击导入本文件即可恢复到修改前的状态。");
+                $"一维PC工具箱 自动备份\n项目：{tweak.Title}\n修改：{tweak.LabelOf(from)} → {tweak.LabelOf(key)}\n时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}\n双击导入本文件即可恢复到修改前的状态。");
         }
 
         try
@@ -67,7 +67,7 @@ public static class TweakEngine
     {
         var list = targets.ToList();
         var snapshot = await Task.Run(() => RegSnapshot.Capture(list));
-        var file = WriteBackup(snapshot, "registry", $"Win11 轻松调优 自动备份\n{title}：{fromLabel} → {toLabel}\n时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        var file = WriteBackup(snapshot, "registry", $"一维PC工具箱 自动备份\n{title}：{fromLabel} → {toLabel}\n时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         await change();
         HistoryService.Add(new HistoryEntry
         {
