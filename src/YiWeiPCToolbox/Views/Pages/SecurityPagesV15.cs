@@ -270,6 +270,8 @@ public sealed class ActivationPage : ToolPage
     {
         Add(Info("只支持正版激活", "本工具不提供也不调用任何 KMS 服务器、激活脚本或破解程序。密钥只交给 Windows 自带的 slmgr 处理，激活请求由微软的激活服务完成。", InfoBarSeverity.Informational));
         Add(_info);
+        Add(Section("用电脑自带的正版密钥激活"));
+        Add(_oem);
         Add(Section("用产品密钥激活"));
         Add(Card(Stack(
             Caption("适用于：购买了零售版密钥、电脑贴有正版标签、或升级到专业版的情况。更换密钥会把当前密钥替换掉，且无法自动换回（需要重新输入原来的完整密钥）。"),
@@ -285,7 +287,39 @@ public sealed class ActivationPage : ToolPage
         Add(_console);
     }
 
-    protected override async Task OnFirstShownAsync() => await RefreshAsync();
+    private readonly ContentControl _oem = Host();
+
+    protected override async Task OnFirstShownAsync() { await RefreshAsync(); await RefreshOemAsync(); }
+
+    /// <summary>v1.6.0：主板内置的正版 OEM 密钥（品牌机出厂预装 Windows 时写在固件里）。只在版本匹配时提供一键激活。</summary>
+    private async Task RefreshOemAsync()
+    {
+        SystemExtras.OemKeyInfo o;
+        try { o = await Task.Run(SystemExtras.ReadOemKey); }
+        catch (Exception e) { _oem.Content = Info("无法读取", "读取主板内置密钥失败：" + e.Message, InfoBarSeverity.Warning); return; }
+        if (o.Key == null)
+        {
+            _oem.Content = Card(Stack(Text("这台电脑的主板里没有内置 Windows 密钥", 14, true),
+                Caption("只有出厂预装正版 Windows 的品牌台式机 / 笔记本才有（写在主板固件里）。组装机、后来自己装的系统没有，请用下面的产品密钥激活。")), padding: new Thickness(16, 12, 16, 12));
+            return;
+        }
+        var desc = $"主板里有出厂预装的正版密钥（末 5 位 {o.Key[^5..]}），对应版本：{SystemExtras.EditionText(o.EditionOfKey)}；当前系统：{SystemExtras.EditionText(o.CurrentEdition)}。";
+        UIElement right;
+        if (o.Matches)
+            right = Btn("用主板密钥激活", Glyphs.Accept, async () =>
+            {
+                if (!await Shell.Dialogs.ConfirmAsync("用主板内置密钥激活", "将用电脑出厂自带的正版密钥替换当前密钥（slmgr /ipk）并联网激活（slmgr /ato）。这是合法的正版激活方式。\n\n确定继续吗？", "激活")) return;
+                _console.Begin("用主板内置密钥激活", false);
+                try { _console.End(true, await SystemExtras.InstallKeyAsync(o.Key, l => Shell.RunOnUi(() => _console.Append(l)))); await RefreshAsync(); }
+                catch (Exception e) { _console.End(false, e.Message); }
+            }, primary: true);
+        else
+        {
+            desc += o.EditionOfKey.Length == 0 ? " 读不出密钥对应的版本，为避免装错版本不提供一键激活。" : " 版本不一致（例如家庭版密钥、系统装的是专业版），用这个密钥激活会失败或改变系统版本，所以不提供一键激活。可重装对应版本的系统，或购买当前版本的密钥。";
+            right = MakePill("版本不符", PillTone.Caution);
+        }
+        _oem.Content = SettingRow(Glyphs.Permissions, "主板内置正版密钥（OEM）", desc, right);
+    }
 
     private async Task RefreshAsync()
     {

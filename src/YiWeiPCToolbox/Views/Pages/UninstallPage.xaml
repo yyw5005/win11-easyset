@@ -7,11 +7,18 @@
     Title="软件卸载">
     <StackPanel Style="{StaticResource PageContent}">
         <c:PageHeader Glyph="&#xE74D;" Subtitle="卸载桌面程序与应用商店应用，卸载后扫描残留文件和注册表；损坏的条目可强制删除" Title="软件卸载">
+            <StackPanel Orientation="Horizontal">
+            <ui:Button Margin="0,0,8,0" Click="OnExport" Content="导出列表" ToolTip="把当前列表导出为 HTML 或 CSV">
+                <ui:Button.Icon>
+                    <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xEDE1;" />
+                </ui:Button.Icon>
+            </ui:Button>
             <ui:Button Click="OnRefresh" Content="刷新列表">
                 <ui:Button.Icon>
                     <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE72C;" />
                 </ui:Button.Icon>
             </ui:Button>
+            </StackPanel>
         </c:PageHeader>
 
         <UniformGrid Margin="-4,0,-4,12" Columns="4">

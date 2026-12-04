@@ -9,7 +9,7 @@ namespace YiWeiPCToolbox.Tweaks;
 /// 每一项都写明：注册表位置与取值、Windows 默认值、风险、生效方式。
 /// 只使用 Windows 11 23H2 / 24H2 上公开、已知有效的注册表键与系统命令；说明文字均为本项目原创。
 /// </summary>
-public static class TweakCatalog
+public static partial class TweakCatalog
 {
     // ---- 常用注册表路径 ----
     private const string Adv = @"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
@@ -886,6 +886,7 @@ public static class TweakCatalog
             Describe = k => new[] { $"Set-MpPreference -PUAProtection {(k == "on" ? "Enabled" : "Disabled")}" },
         });
 
+        AddV16(list);
         return list;
     }
 

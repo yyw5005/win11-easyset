@@ -91,11 +91,6 @@ internal static class QuickToolsV15
             new QuickAction("禁用触摸屏", R(() => SystemExtras.SetTouchscreenAsync(false)), false, "禁用后触摸屏不再响应，可随时在这里启用或在操作历史撤销。继续吗？"),
             new QuickAction("启用触摸屏", R(() => SystemExtras.SetTouchscreenAsync(true)), true),
         }),
-        new("hw.driverrestore", "硬件与安全", "驱动还原", "把之前「驱动备份」导出的文件夹重新安装回系统，重装系统后很有用。", SymbolRegular.ArrowDownload24, new[]
-        {
-            new QuickAction("选择备份文件夹", RestoreDriversAsync, true),
-            new QuickAction("驱动备份", Go(typeof(MaintenancePage))),
-        }),
         new("hw.cfa", "硬件与安全", "文件夹防勒索", "开启 Windows 自带的「受控文件夹访问」：文档、图片、桌面只允许受信任的程序修改。", SymbolRegular.ShieldLock24, new[]
         {
             new QuickAction("查看当前", async () => await SystemExtras.ControlledFolderStatusAsync()),
@@ -125,13 +120,6 @@ internal static class QuickToolsV15
         }
     }
 
-    private static async Task<string?> RestoreDriversAsync()
-    {
-        var d = new Microsoft.Win32.OpenFolderDialog { Title = "选择之前备份的驱动文件夹" };
-        if (d.ShowDialog() != true) return null;
-        if (!await Shell.Dialogs.ConfirmAsync("驱动还原", $"将把「{d.FolderName}」里的全部驱动安装到系统中。请确认这些驱动来自本机之前的备份。继续吗？", "开始还原")) return null;
-        return await ToolDialogs.RunWithLogAsync("驱动还原", log => SystemExtras.RestoreDriversAsync(d.FolderName, log));
-    }
 
     private static async Task<string?> StaticIpAsync()
     {

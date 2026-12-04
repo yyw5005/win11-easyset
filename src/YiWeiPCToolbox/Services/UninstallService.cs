@@ -23,6 +23,8 @@ public sealed partial class InstalledProgram : ObservableObject
     /// <summary>卸载信息所在的注册表键（商店应用为空）。</summary>
     public string RegistryKey { get; init; } = "";
     public string DisplayIcon { get; init; } = "";
+    /// <summary>官网 / 帮助链接（URLInfoAbout 或 HelpLink，v1.6.0）。</summary>
+    public string HomeUrl { get; init; } = "";
     public bool IsStoreApp { get; init; }
     public bool Is32Bit { get; init; }
     public bool IsUserScope { get; init; }
@@ -135,6 +137,8 @@ public static class UninstallService
                         QuietUninstallString = quiet,
                         RegistryKey = keyPath,
                         DisplayIcon = (k.GetValue("DisplayIcon") as string ?? "").Trim(),
+                        HomeUrl = new[] { k.GetValue("URLInfoAbout") as string, k.GetValue("HelpLink") as string, k.GetValue("URLUpdateInfo") as string }
+                            .Select(u => (u ?? "").Trim()).FirstOrDefault(u => u.StartsWith("http", StringComparison.OrdinalIgnoreCase)) ?? "",
                         Is32Bit = is32,
                         IsUserScope = user,
                     };
@@ -490,6 +494,33 @@ public static class UninstallService
         }
         Logger.Success($"残留清理 - {appName}：成功 {ok} 项，失败 {errors.Count} 项");
         return (ok, errors);
+    }
+
+    /// <summary>导出已安装软件列表（v1.6.0）：.csv（UTF-8 带 BOM，Excel 直接打开不乱码）或 .html（本地表格）。</summary>
+    public static void ExportList(IEnumerable<InstalledProgram> programs, string file)
+    {
+        var list = programs.ToList();
+        static string Csv(string v) => "\"" + (v ?? "").Replace("\"", "\"\"") + "\"";
+        if (file.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("名称,发布者,版本,类型,大小(字节),安装日期,安装目录,官网");
+            foreach (var p in list)
+                sb.AppendLine(string.Join(",", Csv(p.Name), Csv(p.Publisher), Csv(p.Version), Csv(p.KindText), p.SizeBytes.ToString(),
+                    Csv(p.InstallDate?.ToString("yyyy-MM-dd") ?? ""), Csv(p.InstallLocation), Csv(p.HomeUrl)));
+            File.WriteAllText(file, sb.ToString(), new System.Text.UTF8Encoding(true));
+            return;
+        }
+        static string H(string v) => System.Net.WebUtility.HtmlEncode(v ?? "");
+        var h = new System.Text.StringBuilder();
+        h.Append("<!doctype html><html lang=\"zh-CN\"><meta charset=\"utf-8\"><title>已安装软件</title><style>body{font-family:'HarmonyOS Sans SC','Microsoft YaHei UI',sans-serif;margin:24px;color:#1f2937}")
+         .Append("table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid #e5e7eb;padding:6px 8px;text-align:left}th{background:#eff6ff}</style>")
+         .Append($"<h2>已安装软件（{list.Count} 个）</h2><p>由一维PC工具箱导出于 {DateTime.Now:yyyy-MM-dd HH:mm}，电脑：{H(Environment.MachineName)}</p>")
+         .Append("<table><tr><th>名称</th><th>发布者</th><th>版本</th><th>类型</th><th>大小</th><th>安装日期</th><th>安装目录</th></tr>");
+        foreach (var p in list)
+            h.Append($"<tr><td>{(p.HomeUrl.Length > 0 ? $"<a href=\"{H(p.HomeUrl)}\">{H(p.Name)}</a>" : H(p.Name))}</td><td>{H(p.Publisher)}</td><td>{H(p.Version)}</td><td>{H(p.KindText)}</td><td>{H(p.SizeText)}</td><td>{H(p.DateText)}</td><td>{H(p.InstallLocation)}</td></tr>");
+        h.Append("</table></html>");
+        File.WriteAllText(file, h.ToString(), new System.Text.UTF8Encoding(false));
     }
 
     /// <summary>在注册表编辑器中定位到卸载信息所在的键。</summary>

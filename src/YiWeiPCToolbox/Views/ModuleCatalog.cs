@@ -32,6 +32,7 @@ public static class ModuleCatalog
             new("弹窗与广告", SymbolRegular.Megaphone24, typeof(AdBlockPage), "拦截系统推荐、弹窗与通知广告"),
             new("连接监控", SymbolRegular.PlugConnected24, typeof(NetMonitorPage), "哪些程序正在联网"),
             new("Windows 更新", SymbolRegular.ArrowSync24, typeof(UpdatePage), "更新策略、暂停与重启设置"),
+            new("顽固杀软卸载", SymbolRegular.ShieldDismiss24, typeof(AvRemovalPage), "卸不干净的杀毒软件用官方工具清除"),
         }),
         new("clean", "电脑清理", SymbolRegular.Broom24, true, new ModulePage[]
         {
@@ -49,6 +50,7 @@ public static class ModuleCatalog
             new("系统维护", SymbolRegular.Wrench24, typeof(MaintenancePage), "DISM / SFC、组件清理、补丁与虚拟内存"),
             new("工具中心", SymbolRegular.Toolbox24, typeof(ToolCenterPage), "网络、打印机、运行库等常见问题一键修复"),
             new("图标修复", SymbolRegular.Image24, typeof(IconRepairPage), "图标缓存、白图标、快捷方式与桌面图标"),
+            new("应用兼容性与显卡", SymbolRegular.WindowWrench24, typeof(AppCompatPage), "界面模糊、老程序打不开、游戏用独显"),
             new("驱动检测与更新", SymbolRegular.DeveloperBoard24, typeof(DriverPage), "问题设备与 Windows 更新驱动"),
             new("蓝屏与异常关机", SymbolRegular.ErrorCircle24, typeof(CrashLogPage), "蓝屏记录与转储文件分析"),
             new("网络修复与设置", SymbolRegular.Globe24, typeof(NetworkPage), "DNS、网络重置、hosts"),
@@ -89,6 +91,9 @@ public static class ModuleCatalog
             new("电池健康", SymbolRegular.Battery524, typeof(BatteryPage), "电池损耗与循环次数"),
             new("屏幕与键盘检测", SymbolRegular.Keyboard24, typeof(DeviceTestPage), "坏点、漏光、按键检测"),
             new("磁盘测速", SymbolRegular.TopSpeed24, typeof(DiskBenchPage), "硬盘、U 盘真实读写速度"),
+            new("磁盘分区一览", SymbolRegular.Storage24, typeof(DiskPartitionsPage), "分区表、文件系统、4K 对齐（只读）"),
+            new("U 盘启动盘", SymbolRegular.UsbStick24, typeof(BootUsbPage), "用 Ventoy 制作装系统 U 盘"),
+            new("公文字体", SymbolRegular.TextFont24, typeof(GovFontsPage), "方正小标宋、仿宋_GB2312 等检测与安装"),
             new("文件解锁", SymbolRegular.LockOpen24, typeof(FileUnlockPage), "找出占用文件的程序"),
             new("Wi-Fi 密码与信号", SymbolRegular.Wifi124, typeof(WifiPage), "已保存密码、附近网络信号"),
             new("常用工具", SymbolRegular.Toolbox24, typeof(ToolboxPage), "系统自带工具与特殊文件夹入口"),

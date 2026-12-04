@@ -55,6 +55,8 @@ public sealed class MaintenancePage : ToolPage
         Add(Card(Wrap(
             Btn("读取驱动列表", Glyphs.Refresh, LoadDriversAsync, primary: true),
             Btn("备份全部驱动…", Glyphs.Save, BackupDriversAsync),
+            Btn("从备份还原…", Glyphs.UpdateRestore, RestoreDriversAsync),
+            Btn("创建还原点", Glyphs.History, Shell.CreateRestorePointAsync),
             Btn("删除勾选的旧驱动", Glyphs.Delete, DeleteDriversAsync, danger: true),
             Btn("驱动检测与更新", Glyphs.Go, () => Shell.Navigate(typeof(DriverPage)))),
             padding: new Thickness(16, 12, 16, 12)));
@@ -207,6 +209,18 @@ public sealed class MaintenancePage : ToolPage
         {
             _driverHost.Content = new EmptyState { Glyph = Glyphs.Error, Title = "读取失败", Description = e.Message };
         }
+    }
+
+    /// <summary>v1.6.0：驱动还原并入这里（原在工具中心），装回之前「备份全部驱动」导出的文件夹；先建议创建还原点。</summary>
+    private async Task RestoreDriversAsync()
+    {
+        var d = new Microsoft.Win32.OpenFolderDialog { Title = "选择之前备份的驱动文件夹" };
+        if (d.ShowDialog() != true) return;
+        if (!await Shell.Dialogs.ConfirmAsync("驱动还原", $"将把「{d.FolderName}」里的全部驱动安装到系统中。请确认这些驱动来自本机之前的备份。\n建议先点「创建还原点」。继续吗？", "开始还原")) return;
+        if (_console.IsRunning) return;
+        _console.Begin("驱动还原", false);
+        try { _console.End(true, await SystemExtras.RestoreDriversAsync(d.FolderName, l => Shell.RunOnUi(() => _console.Append(l)))); }
+        catch (Exception e) { _console.End(false, e.Message); }
     }
 
     private async Task BackupDriversAsync()

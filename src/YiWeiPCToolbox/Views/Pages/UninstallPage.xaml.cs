@@ -181,6 +181,24 @@ public partial class UninstallPage : Page
             foreach (var p in removed.Where(p => !p.IsStoreApp)) await ShowLeftoversAsync(p);
     }
 
+    /// <summary>导出当前列表（筛选后的结果）为 CSV 或 HTML（v1.6.0）。</summary>
+    private void OnExport(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "导出已安装软件列表", FileName = $"已安装软件_{DateTime.Now:yyyyMMdd}", Filter = "网页表格 (*.html)|*.html|Excel 可打开的表格 (*.csv)|*.csv",
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
+        };
+        if (dlg.ShowDialog() != true) return;
+        try
+        {
+            var items = Filtered().ToList();
+            UninstallService.ExportList(items, dlg.FileName);
+            Shell.Toast.Success("已导出", $"{items.Count} 个软件已导出到 {dlg.FileName}");
+        }
+        catch (Exception ex) { Shell.ShowError("导出列表", ex); }
+    }
+
     private void OnMore(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement fe || fe.DataContext is not InstalledProgram p) return;
@@ -206,6 +224,12 @@ public partial class UninstallPage : Page
         Add("打开安装目录", Glyphs.FolderOpen, () => { UninstallService.OpenFolder(p.InstallLocation); return Task.CompletedTask; },
             !string.IsNullOrEmpty(p.InstallLocation));
         Add("在注册表中定位", Glyphs.Code, () => { UninstallService.OpenInRegedit(p.RegistryKey); return Task.CompletedTask; }, p.RegistryKey.Length > 0);
+        Add("打开官网", Glyphs.Globe, () => { ProcessRunner.ShellOpen(p.HomeUrl); return Task.CompletedTask; }, p.HomeUrl.Length > 0);
+        Add("在线搜索这个软件", Glyphs.Search, () =>
+        {
+            ProcessRunner.ShellOpen("https://cn.bing.com/search?q=" + Uri.EscapeDataString(p.Name + (p.Publisher.Length > 0 ? " " + p.Publisher : "")));
+            return Task.CompletedTask;
+        });
         Add("复制卸载命令", Glyphs.Copy, () =>
         {
             Clipboard.SetText(p.UninstallString.Length > 0 ? p.UninstallString : p.QuietUninstallString);
