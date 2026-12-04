@@ -42,7 +42,12 @@ public sealed partial class InstalledProgram : ObservableObject
     private IconSource? _iconSrc;
     /// <summary>真实图标来源：DisplayIcon → 卸载程序所在 exe → 安装目录主程序 → 应用商店包 Logo。</summary>
     public IconSource IconSrc => _iconSrc ??= new IconSource(DisplayIcon, null, InstallLocation, Appx?.InstallLocation, null, Name);
-    public string SizeText => SizeBytes > 0 ? SystemInfoService.FormatBytes(SizeBytes) : "—";
+    /// <summary>v1.7.0：实测安装目录大小（-1 = 还没测 / 无法测）。注册表 EstimatedSize 常常不准或缺失。</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(SizeText), nameof(SizeCaption), nameof(EffectiveSize))] private long _measuredBytes = -1;
+    /// <summary>排序与合计用：有实测值用实测值，否则用注册表登记值。</summary>
+    public long EffectiveSize => MeasuredBytes > 0 ? MeasuredBytes : SizeBytes;
+    public string SizeText => EffectiveSize > 0 ? SystemInfoService.FormatBytes(EffectiveSize) : "—";
+    public string SizeCaption => MeasuredBytes > 0 ? "实测大小" : SizeBytes > 0 ? "登记大小" : "大小";
     public string DateText => InstallDate?.ToString("yyyy-MM-dd") ?? "—";
     public string KindText => IsStoreApp ? "应用商店" : IsUserScope ? "当前用户" : Is32Bit ? "32 位" : "64 位";
     public bool HasQuiet => !string.IsNullOrWhiteSpace(QuietUninstallString) || IsMsi;
@@ -438,6 +443,50 @@ public static class UninstallService
         return Generic.Contains(name);
     }
 
+    /// <summary>
+    /// v1.7.0：实测安装目录大小。只测登记了安装目录、且目录确实存在的程序；系统目录、盘符根目录、通用共享目录
+    /// （如 Common Files）不测，避免把别的软件算进来。最多 4 个并发，可随时取消。
+    /// </summary>
+    public static async Task MeasureSizesAsync(IReadOnlyList<InstalledProgram> programs, Action<InstalledProgram> onMeasured, CancellationToken ct)
+    {
+        var targets = programs.Where(p => !p.IsStoreApp && p.InstallLocation.Length > 3).ToList();
+        using var gate = new SemaphoreSlim(4);
+        var tasks = targets.Select(async p =>
+        {
+            await gate.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                ct.ThrowIfCancellationRequested();
+                var dir = Environment.ExpandEnvironmentVariables(p.InstallLocation).TrimEnd('\\');
+                string full;
+                try { full = Path.GetFullPath(dir); } catch { return; }
+                if (!Directory.Exists(full) || IsProtectedPath(full)) return;
+                var size = await Task.Run(() => DirSize(full, ct), ct).ConfigureAwait(false);
+                if (size > 0) { p.MeasuredBytes = size; onMeasured(p); }
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception e) { Logger.Warn($"实测「{p.Name}」目录大小失败：{e.Message}"); }
+            finally { gate.Release(); }
+        }).ToList();
+        try { await Task.WhenAll(tasks).ConfigureAwait(false); } catch (OperationCanceledException) { }
+    }
+
+    private static long DirSize(string dir, CancellationToken ct)
+    {
+        long s = 0;
+        try
+        {
+            foreach (var f in Directory.EnumerateFiles(dir, "*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+            {
+                ct.ThrowIfCancellationRequested();
+                try { s += new FileInfo(f).Length; } catch { }
+            }
+        }
+        catch (OperationCanceledException) { throw; }
+        catch { }
+        return s;
+    }
+
     private static long DirSize(string dir)
     {
         long s = 0;
@@ -506,7 +555,7 @@ public static class UninstallService
             var sb = new System.Text.StringBuilder();
             sb.AppendLine("名称,发布者,版本,类型,大小(字节),安装日期,安装目录,官网");
             foreach (var p in list)
-                sb.AppendLine(string.Join(",", Csv(p.Name), Csv(p.Publisher), Csv(p.Version), Csv(p.KindText), p.SizeBytes.ToString(),
+                sb.AppendLine(string.Join(",", Csv(p.Name), Csv(p.Publisher), Csv(p.Version), Csv(p.KindText), p.EffectiveSize.ToString(),
                     Csv(p.InstallDate?.ToString("yyyy-MM-dd") ?? ""), Csv(p.InstallLocation), Csv(p.HomeUrl)));
             File.WriteAllText(file, sb.ToString(), new System.Text.UTF8Encoding(true));
             return;

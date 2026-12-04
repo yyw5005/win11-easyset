@@ -13,6 +13,7 @@ public partial class UninstallPage : Page
 {
     private List<InstalledProgram> _all = new();
     private bool _loaded, _busy;
+    private CancellationTokenSource? _measureCts;
 
     public UninstallPage()
     {
@@ -43,7 +44,8 @@ public partial class UninstallPage : Page
             _all = win32.Concat(store).ToList();
             Win32Count.Text = win32.Count.ToString();
             StoreCount.Text = store.Count.ToString();
-            TotalSize.Text = SystemInfoService.FormatBytes(win32.Sum(p => p.SizeBytes));
+            TotalSize.Text = SystemInfoService.FormatBytes(win32.Sum(p => p.EffectiveSize));
+            StartMeasure(win32);
             BrokenCount.Text = win32.Count(p => p.IsBroken).ToString();
             ApplyFilter();
             if (_all.Count == 0)
@@ -63,6 +65,25 @@ public partial class UninstallPage : Page
         }
     }
 
+    /// <summary>v1.7.0：后台实测安装目录大小，测完一个更新一个；合计每秒最多刷新一次。离开页面不取消（测完即止），刷新列表时取消上一轮。</summary>
+    private void StartMeasure(List<InstalledProgram> win32)
+    {
+        _measureCts?.Cancel();
+        var cts = _measureCts = new CancellationTokenSource();
+        var last = DateTime.MinValue;
+        _ = UninstallService.MeasureSizesAsync(win32, _ =>
+        {
+            if ((DateTime.Now - last).TotalMilliseconds < 1000) return;
+            last = DateTime.Now;
+            Shell.RunOnUi(() => { if (!cts.IsCancellationRequested) TotalSize.Text = SystemInfoService.FormatBytes(win32.Sum(p => p.EffectiveSize)); });
+        }, cts.Token).ContinueWith(_ => Shell.RunOnUi(() =>
+        {
+            if (cts.IsCancellationRequested) return;
+            TotalSize.Text = SystemInfoService.FormatBytes(win32.Sum(p => p.EffectiveSize));
+            if (SortBox.SelectedIndex == 1) ApplyFilter();
+        }), TaskScheduler.Default);
+    }
+
     private IEnumerable<InstalledProgram> Filtered()
     {
         var q = FilterBox.Text?.Trim() ?? "";
@@ -77,7 +98,7 @@ public partial class UninstallPage : Page
         if (q.Length > 0) src = src.Where(p => Pinyin.Match(p.Name, q) || p.Publisher.Contains(q, StringComparison.OrdinalIgnoreCase));
         return SortBox.SelectedIndex switch
         {
-            1 => src.OrderByDescending(p => p.SizeBytes),
+            1 => src.OrderByDescending(p => p.EffectiveSize),
             2 => src.OrderByDescending(p => p.InstallDate ?? DateTime.MinValue),
             3 => src.OrderBy(p => p.Publisher, StringComparer.CurrentCulture).ThenBy(p => p.Name),
             _ => src.OrderBy(p => p.IsStoreApp).ThenBy(p => p.Name, StringComparer.CurrentCulture),

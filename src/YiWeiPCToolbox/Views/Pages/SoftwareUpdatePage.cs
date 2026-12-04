@@ -81,7 +81,7 @@ public sealed class SoftwareUpdatePage : ToolPage
         }
         if (WingetService.IsAvailable && AppSettings.Current.SoftwareUpdateCount != 0) await CheckAsync(true);
         else if (!WingetService.IsAvailable)
-            _updateHost.Content = new EmptyState { Glyph = Glyphs.Warning, Title = "未找到 winget", Description = "软件更新依赖 Windows 包管理器（winget）。请在「装机必备」页面按提示安装「应用安装程序」。" };
+            _updateHost.Content = new EmptyState { Glyph = Glyphs.Warning, Title = "未找到 winget", Description = "软件更新依赖 Windows 包管理器（winget）。" + WingetService.MissingHint };
     }
 
     private async Task CheckAsync(bool quiet = false)

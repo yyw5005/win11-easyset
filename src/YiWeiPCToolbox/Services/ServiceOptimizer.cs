@@ -201,6 +201,9 @@ public static class ServiceOptimizer
         catch { }
     }
 
+    /// <summary>只改启动类型、不写历史（调用方自己记录）。v1.7.0 供启动项、系统管理器使用。</summary>
+    public static Task SetModeRawAsync(string name, StartMode mode) => SetModeCoreAsync(name, mode);
+
     private static async Task SetModeCoreAsync(string name, StartMode mode)
     {
         var arg = mode switch

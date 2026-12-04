@@ -39,6 +39,7 @@ public sealed class SystemInfoService : IDisposable
     private List<PerformanceCounter>? _gpuCounters;
     private DateTime _gpuCountersAt;
     private bool _gpuUnavailable;
+    private double? _lastGpu;
     private long _lastRx, _lastTx;
     private DateTime _lastNetAt;
 
@@ -179,14 +180,16 @@ public sealed class SystemInfoService : IDisposable
                     .ToList();
                 foreach (var c in _gpuCounters) c.NextValue();
                 _gpuCountersAt = DateTime.UtcNow;
-                return null;
+                // v1.7.0：重建计数器的那一秒沿用上一次读数，避免首页 / 悬浮窗每 10 秒闪一下「无法读取」
+                return _lastGpu;
             }
             double sum = 0;
             foreach (var c in _gpuCounters)
             {
                 try { sum += c.NextValue(); } catch { /* 进程已退出 */ }
             }
-            return Math.Clamp(sum, 0, 100);
+            _lastGpu = Math.Clamp(sum, 0, 100);
+            return _lastGpu;
         }
         catch
         {

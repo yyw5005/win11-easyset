@@ -6,9 +6,10 @@
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Title="启动项">
     <StackPanel Style="{StaticResource PageContent}">
-        <c:PageHeader Glyph="&#xE7E8;" Subtitle="管理开机自动运行的程序：注册表 Run / RunOnce、启动文件夹、登录时触发的计划任务" Title="启动项">
+        <c:PageHeader Glyph="&#xE7E8;" Subtitle="管理开机自动运行的程序：注册表 Run / RunOnce、启动文件夹、开机或登录时触发的计划任务、第三方自动服务；可改为延迟启动，并检查数字签名" Title="启动项">
             <StackPanel Orientation="Horizontal">
-                <CheckBox x:Name="ShowMsTasks" Margin="0,0,16,0" Click="OnRefreshClick" Content="显示 Microsoft 计划任务" />
+                <CheckBox x:Name="ShowServices" Margin="0,0,16,0" VerticalAlignment="Center" Click="OnRefreshClick" Content="显示第三方服务" IsChecked="True" />
+                <CheckBox x:Name="ShowMsTasks" Margin="0,0,16,0" VerticalAlignment="Center" Click="OnRefreshClick" Content="显示 Microsoft 计划任务" />
                 <ui:Button Click="OnRefreshClick" Content="刷新">
                     <ui:Button.Icon>
                         <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE72C;" />
@@ -33,7 +34,7 @@
             <Border Margin="4" Style="{StaticResource CardBorder}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource CaptionText}" Text="提示" />
-                    <TextBlock Margin="0,4,0,0" Style="{StaticResource CaptionText}" Text="禁用方式与任务管理器相同，不会删除任何启动项，随时可重新启用或在「操作历史」中撤销。" />
+                    <TextBlock Margin="0,4,0,0" Style="{StaticResource CaptionText}" Text="禁用方式与任务管理器相同，不删除任何启动项；第三方服务「禁用」是改为手动启动。都可在「操作历史」中撤销。" />
                 </StackPanel>
             </Border>
         </UniformGrid>
@@ -67,11 +68,14 @@
                                     <c:Pill Margin="0,2,4,2" Text="{Binding KindText}" Tone="Info" />
                                     <c:Pill Margin="0,2,4,2" Text="{Binding Scope}" Tone="Neutral" />
                                     <c:Pill Margin="0,2,4,2" Text="{Binding Publisher}" Tone="Neutral" Visibility="{Binding Publisher, Converter={StaticResource EmptyToVis}}" />
+                                    <c:Pill Margin="0,2,4,2" Text="{Binding SignText}" Tone="{Binding SignTone}" Visibility="{Binding SignText, Converter={StaticResource EmptyToVis}}" ToolTip="数字签名：由系统检查程序文件的签名是否有效、签名者是谁" />
                                 </WrapPanel>
                                 <TextBlock Margin="0,4,0,0" Style="{StaticResource CaptionText}" Text="{Binding Command}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Command}" />
                             </StackPanel>
                             <StackPanel Grid.Column="2" VerticalAlignment="Center" Orientation="Horizontal">
                                 <ui:ProgressRing Width="18" Height="18" Margin="0,0,12,0" IsIndeterminate="True" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+                                <ui:Button Margin="0,0,4,0" Appearance="Secondary" Click="OnDelay" Content="延迟启动" ToolTip="改为开机登录后等几秒再启动，让开机更快（可撤销）" Visibility="{Binding CanDelay, Converter={StaticResource BoolToVis}}" />
+                                <ui:Button Margin="0,0,4,0" Appearance="Secondary" Click="OnCancelDelay" Content="取消延迟" ToolTip="删除这个延迟启动任务，并恢复原来的启动项" Visibility="{Binding IsOurDelayTask, Converter={StaticResource BoolToVis}}" />
                                 <ui:Button Width="32" Height="32" Padding="0" Appearance="Transparent" Click="OnOpenLocation" ToolTip="打开所在位置">
                                     <TextBlock FontSize="14" Style="{StaticResource IconText}" Text="&#xE838;" />
                                 </ui:Button>

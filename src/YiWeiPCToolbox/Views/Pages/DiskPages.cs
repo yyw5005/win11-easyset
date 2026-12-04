@@ -15,7 +15,7 @@ public sealed class DisksPage : ToolPage
 {
     private readonly ContentControl _host = Host(Skeleton.CardList(3, 120));
 
-    public DisksPage() : base("磁盘与分区", Glyphs.HardDrive, "查看物理磁盘、健康状态、可靠性计数器与分区布局（只读，不会修改分区）",
+    public DisksPage() : base("硬盘健康", Glyphs.HardDrive, "查看物理磁盘的健康状态、温度、通电时间、可靠性计数器与分区布局（只读，不会修改分区）",
         Btn("刷新", Glyphs.Refresh, () => { }))
     {
         if (((PageHeader)Root.Children[0]).Content is Wpf.Ui.Controls.Button b) b.Click += async (_, _) => await LoadAsync();

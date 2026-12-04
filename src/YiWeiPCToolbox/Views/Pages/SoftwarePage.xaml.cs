@@ -84,6 +84,7 @@ public partial class SoftwarePage : Page, IRefreshable, IHighlightable
     {
         if (!WingetService.IsAvailable)
         {
+            NoWingetBar.Message = WingetService.MissingHint;
             NoWingetBar.IsOpen = true;
             StatusText.Text = "winget 不可用，无法安装或检测软件。";
             foreach (var s in WingetService.Catalog) s.Installed = null;
@@ -146,7 +147,7 @@ public partial class SoftwarePage : Page, IRefreshable, IHighlightable
     private async void OnAction(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is not SoftwareItem item) return;
-        if (!WingetService.IsAvailable) { NoWingetBar.IsOpen = true; return; }
+        if (!WingetService.IsAvailable) { NoWingetBar.Message = WingetService.MissingHint; NoWingetBar.IsOpen = true; return; }
         var mode = item.HasUpdate ? "update" : item.Installed == true ? "uninstall" : "install";
         if (mode == "uninstall" && !await Shell.Dialogs.ConfirmAsync("卸载软件", $"确定要卸载「{item.Name}」吗？", "卸载", danger: true)) return;
         await RunOneAsync(item, mode, null);

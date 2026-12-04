@@ -21,6 +21,17 @@ public static class SystemActions
         }
     }
 
+    /// <summary>v1.7.0：是否为 LTSC / LTSB 版（含 IoT 企业版 LTSC），这类系统没有 Microsoft Store。</summary>
+    public static bool IsLtsc
+    {
+        get
+        {
+            var e = RegistryHelper.GetString(@"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "EditionID") ?? "";
+            // EnterpriseS / EnterpriseSN / IoTEnterpriseS / IoTEnterpriseSK
+            return System.Text.RegularExpressions.Regex.IsMatch(e, "EnterpriseS[NK]?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        }
+    }
+
     public static string DisplayVersion =>
         RegistryHelper.GetString(@"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "DisplayVersion") ?? "";
 

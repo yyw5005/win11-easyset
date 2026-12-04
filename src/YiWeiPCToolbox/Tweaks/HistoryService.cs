@@ -41,6 +41,8 @@ public sealed partial class HistoryEntry : ObservableObject
         "oneway" => "记录",
         "power" => "电源",
         "taskbar" => "任务栏",
+        "delaystart" => "延迟启动",
+        "env" => "环境变量",
         _ => Kind,
     };
 }

@@ -42,6 +42,12 @@ public static class CleanupService
         new() { Id = "do_cache", Title = "传递优化缓存", Description = "Windows 更新与商店应用的 P2P 分发缓存", Glyph = Glyphs.Network },
         new() { Id = "wer", Title = "错误报告", Description = "Windows 错误报告（WER）存档与队列", Glyph = Glyphs.Warning },
         new() { Id = "dumps", Title = "系统内存转储", Description = "蓝屏时生成的 MEMORY.DMP 与 Minidump，排查蓝屏需要时请勿清理", Glyph = Glyphs.Error, DefaultChecked = false },
+        // v1.7.0：参考 Dism++ 空间回收的其余常见项（自行实现，只删缓存与日志类文件）
+        new() { Id = "shader", Title = "显卡着色器缓存", Description = "DirectX / NVIDIA / AMD / Intel 的着色器缓存，删除后游戏首次启动会重新编译，稍慢一次", Glyph = Glyphs.Game, DefaultChecked = false },
+        new() { Id = "win_logs", Title = "Windows 日志文件", Description = "CBS、DISM、Windows 更新等 7 天前的旧日志与 .cab 日志包，正在写入的日志会跳过", Glyph = Glyphs.BulletedList },
+        new() { Id = "livekernel", Title = "实时内核报告", Description = @"C:\Windows\LiveKernelReports 里的显卡 / 驱动卡死转储，可能有数 GB；排查驱动问题时请勿清理", Glyph = Glyphs.Error, DefaultChecked = false },
+        new() { Id = "inetcache", Title = "旧版网页缓存", Description = "IE 内核 / 部分老软件内嵌网页的 INetCache 缓存", Glyph = Glyphs.Globe, DefaultChecked = false },
+        new() { Id = "rdp_cache", Title = "远程桌面缓存", Description = "远程桌面连接的位图缓存，下次连接时自动重建", Glyph = Glyphs.Display },
         new() { Id = "browser", Title = "Edge / Chrome 网页缓存", Description = "浏览器磁盘缓存（不含密码、Cookie 与历史记录），浏览器运行中的文件会跳过", Glyph = Glyphs.Globe, DefaultChecked = false },
     };
 
@@ -61,6 +67,32 @@ public static class CleanupService
                 break;
             case "dumps":
                 yield return Path.Combine(Win, "Minidump");
+                break;
+            case "shader":
+                yield return Path.Combine(Local, "D3DSCache");
+                yield return Path.Combine(Local, @"NVIDIA\DXCache");
+                yield return Path.Combine(Local, @"NVIDIA\GLCache");
+                yield return Path.Combine(Local, @"AMD\DxCache");
+                yield return Path.Combine(Local, @"AMD\DxcCache");
+                yield return Path.Combine(Local, @"AMD\GLCache");
+                yield return Path.Combine(Local, @"AMD\VkCache");
+                yield return Path.Combine(Local, @"Intel\ShaderCache");
+                break;
+            case "win_logs":
+                yield return Path.Combine(Win, @"Logs\CBS");
+                yield return Path.Combine(Win, @"Logs\DISM");
+                yield return Path.Combine(Win, @"Logs\WindowsUpdate");
+                yield return Path.Combine(Win, @"Logs\MoSetup");
+                break;
+            case "livekernel":
+                yield return Path.Combine(Win, "LiveKernelReports");
+                break;
+            case "inetcache":
+                yield return Path.Combine(Local, @"Microsoft\Windows\INetCache\IE");
+                yield return Path.Combine(Local, @"Microsoft\Windows\INetCache\Low\IE");
+                break;
+            case "rdp_cache":
+                yield return Path.Combine(Local, @"Microsoft\Terminal Server Client\Cache");
                 break;
             case "browser":
                 foreach (var root in new[] { Path.Combine(Local, @"Microsoft\Edge\User Data"), Path.Combine(Local, @"Google\Chrome\User Data") })
@@ -116,7 +148,10 @@ public static class CleanupService
         catch { return Array.Empty<string>(); }
     }
 
-    private static bool SkipRecent(string id) => id is "user_temp" or "sys_temp";
+    private static bool SkipRecent(string id) => id is "user_temp" or "sys_temp" or "win_logs";
+
+    /// <summary>「最近修改过就跳过」的时间线：临时文件 1 小时，日志 7 天（v1.7.0）。</summary>
+    private static DateTime CutoffFor(string id) => id == "win_logs" ? DateTime.Now.AddDays(-7) : DateTime.Now.AddHours(-1);
 
     private static IEnumerable<string> AllFiles(string id)
     {
@@ -142,7 +177,7 @@ public static class CleanupService
             {
                 long s = 0;
                 var c = 0;
-                var cutoff = DateTime.Now.AddHours(-1);
+                var cutoff = CutoffFor(item.Id);
                 foreach (var f in AllFiles(item.Id))
                 {
                     ct.ThrowIfCancellationRequested();
@@ -205,7 +240,7 @@ public static class CleanupService
     private static Task<long> DeleteFilesAsync(string id) => Task.Run(() =>
     {
         long freed = 0;
-        var cutoff = DateTime.Now.AddHours(-1);
+        var cutoff = CutoffFor(id);
         foreach (var f in AllFiles(id).ToList())
         {
             try

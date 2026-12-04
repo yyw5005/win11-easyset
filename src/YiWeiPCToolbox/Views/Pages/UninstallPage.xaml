@@ -36,7 +36,7 @@
             </Border>
             <Border Margin="4" Style="{StaticResource CardBorder}">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource CaptionText}" Text="登记的占用空间（程序自报）" />
+                    <TextBlock Style="{StaticResource CaptionText}" Text="占用空间（有实测用实测）" />
                     <TextBlock x:Name="TotalSize" FontSize="26" FontWeight="SemiBold" Text="—" />
                 </StackPanel>
             </Border>
@@ -148,7 +148,7 @@
                             </StackPanel>
                             <StackPanel Grid.Column="3" VerticalAlignment="Center">
                                 <TextBlock HorizontalAlignment="Right" FontWeight="SemiBold" Text="{Binding SizeText}" />
-                                <TextBlock HorizontalAlignment="Right" Style="{StaticResource CaptionText}" Text="大小" />
+                                <TextBlock HorizontalAlignment="Right" Style="{StaticResource CaptionText}" Text="{Binding SizeCaption}" ToolTip="实测 = 本程序统计安装目录得到；登记 = 软件安装时自己写在注册表里的估计值" />
                             </StackPanel>
                             <StackPanel Grid.Column="4" VerticalAlignment="Center">
                                 <TextBlock HorizontalAlignment="Right" Text="{Binding DateText}" />

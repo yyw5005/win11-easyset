@@ -8,8 +8,9 @@ using YiWeiPCToolbox.Services;
 namespace YiWeiPCToolbox.Views;
 
 /// <summary>
-/// 桌面悬浮网速窗：置顶的小窗口，每秒显示一次实时上传 / 下载速度、CPU 和内存占用（与首页同一套真实采样）。
-/// 可拖动，位置会记住；右键菜单可打开主界面或关闭。只在本程序运行期间显示，开关保存在设置里。
+/// 桌面悬浮监控（v1.7.0 由「悬浮网速窗」合并扩展而来）：置顶小窗口，每秒刷新一次。
+/// 三种显示内容：只看网速 / 网速 + CPU + 内存 / 完整（再加 GPU 与内存用量）。全部为真实采样，读不到就写「无法读取」。
+/// 可拖动、可锁定位置、可调透明度；双击打开主界面；右键菜单切换。只在本程序运行期间显示，设置保存在 settings.json。
 /// </summary>
 public sealed class FloatingMonitor : Window
 {
@@ -22,6 +23,18 @@ public sealed class FloatingMonitor : Window
     private readonly TextBlock _up = Line();
     private readonly TextBlock _cpu = Line();
     private readonly TextBlock _mem = Line();
+    private readonly TextBlock _gpu = Line();
+    private readonly TextBlock _memUsed = Line();
+    private readonly StackPanel _col2 = new();
+    private readonly StackPanel _col3 = new();
+    private readonly Border _card;
+
+    public static readonly (string Key, string Text)[] Modes =
+    {
+        ("net", "只看网速"),
+        ("standard", "网速 + CPU + 内存"),
+        ("full", "完整（再加 GPU 与内存用量）"),
+    };
 
     /// <summary>按设置开关显示或关闭悬浮窗。</summary>
     public static void SetEnabled(bool on)
@@ -32,6 +45,15 @@ public sealed class FloatingMonitor : Window
         else { _instance?.Close(); _instance = null; }
     }
 
+    /// <summary>切换显示内容（net / standard / full）；悬浮窗开着就立即生效。</summary>
+    public static void SetMode(string mode)
+    {
+        if (!Modes.Any(m => m.Key == mode)) mode = "standard";
+        AppSettings.Current.FloatingMode = mode;
+        AppSettings.Current.Save();
+        _instance?.ApplyLayout();
+    }
+
     /// <summary>程序启动时调用：设置里开着就显示。</summary>
     public static void RestoreIfEnabled()
     {
@@ -40,7 +62,11 @@ public sealed class FloatingMonitor : Window
         catch (Exception e) { Logger.Warn("显示悬浮窗失败：" + e.Message); }
     }
 
-    private static TextBlock Line() => new() { FontSize = 12, Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI Variable Text, Microsoft YaHei UI"), Margin = new Thickness(0, 1, 0, 1) };
+    private static TextBlock Line() => new()
+    {
+        FontSize = 12, Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI"),
+        Margin = new Thickness(0, 1, 0, 1), MinWidth = 72,
+    };
 
     private FloatingMonitor()
     {
@@ -52,61 +78,105 @@ public sealed class FloatingMonitor : Window
         ShowActivated = false;
         ResizeMode = ResizeMode.NoResize;
         SizeToContent = SizeToContent.WidthAndHeight;
-        Title = "一维PC工具箱 · 悬浮窗";
+        Title = "一维PC工具箱 · 悬浮监控";
+        // 等宽数字，数值跳动时宽度不抖
+        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
+        System.Windows.Documents.Typography.SetNumeralAlignment(this, FontNumeralAlignment.Tabular);
 
-        var g = new Grid();
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var left = new StackPanel();
-        left.Children.Add(_down);
-        left.Children.Add(_up);
-        var right = new StackPanel();
-        right.Children.Add(_cpu);
-        right.Children.Add(_mem);
-        Grid.SetColumn(right, 2);
-        g.Children.Add(left);
-        g.Children.Add(right);
-        Content = new Border
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        var col1 = new StackPanel();
+        col1.Children.Add(_down);
+        col1.Children.Add(_up);
+        _col2.Margin = new Thickness(12, 0, 0, 0);
+        _col2.Children.Add(_cpu);
+        _col2.Children.Add(_mem);
+        _col3.Margin = new Thickness(12, 0, 0, 0);
+        _col3.Children.Add(_gpu);
+        _col3.Children.Add(_memUsed);
+        row.Children.Add(col1);
+        row.Children.Add(_col2);
+        row.Children.Add(_col3);
+        _card = new Border
         {
-            Child = g,
+            Child = row,
             Padding = new Thickness(12, 6, 12, 6),
             CornerRadius = new CornerRadius(10),
             Background = new SolidColorBrush(Color.FromArgb(0xD9, 0x1D, 0x4E, 0xD8)), // 品牌蓝，85% 不透明
             BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)),
             BorderThickness = new Thickness(1),
-            Cursor = Cursors.SizeAll,
-            ToolTip = "拖动可移动位置 · 双击打开主界面 · 右键更多",
         };
+        Content = _card;
 
         var s = AppSettings.Current;
+        Opacity = Math.Clamp(s.FloatingOpacity, 0.4, 1.0);
         var wa = SystemParameters.WorkArea;
         if (s.FloatingX is { } x && s.FloatingY is { } y && x >= wa.Left - 50 && x <= wa.Right - 40 && y >= wa.Top - 10 && y <= wa.Bottom - 20)
         {
             Left = x; Top = y;
         }
-        else { Left = wa.Right - 240; Top = wa.Bottom - 80; }
+        else { Left = wa.Right - 300; Top = wa.Bottom - 80; }
 
         MouseLeftButtonDown += (_, e) =>
         {
             if (e.ClickCount == 2) { TrayIcon.ShowMainWindow(); return; }
+            if (AppSettings.Current.FloatingLocked) return;
             try { DragMove(); } catch { }
             AppSettings.Current.FloatingX = Left;
             AppSettings.Current.FloatingY = Top;
             AppSettings.Current.Save();
         };
-        var menu = new ContextMenu();
-        var open = new MenuItem { Header = "打开主界面" };
-        open.Click += (_, _) => TrayIcon.ShowMainWindow();
-        var close = new MenuItem { Header = "关闭悬浮窗" };
-        close.Click += (_, _) => SetEnabled(false);
-        menu.Items.Add(open);
-        menu.Items.Add(close);
-        ContextMenu = menu;
+        ContextMenuOpening += (_, _) => ContextMenu = BuildMenu();
+        ContextMenu = BuildMenu();
+        ApplyLayout();
 
         _timer.Tick += (_, _) => Tick();
         Loaded += (_, _) => { Tick(); _timer.Start(); };
         Closed += (_, _) => { _timer.Stop(); _info.Dispose(); if (_instance == this) _instance = null; };
+    }
+
+    private ContextMenu BuildMenu()
+    {
+        var s = AppSettings.Current;
+        var menu = new ContextMenu();
+        var open = new MenuItem { Header = "打开主界面" };
+        open.Click += (_, _) => TrayIcon.ShowMainWindow();
+        menu.Items.Add(open);
+        menu.Items.Add(new Separator());
+        var show = new MenuItem { Header = "显示内容" };
+        foreach (var (key, text) in Modes)
+        {
+            var mi = new MenuItem { Header = text, IsCheckable = true, IsChecked = s.FloatingMode == key };
+            mi.Click += (_, _) => SetMode(key);
+            show.Items.Add(mi);
+        }
+        menu.Items.Add(show);
+        var opacity = new MenuItem { Header = "不透明度" };
+        foreach (var v in new[] { 1.0, 0.85, 0.7, 0.55 })
+        {
+            var mi = new MenuItem { Header = $"{v * 100:0}%", IsCheckable = true, IsChecked = Math.Abs(s.FloatingOpacity - v) < 0.01 };
+            mi.Click += (_, _) => { AppSettings.Current.FloatingOpacity = v; AppSettings.Current.Save(); Opacity = v; };
+            opacity.Items.Add(mi);
+        }
+        menu.Items.Add(opacity);
+        var lockItem = new MenuItem { Header = "锁定位置", IsCheckable = true, IsChecked = s.FloatingLocked };
+        lockItem.Click += (_, _) => { AppSettings.Current.FloatingLocked = !AppSettings.Current.FloatingLocked; AppSettings.Current.Save(); ApplyLayout(); };
+        menu.Items.Add(lockItem);
+        menu.Items.Add(new Separator());
+        var close = new MenuItem { Header = "关闭悬浮监控" };
+        close.Click += (_, _) => SetEnabled(false);
+        menu.Items.Add(close);
+        return menu;
+    }
+
+    private void ApplyLayout()
+    {
+        var mode = AppSettings.Current.FloatingMode;
+        _col2.Visibility = mode == "net" ? Visibility.Collapsed : Visibility.Visible;
+        _col3.Visibility = mode == "full" ? Visibility.Visible : Visibility.Collapsed;
+        var locked = AppSettings.Current.FloatingLocked;
+        _card.Cursor = locked ? Cursors.Arrow : Cursors.SizeAll;
+        _card.ToolTip = (locked ? "位置已锁定" : "拖动可移动位置") + " · 双击打开主界面 · 右键切换显示内容";
+        Tick();
     }
 
     private static string Speed(double bps) => bps switch
@@ -118,18 +188,23 @@ public sealed class FloatingMonitor : Window
 
     private void Tick()
     {
-        try
-        {
-            var s = _info.Sample();
-            _down.Text = "↓ " + Speed(s.NetDownBps);
-            _up.Text = "↑ " + Speed(s.NetUpBps);
-            _cpu.Text = $"CPU {s.Cpu:0}%";
-            _mem.Text = $"内存 {s.Memory:0}%";
-        }
+        LiveSample s;
+        try { s = _info.Sample(); }
         catch
         {
             _down.Text = "↓ 无法读取";
             _up.Text = "↑ 无法读取";
+            _cpu.Text = "CPU 无法读取";
+            _mem.Text = "内存 无法读取";
+            _gpu.Text = "GPU 无法读取";
+            _memUsed.Text = "";
+            return;
         }
+        _down.Text = "↓ " + Speed(s.NetDownBps);
+        _up.Text = "↑ " + Speed(s.NetUpBps);
+        _cpu.Text = $"CPU {s.Cpu:0}%";
+        _mem.Text = $"内存 {s.Memory:0}%";
+        _gpu.Text = s.Gpu is { } g ? $"GPU {g:0}%" : _info.GpuUnavailable ? "GPU 无法读取" : "GPU —";
+        _memUsed.Text = s.MemTotal > 0 ? $"{s.MemUsed / 1073741824.0:0.0}/{s.MemTotal / 1073741824.0:0} GB" : "内存 无法读取";
     }
 }

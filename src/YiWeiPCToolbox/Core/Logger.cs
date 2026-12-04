@@ -55,8 +55,27 @@ public static class Logger
         else dispatcher.BeginInvoke(Add);
     }
 
+    /// <summary>v1.7.0：日志按天一个文件，只保留最近 30 天，避免日志目录一直变大。</summary>
+    public static void PruneOldLogs(int keepDays = 30)
+    {
+        try
+        {
+            var cutoff = DateTime.Now.Date.AddDays(-keepDays);
+            foreach (var f in Directory.EnumerateFiles(AppInfo.LogDir, "????-??-??.log"))
+            {
+                if (DateTime.TryParseExact(Path.GetFileNameWithoutExtension(f), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.None, out var d) && d < cutoff)
+                {
+                    try { File.Delete(f); } catch { }
+                }
+            }
+        }
+        catch { }
+    }
+
     public static void LoadToday()
     {
+        PruneOldLogs();
         try
         {
             var file = Path.Combine(AppInfo.LogDir, $"{DateTime.Now:yyyy-MM-dd}.log");

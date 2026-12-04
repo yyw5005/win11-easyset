@@ -153,6 +153,21 @@ public static partial class TweakCatalog
             off: new[] { Del(@"HKLM\SOFTWARE\Policies\Microsoft\Windows\Device Metadata", "PreventDeviceMetadataFromNetwork", 0) },
             glyph: Glyphs.Devices, keywords: new[] { "配套应用", "外设", "自动安装", "设备元数据" }));
 
+        // ───── v1.7.0：关机与网络（调研清单第 18、24 条） ─────
+        const string desk = @"HKCU\Control Panel\Desktop";
+        list.Add(Toggle("system.fast_shutdown", sy, "关机时不再卡在「仍要关闭」",
+            "关机 / 重启时，没响应或不肯退出的程序 5 秒后自动结束，不再停在「这些应用阻止关机」的界面。注意：没保存的文档会丢失，请养成先保存再关机的习惯。注销后生效。",
+            on: new[] { Str(desk, "AutoEndTasks", "1"), Str(desk, "WaitToKillAppTimeout", "5000"), Str(desk, "HungAppTimeout", "3000") },
+            off: new[] { Del(desk, "AutoEndTasks", "0", RegKind.String), Del(desk, "WaitToKillAppTimeout", "20000", RegKind.String), Del(desk, "HungAppTimeout", "5000", RegKind.String) },
+            effect: ApplyEffect.SignOut, glyph: Glyphs.PowerButton,
+            keywords: new[] { "关机", "关机慢", "仍要关闭", "阻止关机", "AutoEndTasks", "重启慢" }));
+        list.Add(Toggle("system.prefer_ipv4", sy, "网络优先使用 IPv4",
+            "宽带的 IPv6 不稳定时（网页时快时慢、某些网站打不开），让系统优先走 IPv4，IPv6 仍保留可用。这是微软文档里的官方设置（DisabledComponents = 0x20）。需要重启。",
+            on: new[] { Dword(@"HKLM\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters", "DisabledComponents", 0x20) },
+            off: new[] { Del(@"HKLM\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters", "DisabledComponents", 0) },
+            risk: RiskLevel.NeedRestart, effect: ApplyEffect.Reboot, glyph: Glyphs.Network,
+            keywords: new[] { "IPv4", "IPv6", "网络慢", "网页打不开", "优先", "DisabledComponents" }));
+
         // ───── Edge 收敛（不卸载） ─────
         const string edge = @"HKLM\SOFTWARE\Policies\Microsoft\Edge";
         list.Add(Toggle("privacy.edge_quiet", pv, "Edge：关闭启动加速与后台运行",

@@ -58,6 +58,12 @@ public sealed class AppSettings
     public bool FloatingMonitor { get; set; }
     public double? FloatingX { get; set; }
     public double? FloatingY { get; set; }
+    /// <summary>v1.7.0 悬浮监控：显示内容 net（只看网速）| standard（网速 + CPU + 内存）| full（再加 GPU 与内存用量）。</summary>
+    public string FloatingMode { get; set; } = "standard";
+    /// <summary>v1.7.0：锁定位置（不能拖动，防止误碰）。</summary>
+    public bool FloatingLocked { get; set; }
+    /// <summary>v1.7.0：不透明度 0.4 ~ 1。</summary>
+    public double FloatingOpacity { get; set; } = 1.0;
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     private static AppSettings? _current;

@@ -1077,7 +1077,7 @@ public static partial class SystemExtras
         var v = await ProcessRunner.RunAsync("winget.exe", "--version", 30_000).ContinueWith(t => t.IsFaulted ? null : t.Result);
         OneWay("WinGet 修复", "已重新注册应用安装程序");
         if (v is { Ok: true }) return $"WinGet 可以使用了，版本 {v.StdOut.Trim()}。";
-        return r.StdOut.Contains("OK") ? "已重新注册应用安装程序，但 winget 命令仍不可用：请在 Microsoft Store 搜索「应用安装程序」并更新。" : "重新注册失败：" + r.StdOut.Trim() + "。请在 Microsoft Store 搜索「应用安装程序」安装或更新。";
+        return r.StdOut.Contains("OK") ? "已重新注册应用安装程序，但 winget 命令仍不可用。" + WingetService.MissingHint : "重新注册失败：" + r.StdOut.Trim() + "。" + WingetService.MissingHint;
     }
 
     // ── 受控文件夹访问（防勒索） ──
