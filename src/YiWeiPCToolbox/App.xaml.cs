@@ -1,0 +1,139 @@
+using System.Text;
+using System.Windows;
+using System.Windows.Threading;
+using YiWeiPCToolbox.Core;
+using YiWeiPCToolbox.Services;
+using YiWeiPCToolbox.Tweaks;
+using Wpf.Ui.Appearance;
+using Wpf.Ui.Controls;
+
+namespace YiWeiPCToolbox;
+
+public partial class App : Application
+{
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        AppInfo.ApplyAppUserModelId();
+
+        // 全局异常兜底：任何未处理异常都只提示，不让程序崩溃
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            Logger.Error("后台任务异常：" + args.Exception.GetBaseException().Message);
+            args.SetObserved();
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+            Logger.Error("未处理异常：" + (args.ExceptionObject as Exception)?.ToString());
+
+        base.OnStartup(e);
+
+        Logger.LoadToday();
+        // v1.3：从旧名称 Win11EasySet 迁移注册表键（暂存的已禁用启动项）
+        LegacyMigration.MigrateRegistry();
+        HistoryService.Load();
+        // 注册各模块的撤销处理器
+        StartupService.EnsureRegistered();
+        ServiceOptimizer.EnsureRegistered();
+        NetworkService.EnsureRegistered();
+        HistoryService.RegisterUndo("oneway", _ => throw new FriendlyException("该操作不可自动撤销（如卸载软件、删除文件），此记录仅供查看。移入回收站的文件可在回收站中还原。"));
+
+        ApplyTheme(AppSettings.Current.Theme);
+        // 系统深浅色切换后重新套用品牌蓝（WPF-UI 会按新主题生成强调色变体）
+        ApplicationThemeManager.Changed += (_, _) => ApplyBrandAccent();
+
+        if (!SystemActions.IsAdmin())
+            Logger.Warn("当前未以管理员身份运行，修改系统级设置会失败。");
+
+        Logger.Info($"{AppInfo.AppName} {AppInfo.VersionText} 启动，系统内部版本 {SystemActions.OsBuild}");
+        MaintenanceService.EnsureRegistered();
+        var window = new MainWindow();
+        MainWindow = window;
+        StartInTray = e.Args.Any(a => string.Equals(a, "--tray", StringComparison.OrdinalIgnoreCase));
+        if (AppSettings.Current.TaskbarMode != nameof(TaskbarMode.Default))
+        {
+            try { TaskbarService.Start(); TrayIcon.Show(); }
+            catch (Exception ex) { Logger.Warn("启动任务栏效果失败：" + ex.Message); }
+        }
+        if (StartInTray) TrayIcon.Show();
+        else window.Show();
+        _ = LegacyMigration.MigrateAutoStartAsync();
+        if (!StartInTray) _ = LegacyMigration.OfferExeRenameAsync();
+        if (AppInfo.MigratedFromLegacy) Logger.Info($"已从旧数据目录 {AppInfo.LegacyDataDir} 复制备份、历史与设置到 {AppInfo.DataDir}");
+        if (AppSettings.Current.AutoCheckUpdate) _ = UpdateService.BackgroundCheckAsync();
+        if (AppSettings.Current.CheckSoftwareUpdatesOnStartup) _ = SoftwareUpdateService.BackgroundCheckAsync();
+        if (AppSettings.Current.WallpaperDailyBing) WallpaperService.StartDailyTimer();
+    }
+
+    /// <summary>以 --tray 参数启动（开机自启）：只显示托盘图标，不打开主窗口。</summary>
+    public static bool StartInTray { get; private set; }
+
+    /// <summary>用户真正要退出（而不是关闭到托盘）。</summary>
+    public static bool Exiting { get; private set; }
+
+    public static void ExitApp()
+    {
+        Exiting = true;
+        try { if (TaskbarService.IsRunning) TaskbarService.Stop(); } catch { }
+        TrayIcon.Hide();
+        Current.Shutdown();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        TrayIcon.Hide();
+        base.OnExit(e);
+    }
+
+    public static WindowBackdropType Backdrop => AppSettings.Current.Backdrop switch
+    {
+        "acrylic" => WindowBackdropType.Acrylic,
+        "tabbed" => WindowBackdropType.Tabbed,
+        "none" => WindowBackdropType.None,
+        _ => WindowBackdropType.Mica,
+    };
+
+    public static void ApplyTheme(string theme)
+    {
+        switch (theme)
+        {
+            case "light":
+                ApplicationThemeManager.Apply(ApplicationTheme.Light, Backdrop, true);
+                break;
+            case "dark":
+                ApplicationThemeManager.Apply(ApplicationTheme.Dark, Backdrop, true);
+                break;
+            default:
+                ApplicationThemeManager.ApplySystemTheme(true);
+                break;
+        }
+        ApplyBrandAccent();
+    }
+
+    /// <summary>品牌蓝：#2563EB。深色模式下 WPF-UI 会自动生成更亮的强调色变体，保证对比度。</summary>
+    public static readonly System.Windows.Media.Color BrandColor = System.Windows.Media.Color.FromRgb(0x25, 0x63, 0xEB);
+
+    private static bool _applyingAccent;
+
+    private static void ApplyBrandAccent()
+    {
+        if (!AppSettings.Current.UseBrandAccent || _applyingAccent) return;
+        _applyingAccent = true;
+        try { ApplicationAccentColorManager.Apply(BrandColor, ApplicationThemeManager.GetAppTheme()); }
+        catch (Exception e) { Logger.Warn("应用品牌强调色失败：" + e.Message); }
+        finally { _applyingAccent = false; }
+    }
+
+    private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        e.Handled = true;
+        try
+        {
+            Shell.ShowError("出现意外错误", e.Exception);
+        }
+        catch
+        {
+            Logger.Error(e.Exception.ToString());
+        }
+    }
+}

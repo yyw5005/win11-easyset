@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 env:
-  PROJECT: src/Win11EasySet/Win11EasySet.csproj
+  PROJECT: src/YiWeiPCToolbox/YiWeiPCToolbox.csproj
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
@@ -35,10 +35,13 @@ jobs:
           if ("${{ github.ref_type }}" -eq "tag") {
             $v = "${{ github.ref_name }}".TrimStart('v')
           } else {
-            $v = "1.2.0"
+            $v = "1.3.0"
           }
           # 仅保留 主.次.修订 用于程序集版本
-          # 注意：发布文件名 Win11EasySet-v{版本}-win-x64.zip / .sha256.txt 与压缩包内的 Win11EasySet.exe 是程序内自动更新的约定（v1.1.0 及以后的版本都按这个名字查找），改名为「一维PC工具箱」后也请勿修改
+          # 发布文件：
+          #   主安装包   YiWeiPCToolbox-v{版本}-win-x64.zip（内含 YiWeiPCToolbox.exe）+ .sha256.txt —— v1.3.0 起的程序按此查找
+          #   兼容安装包 Win11EasySet-v{版本}-win-x64.zip（内含同一个程序，文件名为 Win11EasySet.exe）+ .sha256.txt
+          #              —— 给 v1.1.0 / v1.2.0 的自动更新用（它们只认这个文件名），请继续保留
           $core = ($v -split '[-+]')[0]
           "version=$v" >> $env:GITHUB_OUTPUT
           "core=$core" >> $env:GITHUB_OUTPUT
@@ -57,20 +60,32 @@ jobs:
           -p:Version=${{ steps.ver.outputs.core }}
           -o publish
 
-      - name: Package zip + SHA256
+      - name: Package zip + SHA256 (主安装包 + 旧版兼容包)
         id: pkg
         shell: pwsh
         run: |
-          $name = "Win11EasySet-v${{ steps.ver.outputs.version }}-win-x64"
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item publish/Win11EasySet.exe dist/
-          Copy-Item README.md, LICENSE, CHANGELOG.md dist/
-          Compress-Archive -Path dist/* -DestinationPath "$name.zip" -Force
-          $exeHash = (Get-FileHash dist/Win11EasySet.exe -Algorithm SHA256).Hash.ToLower()
-          $zipHash = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower()
-          "$zipHash  $name.zip`n$exeHash  Win11EasySet.exe" | Out-File -Encoding ascii "$name.sha256.txt"
-          Get-Content "$name.sha256.txt"
-          "name=$name" >> $env:GITHUB_OUTPUT
+          $v = "${{ steps.ver.outputs.version }}"
+          function Pack($prefix, $exeName) {
+            $name = "$prefix-v$v-win-x64"
+            $dir = "dist-$prefix"
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            Copy-Item publish/YiWeiPCToolbox.exe (Join-Path $dir $exeName)
+            Copy-Item README.md, LICENSE, CHANGELOG.md $dir
+            Compress-Archive -Path "$dir/*" -DestinationPath "$name.zip" -Force
+            $exeHash = (Get-FileHash (Join-Path $dir $exeName) -Algorithm SHA256).Hash.ToLower()
+            $zipHash = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower()
+            "$zipHash  $name.zip`n$exeHash  $exeName" | Out-File -Encoding ascii "$name.sha256.txt"
+            Get-Content "$name.sha256.txt" | Write-Host
+            return $name
+          }
+          $main = Pack "YiWeiPCToolbox" "YiWeiPCToolbox.exe"
+          $legacy = Pack "Win11EasySet" "Win11EasySet.exe"
+          # 两个压缩包里的程序必须是同一个文件
+          $a = (Get-FileHash dist-YiWeiPCToolbox/YiWeiPCToolbox.exe).Hash
+          $b = (Get-FileHash dist-Win11EasySet/Win11EasySet.exe).Hash
+          if ($a -ne $b) { throw "主安装包与兼容包中的程序不一致" }
+          "name=$main" >> $env:GITHUB_OUTPUT
+          "legacy=$legacy" >> $env:GITHUB_OUTPUT
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -79,6 +94,8 @@ jobs:
           path: |
             ${{ steps.pkg.outputs.name }}.zip
             ${{ steps.pkg.outputs.name }}.sha256.txt
+            ${{ steps.pkg.outputs.legacy }}.zip
+            ${{ steps.pkg.outputs.legacy }}.sha256.txt
           if-no-files-found: error
 
       - name: Release notes (this version only)
@@ -89,7 +106,7 @@ jobs:
           $text = Get-Content CHANGELOG.md -Raw -Encoding UTF8
           $m = [regex]::Match($text, "(?ms)^## v$([regex]::Escape($v))\b.*?(?=^## |\z)")
           $body = if ($m.Success) { $m.Value.Trim() } else { $text }
-          $body += "`n`n---`n下载 ``Win11EasySet-v$v-win-x64.zip``，解压后右键 ``Win11EasySet.exe``「以管理员身份运行」（程序已改名为「一维PC工具箱」，为了让旧版本能自动升级，文件名保持不变）。可用同名 ``.sha256.txt`` 校验文件完整性。"
+          $body += "`n`n---`n**下载：** ``YiWeiPCToolbox-v$v-win-x64.zip``，解压后右键 ``YiWeiPCToolbox.exe``「以管理员身份运行」。可用同名 ``.sha256.txt`` 校验文件完整性。`n`n``Win11EasySet-v$v-win-x64.zip`` 是给 v1.1.0 / v1.2.0 自动更新用的兼容包（里面是同一个程序，只是文件名不同），手动下载请选上面那个。"
           Set-Content -Path release-notes.md -Value $body -Encoding UTF8
           Get-Content release-notes.md
 
@@ -104,3 +121,5 @@ jobs:
           files: |
             ${{ steps.pkg.outputs.name }}.zip
             ${{ steps.pkg.outputs.name }}.sha256.txt
+            ${{ steps.pkg.outputs.legacy }}.zip
+            ${{ steps.pkg.outputs.legacy }}.sha256.txt

@@ -1,0 +1,92 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!--
+        一维PC工具箱 设计令牌（Design Tokens）。完整说明见 docs/design-system.md。
+        规则：页面与控件只引用这里的令牌和 WPF-UI 主题资源，不要在页面里随手写颜色、字号和间距。
+        • 只有一个强调色：品牌蓝。分类颜色只出现在图标块里，不用于文字和边框。
+        • 层次靠「表面阶梯 + 1px 细边框」，不用阴影，不用紫色渐变。
+        • 文字对比度 ≥ 4.5:1；键盘焦点始终可见（2px 品牌蓝描边）。
+    -->
+
+    <!-- ───── 品牌色 ───── -->
+    <Color x:Key="BrandColor">#2563EB</Color>
+    <Color x:Key="BrandColorDeep">#1D4ED8</Color>
+    <Color x:Key="BrandColorLight">#60A5FA</Color>
+    <SolidColorBrush x:Key="BrandBrush" Color="{StaticResource BrandColor}" />
+    <SolidColorBrush x:Key="BrandDeepBrush" Color="{StaticResource BrandColorDeep}" />
+    <SolidColorBrush x:Key="OnBrandBrush" Color="#FFFFFF" />
+    <!-- 图标块浅底：品牌蓝 12% 不透明 -->
+    <SolidColorBrush x:Key="BrandTintBrush" Color="#1F2563EB" />
+    <!-- 品牌色上的次要文字：白色 92% 不透明，在品牌蓝上对比度约 4.6:1 -->
+    <SolidColorBrush x:Key="OnBrandSecondaryBrush" Color="#EBFFFFFF" />
+    <SolidColorBrush x:Key="OnBrandChipBrush" Color="#26FFFFFF" />
+
+    <!-- 主视觉块：同色系（深蓝 → 品牌蓝）的极轻渐变，不混入紫色 -->
+    <LinearGradientBrush x:Key="HeroGradient" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Offset="0" Color="#1D4ED8" />
+        <GradientStop Offset="1" Color="#2563EB" />
+    </LinearGradientBrush>
+    <!-- 兼容旧引用：页面标题图标块使用纯品牌蓝 -->
+    <SolidColorBrush x:Key="BrandGradient" Color="{StaticResource BrandColor}" />
+
+    <!-- ───── 间距（4px 基准）───── -->
+    <sys:Double x:Key="Space1">4</sys:Double>
+    <sys:Double x:Key="Space2">8</sys:Double>
+    <sys:Double x:Key="Space3">12</sys:Double>
+    <sys:Double x:Key="Space4">16</sys:Double>
+    <sys:Double x:Key="Space5">24</sys:Double>
+    <sys:Double x:Key="Space6">32</sys:Double>
+    <sys:Double x:Key="Space7">48</sys:Double>
+
+    <Thickness x:Key="CardPaddingUniform">16</Thickness>
+    <Thickness x:Key="CardPadding">16,12,16,12</Thickness>
+    <Thickness x:Key="CardPaddingLarge">24,20,24,20</Thickness>
+    <Thickness x:Key="CardGap">0,0,0,8</Thickness>
+    <Thickness x:Key="PageMargin">32,24,32,32</Thickness>
+    <Thickness x:Key="SectionTitleMargin">0,24,0,8</Thickness>
+    <Thickness x:Key="HeroPadding">32,28,32,28</Thickness>
+
+    <!-- ───── 圆角 ───── -->
+    <CornerRadius x:Key="RadiusSmall">4</CornerRadius>
+    <CornerRadius x:Key="RadiusCard">8</CornerRadius>
+    <CornerRadius x:Key="RadiusLarge">12</CornerRadius>
+    <CornerRadius x:Key="RadiusPill">999</CornerRadius>
+
+    <!-- ───── 字体与字号 ───── -->
+    <!-- 只用系统自带字体（无需额外授权）：Win11 用 Segoe UI Variable，中文回退微软雅黑 UI -->
+    <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI</FontFamily>
+    <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI, Microsoft YaHei UI</FontFamily>
+    <sys:Double x:Key="FontCaption">12</sys:Double>
+    <sys:Double x:Key="FontBody">14</sys:Double>
+    <sys:Double x:Key="FontSubtitle">16</sys:Double>
+    <sys:Double x:Key="FontTitle">20</sys:Double>
+    <sys:Double x:Key="FontPageTitle">26</sys:Double>
+    <sys:Double x:Key="FontDisplay">32</sys:Double>
+
+    <!-- ───── 动效 ───── -->
+    <!-- 悬停 / 淡入统一 150–250ms、缓出；系统关闭「动画效果」时程序自动不播放（见 UiKit.MotionEnabled） -->
+    <Duration x:Key="MotionFast">0:0:0.15</Duration>
+    <Duration x:Key="MotionNormal">0:0:0.22</Duration>
+
+    <!-- ───── 键盘焦点 ───── -->
+    <Style x:Key="BrandFocusVisual">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Border
+                        Margin="-3"
+                        BorderBrush="{StaticResource BrandBrush}"
+                        BorderThickness="2"
+                        CornerRadius="6"
+                        SnapsToDevicePixels="True" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- 覆盖 WPF-UI 默认焦点框：在本字典合并顺序靠后，动态引用处会使用品牌蓝焦点框 -->
+    <Style x:Key="DefaultControlFocusVisualStyle" BasedOn="{StaticResource BrandFocusVisual}" />
+    <Style x:Key="DefaultFocusVisualStyle" BasedOn="{StaticResource BrandFocusVisual}" />
+</ResourceDictionary>

@@ -1,0 +1,336 @@
+<ui:FluentWindow
+    x:Class="YiWeiPCToolbox.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:pages="clr-namespace:YiWeiPCToolbox.Views.Pages"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Title="一维PC工具箱"
+    Icon="pack://application:,,,/Assets/app.ico"
+    Width="1280"
+    Height="820"
+    MinWidth="1000"
+    MinHeight="680"
+    ExtendsContentIntoTitleBar="True"
+    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+    WindowBackdropType="Mica"
+    WindowCornerPreference="Round"
+    WindowStartupLocation="CenterScreen">
+
+    <ui:FluentWindow.InputBindings>
+        <KeyBinding
+            Key="F"
+            Command="{Binding ElementName=SearchBox, Path=FocusCommand}"
+            Modifiers="Control" />
+    </ui:FluentWindow.InputBindings>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar
+            x:Name="TitleBar"
+            Title="一维PC工具箱"
+            Grid.Row="0"
+            Height="48">
+            <ui:TitleBar.Icon>
+                <ui:ImageIcon Source="pack://application:,,,/Assets/app-256.png" />
+            </ui:TitleBar.Icon>
+            <ui:TitleBar.CenterContent>
+                <ui:AutoSuggestBox
+                    x:Name="SearchBox"
+                    Width="440"
+                    Margin="0,8,0,8"
+                    MaxSuggestionListHeight="420"
+                    PlaceholderText="搜索设置与工具（支持拼音首字母，如 xswjkzm）  Ctrl+F"
+                    UpdateTextOnSelect="False">
+                    <ui:AutoSuggestBox.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE721;" />
+                    </ui:AutoSuggestBox.Icon>
+                    <ui:AutoSuggestBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,4,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="32" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock
+                                    Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                    Style="{StaticResource IconText}"
+                                    Text="{Binding Glyph}" />
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Style="{StaticResource CaptionText}" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ui:AutoSuggestBox.ItemTemplate>
+                </ui:AutoSuggestBox>
+            </ui:TitleBar.CenterContent>
+            <ui:TitleBar.TrailingContent>
+                <ui:Button
+                    Margin="0,0,8,0"
+                    Padding="10,4"
+                    VerticalAlignment="Center"
+                    Appearance="Transparent"
+                    Click="OnRestorePointClick"
+                    Content="创建还原点"
+                    FontSize="12"
+                    ToolTip="在进行任何修改前创建系统还原点（全局可用）">
+                    <ui:Button.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource IconFont}" FontSize="14" Glyph="&#xE777;" />
+                    </ui:Button.Icon>
+                </ui:Button>
+            </ui:TitleBar.TrailingContent>
+        </ui:TitleBar>
+
+        <ui:NavigationView
+            x:Name="RootNavigation"
+            Grid.Row="1"
+            CompactPaneLength="48"
+            FrameMargin="0"
+            IsBackButtonVisible="Collapsed"
+            IsPaneToggleVisible="True"
+            OpenPaneLength="248"
+            PaneDisplayMode="Left"
+            Transition="FadeInWithSlide"
+            TransitionDuration="220">
+            <ui:NavigationView.MenuItems>
+                <ui:NavigationViewItem Content="首页" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:DashboardPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="Home24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+
+                <ui:NavigationViewItemHeader Text="体检优化" />
+                <ui:NavigationViewItem Content="一键体检" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:HealthCheckPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="HeartPulse24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="游戏与性能" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:PerformancePage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="Games24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="启动项" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:StartupPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="Rocket24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="服务优化" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:ServicesPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="WrenchSettings24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+
+                <ui:NavigationViewItemHeader Text="系统设置" />
+                <ui:NavigationViewItem Content="资源管理器" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:ExplorerPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="FolderOpen24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="任务栏与开始" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:TaskbarPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="PanelBottom20" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="右键菜单" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:ContextMenuPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="TextBulletListSquare24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="隐私与通知" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:PrivacyPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="LockClosed24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="安全中心（Defender）" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:DefenderPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="ShieldCheckmark24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="系统与电源" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:SystemPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="Power24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="Windows 更新" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:UpdatePage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="ArrowSync24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+
+                <ui:NavigationViewItemHeader Text="软件管理" />
+                <ui:NavigationViewItem x:Name="SoftwareUpdateNav" Content="软件更新" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:SoftwareUpdatePage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="ArrowCircleUp24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="软件卸载" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:UninstallPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="Delete24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="装机必备" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:SoftwarePage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="AppsAddIn24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="预装应用" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:AppsPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="Apps24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+
+                <ui:NavigationViewItemHeader Text="驱动管理" />
+                <ui:NavigationViewItem x:Name="DriverNav" Content="驱动检测与更新" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:DriverPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="DeveloperBoard24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+
+                <ui:NavigationViewItemHeader Text="清理维护" />
+                <ui:NavigationViewItem Content="磁盘清理" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:CleanupPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="Broom24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="系统维护" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:MaintenancePage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="Wrench24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="弹窗与广告" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:AdBlockPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="Megaphone24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="蓝屏与异常关机" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:CrashLogPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="ErrorCircle24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+
+                <ui:NavigationViewItemHeader Text="磁盘工具" />
+                <ui:NavigationViewItem Content="磁盘与分区" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:DisksPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="HardDrive20" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="空间分析" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:SpaceAnalyzerPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="DataPie24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="重复文件" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:DuplicatesPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="DocumentCopy24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="文件粉碎" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:ShredderPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="DeleteDismiss24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="空文件夹清理" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:EmptyFoldersPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="FolderProhibited24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+
+                <ui:NavigationViewItemHeader Text="网络工具" />
+                <ui:NavigationViewItem Content="网络设置" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:NetworkPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="Globe24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="连接监控" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:NetMonitorPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="PlugConnected24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="测速与 IP 检测" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:NetTestPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="Gauge24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+
+                <ui:NavigationViewItemHeader Text="个性化" />
+                <ui:NavigationViewItem Content="壁纸" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:WallpaperPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="ImageMultiple24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="外观" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:AppearancePage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="PaintBrush24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="任务栏透明" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:TaskbarEffectPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="ColorBackground24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+
+                <ui:NavigationViewItemHeader Text="硬件信息" />
+                <ui:NavigationViewItem Content="硬件信息" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:HardwarePage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="DesktopPulse24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="电池健康" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:BatteryPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="Battery524" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="屏幕与键盘检测" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:DeviceTestPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="Keyboard24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="睡眠与唤醒" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:SleepDiagPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="WeatherMoon24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+
+                <ui:NavigationViewItemHeader Text="工具箱" />
+                <ui:NavigationViewItem Content="常用工具" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:ToolboxPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="Toolbox24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+            </ui:NavigationView.MenuItems>
+
+            <ui:NavigationView.FooterMenuItems>
+                <ui:NavigationViewItem Content="操作历史" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:HistoryPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="History24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="设置" NavigationCacheMode="Enabled" TargetPageType="{x:Type pages:SettingsPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="Settings24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+            </ui:NavigationView.FooterMenuItems>
+        </ui:NavigationView>
+
+        <!--  Toast 通知区（右上角）  -->
+        <StackPanel
+            x:Name="ToastHost"
+            Grid.Row="1"
+            Margin="0,16,24,0"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Top"
+            Panel.ZIndex="100" />
+
+        <ui:ContentDialogHost
+            x:Name="DialogHost"
+            Grid.Row="0"
+            Grid.RowSpan="2"
+            Panel.ZIndex="200" />
+    </Grid>
+</ui:FluentWindow>

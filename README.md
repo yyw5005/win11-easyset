@@ -6,7 +6,7 @@
 
 **原创、开源、免费的 Windows 电脑工具箱：系统调优、软件与驱动更新、清理维护、磁盘与网络工具、4K 壁纸**
 
-每一项修改都能预览、自动备份、一键撤销；所有监控数据都来自本机实时读取。（原名「Win11 轻松调优 / Win11 EasySet」）
+每一项修改都能预览、自动备份、一键撤销；所有监控数据都来自本机实时读取。
 
 [![Build](https://github.com/yyw5005/win11-easyset/actions/workflows/build.yml/badge.svg)](https://github.com/yyw5005/win11-easyset/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/yyw5005/win11-easyset?include_prereleases)](https://github.com/yyw5005/win11-easyset/releases)
@@ -30,7 +30,7 @@
 | `docs/screenshots/startup.png` | `docs/screenshots/cleanup.png` | `docs/screenshots/history.png` |
 
 > ⚠️ **测试说明（请务必阅读）**：本项目在 Linux 环境中编写，并通过 GitHub Actions 在 Windows 上完成编译和打包，
-> **但作者尚未在真实的 Windows 电脑上运行测试过 v1.1.0 和 v1.2.0 的新功能**（驱动更新、软件更新、壁纸、软件卸载、系统维护、磁盘工具、一键体检、任务栏透明、自动更新、测速等）。
+> **但作者尚未在真实的 Windows 电脑上运行测试过 v1.1.0 ~ v1.3.0 的新功能**（驱动更新、软件更新、壁纸、软件卸载、系统维护、磁盘工具、一键体检、任务栏透明、自动更新、测速、电池健康、蓝屏记录、空文件夹清理、睡眠诊断、屏幕与键盘检测、改名迁移等）。
 > 请先在虚拟机或非重要电脑上试用，使用前创建系统还原点；发现问题欢迎提交 Issue。
 
 ## 亮点
@@ -39,13 +39,13 @@
 - **先看再改**：推荐方案、导入配置、批量还原都会先显示「当前 → 将改为」对比清单，可逐项取消勾选；还可设置为每次修改都显示对比清单。
 - **风险透明**：每一项都带彩色风险标签（安全 / 需重启 / 有风险），有风险的项目必须二次确认，并写明对安全与性能的影响。
 - **不绕过系统保护**：遇到 24H2 的 UCPD 保护或组策略锁定时给出友好提示并引导到系统设置；Defender 相关只提供官方入口与组策略开关，不捆绑任何提权工具。
-- **Fluent 2 界面**：Mica / 亚克力背景、圆角卡片、8px 栅格、Fluent 图标（每个功能分类有自己的颜色）、卡片悬停上浮、页面过渡动画、深浅色与强调色跟随系统、可折叠分组导航、骨架屏与空状态、Toast 通知。
+- **全局一种主题色**（v1.3）：整个程序统一使用图标里的品牌蓝——首页蓝色主视觉（上次体检得分 + 「立即体检」大按钮）、导航与所有图标同一蓝色系（当前页实心蓝，其余中性灰）、按钮 / 开关 / 进度条 / 标签同一种蓝；只有表示状态时才用绿（正常）/ 橙（警告）/ 红（危险）。Mica / 亚克力背景、统一的间距与圆角规范、清晰的键盘焦点框、深浅色主题、系统关闭动画时自动不播放动效。设计规范见 [docs/design-system.md](docs/design-system.md)。
 - **数据真实**：仪表盘、体检评分、垃圾大小、硬盘健康与温度、硬件信息、网络连接、测速结果、更新数量等全部来自本机实时读取或真实测量；读不到时明确显示「无法读取 / 不支持」，绝不填充示例数字。体检评分的扣分规则逐项公开。
 - **全局搜索**：标题栏搜索框可搜索所有设置项、页面、工具、服务与软件，**支持拼音首字母**（如输入 `xswjkzm` 找到「显示文件扩展名」），回车直达并高亮对应卡片。
 
 ## 功能列表
 
-导航分为：首页 / 体检优化 / 系统设置 / 软件管理（更新、卸载、装机必备）/ 驱动管理 / 清理维护 / 磁盘工具 / 网络工具 / 个性化（壁纸、外观、任务栏透明）/ 硬件信息 / 工具箱 / 设置。软件更新和驱动管理在导航栏上用数字角标显示待处理数量（来自上次真实检查的结果）。
+导航分为：首页 / 体检优化 / 系统设置 / 软件管理（更新、卸载、装机必备）/ 驱动管理 / 清理维护（含蓝屏与异常关机）/ 磁盘工具（含空文件夹清理）/ 网络工具 / 个性化（壁纸、外观、任务栏透明）/ 硬件信息（含电池健康、屏幕与键盘检测、睡眠与唤醒）/ 工具箱 / 设置。软件更新和驱动管理在导航栏上用数字角标显示待处理数量（来自上次真实检查的结果）。
 
 ### 首页与一键体检
 - **首页（仪表盘）**：CPU / 内存 / 显卡占用环形仪表与实时曲线（显卡读取「GPU 引擎」性能计数器，本机没有时显示「无法读取」）、网络速率、磁盘占用、系统版本、激活状态、开机时长、设备信息、快捷入口、最近操作。
@@ -102,26 +102,35 @@
 - **连接监控**（v1.1）：每个进程的 TCP / UDP 连接（本地地址、远程地址、状态），按进程汇总连接数，全部网卡实时上传 / 下载速率曲线；可结束进程。说明：Windows 没有公开的「按进程流量」接口，因此按进程只显示连接数。
 - **测速与 IP 检测**（v1.1）：对 5 个公共 DNS 服务器测延迟、抖动、丢包；下载测速（Cloudflare 测速服务，或阿里云 / 中科大开源镜像，自动选第一个可用的并注明来源）；上传测速（Cloudflare）；测速记录保存在本地。IP 检测显示公网 IPv4 / IPv6、运营商、ASN、位置，**纯净度结论只依据 ip-api.com 返回的代理 / 机房 / 移动网络标记**，并列出每个来源（ip-api.com、ipinfo.io、Cloudflare）的原始结果，不可用时如实说明；DNS 解析器出口检测；常用网站（含 ChatGPT、Netflix、YouTube 等）**连通性**检测（只代表能否连接，不代表可用或解锁）。所有查询只在点击按钮后进行。
 
+### v1.3 新增
+- **电池健康**：调用系统自带的 `powercfg /batteryreport` 生成报告并解析——设计容量、当前满充容量、健康度（满充 ÷ 设计）、循环次数、容量变化记录；可打开完整 HTML 报告。台式机显示「这台电脑没有电池」。
+- **蓝屏与异常关机**：读取系统日志中的真实事件——1001（蓝屏停止代码）、41（未正常关机就重启）、6008（意外关机），统计近 30 天次数；列出 `C:\Windows\Minidump` 中的转储文件（只列出，不上传、不分析）。
+- **空文件夹清理**：只把「不含任何文件、子文件夹也全为空」的文件夹算作空文件夹；跳过系统目录、链接文件夹与带系统属性的文件夹；删除前再确认一次仍为空，移入回收站可还原。
+- **睡眠与唤醒**：运行 `powercfg /requests`、`/lastwake`、`/waketimers`、`/devicequery wake_armed`，原样显示什么在阻止睡眠、上次被什么唤醒、唤醒定时器和可唤醒电脑的设备。
+- **屏幕与键盘检测**：全屏纯色（黑 / 白 / 红 / 绿 / 蓝 / 灰）检查坏点与漏光；屏幕键盘布局实时点亮按下的键，统计已测试按键数量。
+
 ### 硬件信息、工具箱与设置
 - **常用工具**：29 个系统工具入口、17 个特殊文件夹、浏览器强制深色网页指引。
 - **硬件信息**（v1.1）：整机与主板、BIOS、处理器、内存条、显卡、显示器、声卡、网卡、电池健康度；温度只显示 Windows 管理接口（ACPI 热区、硬盘）实际报告的数据，没有时明确说明「不支持」，不估算。可一键复制全部信息。
 - **操作历史**：撤销 / 批量撤销 / 回滚；卸载、清理等不可逆操作也会留下记录。
 - **设置**：主题与背景材质、对比清单与还原点偏好、导出 / 导入配置、**自动更新**（v1.1）、关闭窗口时最小化到托盘、关于。
 
-### 自动更新（v1.1）
-启动时自动检查（可关闭）或手动检查 GitHub Releases；显示中文更新说明，可「立即更新 / 以后再说 / 跳过此版本」，可选自动在后台下载。下载 `Win11EasySet-v版本-win-x64.zip` 后用同一发布页的 `.sha256.txt` 校验，**不一致则拒绝安装**；校验通过后由一个临时的 PowerShell 更新脚本等待程序退出、替换 exe（旧版本备份为 `.bak`，替换失败自动还原）并重新启动。没有网络或 GitHub 接口限流时会给出中文提示。
+### 自动更新（v1.1，v1.3 改进）
+启动时自动检查（可关闭）或手动检查 GitHub Releases；显示中文更新说明，可「立即更新 / 以后再说 / 跳过此版本」，可选自动在后台下载。下载 `YiWeiPCToolbox-v版本-win-x64.zip`（找不到时也接受旧文件名 `Win11EasySet-v版本-win-x64.zip`）后用同名的 `.sha256.txt` 校验，**不一致则拒绝安装**；校验通过后由一个临时的 PowerShell 更新脚本等待程序退出、替换 exe（旧版本备份为 `.bak`，替换失败自动还原）并重新启动。没有网络或 GitHub 接口限流时会给出中文提示。检查更新会自动跟随 GitHub 的地址跳转，仓库将来改名后旧版本也能继续检查更新。
+
+**从旧版本升级**：v1.1.0 / v1.2.0 的自动更新会下载兼容包并原地替换，升级后的程序仍叫 `Win11EasySet.exe`，可以正常使用；首次打开时会询问一次是否改名为 `YiWeiPCToolbox.exe`（同时修正桌面、开始菜单、任务栏里指向它的快捷方式），也可以选「不再提醒」。开机托盘任务会自动从 `\Win11EasySet\` 迁移到 `\YiWeiPCToolbox\`（只有原来开着才会重建）。
 
 ## 下载与使用
 
-1. 前往 [Releases](https://github.com/yyw5005/win11-easyset/releases) 下载 `Win11EasySet-vX.Y.Z-win-x64.zip`，可用同目录的 `.sha256.txt` 校验完整性。
-2. 解压后双击 `Win11EasySet.exe`（程序已改名为「一维PC工具箱」，但为了让 v1.1.0 等旧版本能自动升级，安装包和程序的**文件名保持不变**）。程序是单文件自包含版本，**无需安装 .NET**；启动时会请求管理员权限（修改系统设置所必需）。
+1. 前往 [Releases](https://github.com/yyw5005/win11-easyset/releases) 下载 `YiWeiPCToolbox-vX.Y.Z-win-x64.zip`，可用同目录的 `.sha256.txt` 校验完整性。（同一页面里的 `Win11EasySet-vX.Y.Z-win-x64.zip` 是给 v1.1.0 / v1.2.0 自动更新用的兼容包，内容是同一个程序。）
+2. 解压后右键 `YiWeiPCToolbox.exe`「以管理员身份运行」。程序是单文件，无需安装，放在任意文件夹即可。
 3. 建议首次使用先点击右上角「创建还原点」，再从「一键体检」或「首页 → 一键推荐优化」开始。
 
 系统要求：Windows 11 23H2 / 24H2（x64）。Windows 10 可以运行，但部分 Win11 专属项目会显示「不适用」。
 
 ### 数据位置
 
-v1.2 起数据目录改为 `%LocalAppData%\YiWeiPCToolbox\`。第一次运行 v1.2 时会把旧目录 `%LocalAppData%\YiWeiPCToolbox\` 里的备份、操作历史、设置等**复制**过来（旧目录保留不删，确认无误后可手动删除）。
+数据目录为 `%LocalAppData%\YiWeiPCToolbox\`。从 v1.1.0 及更早版本升级时，首次运行会把旧数据目录里的备份、操作历史和设置复制过来（旧目录保留，可手动删除）。
 
 | 内容 | 路径 |
 | --- | --- |
@@ -141,8 +150,8 @@ v1.2 起数据目录改为 `%LocalAppData%\YiWeiPCToolbox\`。第一次运行 v1
 
 ```powershell
 # 需要 .NET 8 SDK
-dotnet build src/Win11EasySet/Win11EasySet.csproj -c Release
-dotnet publish src/Win11EasySet/Win11EasySet.csproj -c Release -r win-x64 -o publish
+dotnet build src/YiWeiPCToolbox/YiWeiPCToolbox.csproj -c Release
+dotnet publish src/YiWeiPCToolbox/YiWeiPCToolbox.csproj -c Release -r win-x64 -o publish
 ```
 
 在 Linux / macOS 上也可以编译（项目已设置 `EnableWindowsTargeting=true`），但只能在 Windows 上运行。推送到 `main` 会由 GitHub Actions 构建并上传产物；推送 `v*` 标签会自动发布 Release（附 zip 与 SHA256）。
@@ -181,6 +190,7 @@ dotnet publish src/Win11EasySet/Win11EasySet.csproj -c Release -r win-x64 -o pub
 
 - 功能灵感来自开源笔记 [lhj1618GitHub/win-set](https://github.com/lhj1618GitHub/win-set)。本项目仅参考其中公开、通用的注册表与命令知识，所有代码、图标、文案均为原创。
 - v1.1 / v1.2 的功能规划参考了 Geek Uninstaller、BCUninstaller、Dism++、DiskGenius、360 安全卫士、TranslucentTB、驱动精灵、软件管家等软件**公开介绍的功能点**；没有使用这些软件的任何代码、图标、文案或资源，全部基于 Windows 公开接口与系统自带命令自行实现，也不捆绑任何第三方程序或驱动。
+- v1.3 的界面规范参考了开源设计资料的通用原则（ui-ux-pro-max-skill、awesome-design-md、Vercel Web Interface Guidelines 等，详见 docs/design-system.md），未使用其中任何品牌素材或代码。
 - 界面基于 [WPF-UI](https://github.com/lepoco/wpfui)（MIT），MVVM 基于 [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet)（MIT）。
 - 图标使用 WPF-UI 自带的 Fluent System Icons（MIT）与 Windows 自带的 Segoe Fluent Icons。
 - 壁纸接口：必应、Wallhaven、Picsum（Unsplash）。软件更新使用微软 winget；驱动更新使用 Windows 更新。

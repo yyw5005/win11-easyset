@@ -1,0 +1,158 @@
+# 一维PC工具箱 设计规范（v1.3）
+
+本文件是界面的唯一规范。代码中的实现位置：
+
+- 设计令牌（颜色、间距、圆角、字号、动效、焦点框）：`src/YiWeiPCToolbox/Themes/Tokens.xaml`
+- 通用样式（卡片、标题、设置项卡片模板）：`src/YiWeiPCToolbox/Themes/Styles.xaml`
+- 代码构建界面的工具与配色：`src/YiWeiPCToolbox/Views/UiKit.cs`（`UiKit`、`Palette`）
+
+页面里不要随手写颜色、字号和间距，一律引用令牌或 WPF-UI 主题资源。
+
+---
+
+## 1. 定位与方向
+
+- **产品类型**：Windows 桌面系统工具（调优、清理、检测、更新）。用户来是为了**快速看清状态、一键处理**，不是来欣赏界面。
+- **风格**：Fluent 2 + 极简（Minimalism & Swiss Style）。清晰的层级、充足留白、高对比、网格对齐。
+- **一句话原则**：**全局只有一种主题色（品牌蓝），层次靠表面与细边框，动效只用来回应操作。**
+
+## 2. 颜色
+
+### 2.1 全局单一主题色（v1.3 起）
+
+整个程序只使用一种强调色：**品牌蓝 `#2563EB`**（取自程序图标）。
+
+| 用途 | 规则 |
+| --- | --- |
+| 首页主视觉、页面标题图标块 | 品牌蓝实底（主视觉为 `#1D4ED8 → #2563EB` 同色系极轻渐变），上面放白字 |
+| 主要按钮、开关、进度条、选中态、焦点框 | 品牌蓝（通过 WPF-UI 强调色统一设置，设置页可改为跟随系统强调色） |
+| 导航图标 | 默认中性灰；**当前页实心 + 品牌蓝** |
+| 分类图标块、列表首字母图标 | 品牌蓝 12% 不透明浅底 + 品牌蓝图标（所有分类同一种，不再一类一色） |
+| 状态 | **只有状态才用语义色**：绿 `#16A34A` = 正常 / 成功，橙 `#D97706` = 警告，红 `#DC2626` = 危险 / 出错 |
+
+禁止：一类一色的彩虹配色、紫色 / 薰衣草色渐变、装饰性光晕和大号背景图形。
+
+### 2.2 对比度
+
+- 正文与说明文字对比度 **≥ 4.5:1**；图标、边框等非文字元素 ≥ 3:1。
+- 品牌蓝上的白字：`#FFFFFF` on `#2563EB` ≈ 5.2:1；次要白字使用 92% 不透明（约 4.6:1），不要再低。
+- 不只靠颜色表达状态：风险、状态都同时有文字标签（如「有风险」「无法读取」）。
+
+### 2.3 深浅色
+
+- 跟随系统或手动切换。深色模式由 WPF-UI 自动生成更亮的强调色变体，保证文字可读。
+- 层次靠「表面阶梯」：窗口背景（Mica）→ 卡片（`CardBackgroundFillColorDefaultBrush`）→ 卡片内控件。**不使用阴影**（深色下阴影看不见）。
+
+## 3. 字体与字号
+
+只使用系统自带字体（无需额外授权）：`Segoe UI Variable`（Win11），中文回退 `Microsoft YaHei UI`。
+
+| 令牌 | 字号 | 用途 |
+| --- | --- | --- |
+| `FontCaption` | 12 | 说明、标签、时间（最小字号，不再使用 11） |
+| `FontBody` | 14 | 正文、卡片标题 |
+| `FontSubtitle` | 16 | 分组标题 |
+| `FontTitle` | 20 | 关于页标题等 |
+| `FontPageTitle` | 26 | 页面标题 |
+| `FontDisplay` | 32 | 首页主视觉的大字 |
+
+层级靠「字重 + 颜色」区分，而不是不断加大字号：标题 SemiBold；文字颜色分四级（主要 / 次要 / 第三级 / 禁用，对应 WPF-UI 的 `TextFillColor*Brush`）。
+
+## 4. 间距、圆角、尺寸
+
+- **间距基准 4px**：`Space1..7` = 4 / 8 / 12 / 16 / 24 / 32 / 48。
+- 页面边距 `32,24,32,32`，内容最大宽度 1280，超宽屏居中。
+- 卡片内边距 `16,12`（大卡片 `24,20`），卡片之间 8。分组标题上 24、下 8。
+- **圆角**：控件 4、卡片 8、主视觉 / 大图标块 12；内层圆角不大于外层。
+- **点击区域**：可点击元素不小于 24×24（图标按钮 32×32），首页主按钮高 44。
+- 窗口最小 1000×680；窗口宽度小于 1100 时自动收起导航栏；首页卡片按宽度自动从 4 列变 3 列 / 1 列。
+- 高 DPI：程序声明 Per-Monitor V2，所有尺寸都是与设备无关的像素。
+
+## 5. 交互状态
+
+| 状态 | 规则 |
+| --- | --- |
+| 悬停 | 可点击卡片只**加深边框为品牌蓝**，不上浮、不加阴影；交互态对比度高于静止态 |
+| 按下 | 使用 WPF-UI 控件自带的按下效果 |
+| 焦点 | 所有可操作元素都能用 Tab 聚焦，焦点框为 **2px 品牌蓝描边**（`BrandFocusVisual`）；可点击卡片支持 Enter / 空格 |
+| 禁用 | 使用 WPF-UI 禁用色，并在旁边说明原因（如「需要 Windows 11」） |
+| 加载 | 骨架屏（`Skeleton.CardList`），形状与最终内容一致，避免跳动 |
+| 空状态 | `EmptyState`：图标 + 一句话 + 下一步该做什么 |
+| 出错 | `EmptyState` 错误图标 + 原因 + 怎么解决（重试按钮或说明），不留死胡同 |
+| 停止 / 取消 | 显示「已停止」和重新开始的提示，不留空白 |
+| 长文本 | 单行截断加省略号，并用 ToolTip 显示完整内容 |
+
+无障碍：只有图标的按钮必须有 `AutomationProperties.Name`（读屏软件读出）。
+
+## 6. 动效
+
+- 动效只用来**回应用户操作**或说明变化（打开、展开、确认），不做装饰。
+- 时长：按下 100–160ms，悬停 / 小弹出 150ms，内容出现 150ms（只做透明度，不做位移），对话框 200–300ms。缓动一律 ease-out。
+- 不做「每块卡片依次滑入」「滚动时淡入」这类效果；键盘高频操作不加动画。
+- **系统「动画效果」关闭时（`SystemParameters.ClientAreaAnimation = false`）所有动效直接显示最终状态**（`UiKit.MotionEnabled`）。
+
+## 7. 图标
+
+- 导航与分类：WPF-UI 自带的 Fluent System Icons（MIT）；其他位置：Windows 自带 Segoe Fluent Icons。
+- **不使用表情符号当图标**；不使用任何第三方品牌图标或素材。
+- 程序图标：原创蓝色圆角方块 + 白色显示器 + 「一」（`assets/icon.png`，`Assets/app.ico` 嵌入为程序图标与窗口 / 任务栏图标）。
+
+## 8. 文案
+
+- 全中文，技术词加中文说明（如「DNS（域名解析）」）。
+- 使用中文标点：「」引号、，。：；省略号用「…」。数字与单位之间空一格（`10 MB`）。
+- 按钮写清楚动作（「移入回收站」而不是「确定」）；会打开下一步的按钮以「…」结尾（「选择文件夹…」）。
+- 错误信息说明原因 + 怎么解决。
+- **数据真实**：读不到就显示「无法读取 / 不支持」，绝不填示例数字。
+
+---
+
+## 附录 A：生成依据
+
+### ui-ux-pro-max-skill（MIT，nextlevelbuilder/ui-ux-pro-max-skill）
+
+运行命令：
+
+```
+python3 src/ui-ux-pro-max/scripts/search.py "system utility toolbox desktop dashboard" --design-system -p "YiWeiPCToolbox"
+python3 src/ui-ux-pro-max/scripts/search.py "<查询>" --stack wpf
+```
+
+设计系统输出（摘要）：
+
+- 风格：**Minimalism & Swiss Style**——Clean, simple, spacious, functional, high contrast, grid-based；适合 dashboards / professional tools；无障碍要求：contrast-text-4.5、keyboard、visible-focus、reduced-motion。
+- 颜色：Primary `#2563EB`、Secondary `#3B82F6`、Background `#F8FAFC`、Foreground `#1E293B`、Card `#FFFFFF`、Muted Foreground `#475569`、Border `#E2E8F0`、Destructive `#DC2626`、Ring `#2563EB`。（其中橙色 CTA `#EA580C` 未采用：v1.3 改为全局单一主题色，橙色只用于「警告」状态。）
+- 关键效果：Subtle hover (200–250ms)、smooth transitions、clear type hierarchy。
+- 交付检查：No emojis as icons；hover states 150–300ms；text contrast 4.5:1；visible focus；respect reduced motion。
+- 字体建议 Inter：**未采用**（需要额外分发字体文件），改用系统自带的 Segoe UI Variable / 微软雅黑 UI。
+- 页面模式「Hero + Features + CTA」是网页营销页模式，桌面程序只借用「首页主视觉 + 一个主要行动按钮」。
+
+WPF 栈指南（`--stack wpf`）采用的条目：
+
+- Use Resource Dictionaries（集中颜色、画刷、样式）→ `Tokens.xaml` / `Styles.xaml`
+- Support keyboard navigation（所有功能可用键盘操作）→ 可点击卡片支持 Tab + Enter / 空格
+- Set AutomationProperties（读屏名称）→ 图标按钮、键盘检测区、得分环
+- Support high contrast / 不在页面里硬编码颜色 → 颜色全部走令牌与主题资源
+- Avoid hardcoded sizes（用 * 和 Auto）、Use pack URIs for embedded resources
+- 「dashboard density」「spacing typography tokens」两个查询**没有数据库匹配**，相应规则来自下面的参考资料。
+
+### awesome-design-md（VoltAgent/awesome-design-md）
+
+参考了 `design-md/linear.app/DESIGN.md`、`design-md/raycast/DESIGN.md`、`design-md/apple/DESIGN.md` 三份文件中的**通用原则**（未使用任何品牌名称、标志、字体或素材）：
+
+- 单一强调色只用在主要操作、焦点和品牌位置（三份都强调「没有第二个品牌色」）。
+- 层次靠「表面阶梯 + 1px 细边框」，不用阴影（Linear / Raycast）。
+- 4px / 8px 间距基准，固定的间距阶梯；卡片圆角 8–12，不随意混用（Linear / Raycast）。
+- 低密度、大留白、没有装饰性渐变和光晕（Apple / Linear）。
+
+### 其他原则类资料（只读了 SKILL.md / README）
+
+- **emilkowalski/skills**（`emil-design-eng`）：先问「该不该动」；高频操作不加动画；UI 动画 < 300ms；只用 ease-out；按下反馈 100–160ms。
+- **Dammyjay93/interface-design**：文字四级层级；间距只用基准的倍数；深度策略「只选一种并坚持」（本程序选择「细边框 + 表面色」）；圆角成体系；深色模式靠边框不靠阴影。
+- **anthropics/skills**（`frontend-design`）：克制，只在一处用力（首页主视觉）；不要每块卡片都加淡入和悬停动画；必须有可见焦点并尊重减少动态效果。
+- **Leonxlnx/taste-skill**：不使用紫色 / 薰衣草色作为界面强调色或渐变；不做每块淡入。
+- **Vercel Web Interface Guidelines**（vercel.com/design/guidelines）：可见焦点；点击区域 ≥ 24px；加载按钮保留原文字；危险操作需确认或可撤销；空 / 稀疏 / 密集 / 出错状态都要设计；不只靠颜色表达状态；图标按钮要有读屏名称；用「…」字符；数字与单位之间空格；错误信息要告诉用户怎么解决。
+
+### v1.3 用户要求
+
+「UI 我想要那种全局一种颜色的」：整个程序统一使用品牌蓝，取消 v1.2 的「每个分类一种颜色」。参考的只是国产电脑工具「全程一种主题色」的思路，**未复制任何其他软件的素材、图标、布局或文字**。

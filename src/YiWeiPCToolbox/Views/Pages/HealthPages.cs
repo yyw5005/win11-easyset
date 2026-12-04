@@ -1,0 +1,301 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Media;
+using YiWeiPCToolbox.Controls;
+using YiWeiPCToolbox.Core;
+using YiWeiPCToolbox.Services;
+using Wpf.Ui.Controls;
+using static YiWeiPCToolbox.Views.UiKit;
+using TextBlock = System.Windows.Controls.TextBlock;
+
+namespace YiWeiPCToolbox.Views.Pages;
+
+/// <summary>一键体检：评分来自实际检测结果，扣分明细逐项可见。</summary>
+public sealed class HealthCheckPage : ToolPage, IHighlightable
+{
+    private readonly RingGauge _ring = new()
+    {
+        Width = 132, Height = 132, Thickness = 12, IsScore = true, StartColor = Colors.White, EndColor = Color.FromRgb(0xDB, 0xEA, 0xFE),
+        LabelBrush = Brushes.White, TrackBrush = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)),
+    };
+    private readonly TextBlock _title = new() { FontSize = 26, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Text = "还没有体检" };
+    private readonly TextBlock _sub = new() { FontSize = 13, Foreground = Brushes.White, Opacity = 0.85, TextWrapping = TextWrapping.Wrap, Text = "点击「立即体检」，读取本机的真实状态并打分。" };
+    private readonly Wpf.Ui.Controls.Button _start, _fixAll;
+    private readonly StackPanel _list = new();
+    private readonly TextBlock _formula = Caption("");
+    private List<HealthItem> _items = new();
+    private CancellationTokenSource? _cts;
+    private bool _running;
+
+    public HealthCheckPage() : base("一键体检", Glyphs.Health, "从清理、速度、硬件、安全、体验、更新六个方面检查电脑状态，所有数据均为实时读取")
+    {
+        _start = new Wpf.Ui.Controls.Button { Content = "立即体检", Appearance = ControlAppearance.Light, FontWeight = FontWeights.SemiBold, Icon = Icon(Glyphs.Play), Margin = new Thickness(0, 0, 8, 0) };
+        _start.Click += async (_, _) => await RunAsync();
+        _fixAll = new Wpf.Ui.Controls.Button { Content = "一键修复", Appearance = ControlAppearance.Light, Icon = Icon(Glyphs.Repair), IsEnabled = false };
+        _fixAll.Click += async (_, _) => await FixAllAsync();
+        _ring.Label = "—";
+
+        var hero = new Border { Padding = new Thickness(32, 24, 32, 24), CornerRadius = new CornerRadius(12), Margin = new Thickness(0, 0, 0, 16) };
+        hero.SetResourceReference(Border.BackgroundProperty, "HeroGradient");
+        var g = new Grid();
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        g.Children.Add(_ring);
+        var right = Stack(_title, _sub, Row(_start, _fixAll));
+        right.Margin = new Thickness(32, 0, 0, 0);
+        right.VerticalAlignment = VerticalAlignment.Center;
+        ((FrameworkElement)right.Children[2]).Margin = new Thickness(0, 16, 0, 0);
+        System.Windows.Controls.Grid.SetColumn(right, 1);
+        g.Children.Add(right);
+        hero.Child = g;
+        Add(hero);
+        Add(_formula);
+        Add(_list);
+        _formula.Text = "评分方法：满分 100 分，按下方每一项的「扣分规则」扣分，总分 = 100 − 各项扣分之和（最低 0 分）。读不到的数据不扣分并标注「无法读取」。";
+        _items = HealthCheckService.CreateItems();
+        Render();
+    }
+
+    /// <summary>从首页「立即体检」跳转过来时（highlightId = "run"）自动开始体检。</summary>
+    public void Highlight(string id)
+    {
+        if (id == "run" && !_running) _ = RunAsync();
+    }
+
+    private void Render()
+    {
+        _list.Children.Clear();
+        foreach (var group in _items.GroupBy(i => i.Group))
+        {
+            _list.Children.Add(Section(group.Key));
+            foreach (var i in group) _list.Children.Add(ItemRow(i));
+        }
+    }
+
+    private Border ItemRow(HealthItem i)
+    {
+        var g = new Grid();
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        g.Children.Add(IconTile(i.Glyph));
+
+        var title = Text(i.Title, 14, true);
+        var pill = new Pill { Margin = new Thickness(8, 0, 0, 0) };
+        pill.SetBinding(Pill.TextProperty, new Binding(nameof(HealthItem.StatusText)) { Source = i });
+        var measured = Caption("");
+        measured.SetBinding(TextBlock.TextProperty, new Binding(nameof(HealthItem.Measured)) { Source = i });
+        var rule = Text("扣分规则：" + i.Rule, 11, false, "TextFillColorTertiaryBrush");
+        var mid = Stack(Row(title, pill), measured, rule);
+        mid.Margin = new Thickness(16, 0, 16, 0);
+        System.Windows.Controls.Grid.SetColumn(mid, 1);
+        g.Children.Add(mid);
+
+        var ded = Text("", 14, true);
+        ded.HorizontalAlignment = HorizontalAlignment.Right;
+        ded.VerticalAlignment = VerticalAlignment.Center;
+        ded.SetBinding(TextBlock.TextProperty, new Binding(nameof(HealthItem.DeductionText)) { Source = i });
+        System.Windows.Controls.Grid.SetColumn(ded, 2);
+        g.Children.Add(ded);
+
+        var fix = new Wpf.Ui.Controls.Button { Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+        fix.Click += async (_, _) => await FixOneAsync(i, fix);
+        System.Windows.Controls.Grid.SetColumn(fix, 3);
+        g.Children.Add(fix);
+
+        void Sync()
+        {
+            pill.Tone = i.Status switch { CheckStatus.Good => PillTone.Success, CheckStatus.Warn => PillTone.Caution, CheckStatus.Bad => PillTone.Critical, _ => PillTone.Neutral };
+            fix.Content = i.FixText;
+            fix.Appearance = i.CanAutoFix ? ControlAppearance.Primary : ControlAppearance.Secondary;
+            fix.Visibility = string.IsNullOrEmpty(i.FixText) ? Visibility.Collapsed : Visibility.Visible;
+        }
+        i.PropertyChanged += (_, _) => Sync();
+        Sync();
+        return Card(g, padding: new Thickness(16, 12, 16, 12));
+    }
+
+    private async Task RunAsync()
+    {
+        if (_running) { _cts?.Cancel(); return; }
+        _running = true;
+        _cts = new CancellationTokenSource();
+        _items = HealthCheckService.CreateItems();
+        Render();
+        _start.Content = "停止";
+        _fixAll.IsEnabled = false;
+        _title.Text = "正在体检…";
+        _sub.Text = "正在读取系统状态。查询 Windows 更新可能需要 1~2 分钟（需要联网）。";
+        _ring.Label = "…";
+        _ring.Value = 0;
+        foreach (var i in _items) i.PropertyChanged += (_, _) => UpdateScore(live: true);
+        try
+        {
+            await HealthCheckService.RunAsync(_items, _cts.Token);
+        }
+        finally
+        {
+            _running = false;
+            _start.Content = "重新体检";
+            UpdateScore(live: false);
+            var final = HealthCheckService.Score(_items);
+            Logger.Info($"一键体检完成：{final} 分");
+            // 只保存完整跑完的真实得分，首页主视觉显示「上次体检」
+            if (_cts?.IsCancellationRequested != true && _items.All(i => i.IsDone))
+            {
+                AppSettings.Current.LastHealthScore = final;
+                AppSettings.Current.LastHealthTime = DateTime.Now;
+                AppSettings.Current.Save();
+                Shell.RaiseBadgesChanged();
+            }
+        }
+    }
+
+    private void UpdateScore(bool live)
+    {
+        var done = _items.Count(i => i.IsDone);
+        var score = HealthCheckService.Score(_items);
+        _ring.Value = score;
+        _ring.Label = score.ToString();
+        var deducted = _items.Where(i => i.Deduction > 0).ToList();
+        if (live && done < _items.Count)
+        {
+            _sub.Text = $"已完成 {done} / {_items.Count} 项…";
+            return;
+        }
+        _title.Text = score >= 90 ? "电脑状态很好" : score >= 70 ? "有几项可以优化" : "建议尽快处理";
+        _sub.Text = deducted.Count == 0
+            ? $"得分 {score}：所有可读取的项目都正常。"
+            : $"得分 {score} = 100 − " + string.Join(" − ", deducted.Select(d => $"{d.Deduction}（{d.Title}）"));
+        _fixAll.IsEnabled = _items.Any(i => i.CanAutoFix);
+    }
+
+    private async Task FixOneAsync(HealthItem i, Wpf.Ui.Controls.Button btn)
+    {
+        if (i.AutoFix == null) { i.Navigate?.Invoke(); return; }
+        if (!await Shell.Dialogs.ConfirmAsync("修复：" + i.Title, $"将执行：{i.FixText}\n\n当前状态：{i.Measured}", "修复")) return;
+        btn.IsEnabled = false;
+        try
+        {
+            var msg = await i.AutoFix();
+            i.Measured = "已修复：" + msg + "（重新体检后更新得分）";
+            i.FixText = "";
+            i.CanAutoFix = false;
+            Shell.Toast.Success(i.Title, msg);
+        }
+        catch (Exception e) { Shell.ShowError(i.Title, e); }
+        finally { btn.IsEnabled = true; }
+    }
+
+    private async Task FixAllAsync()
+    {
+        var fixable = _items.Where(i => i.CanAutoFix && i.AutoFix != null).ToList();
+        if (fixable.Count == 0) return;
+        var msg = "将自动修复以下项目：\n\n" + string.Join("\n", fixable.Select(f => $"• {f.Title}：{f.FixText}")) +
+                  "\n\n注册表修改会自动备份，可在「操作历史」中撤销。需要你自己决定的项目（如启动项、默认浏览器）不会自动处理。";
+        if (!await Shell.Dialogs.ConfirmAsync("一键修复", msg, "开始修复")) return;
+        _fixAll.IsEnabled = false;
+        var ok = 0;
+        foreach (var f in fixable)
+        {
+            try
+            {
+                var r = await f.AutoFix!();
+                f.Measured = "已修复：" + r;
+                f.FixText = "";
+                f.CanAutoFix = false;
+                ok++;
+            }
+            catch (Exception e) { Shell.ShowError(f.Title, e); }
+        }
+        Shell.Toast.Success("一键修复", $"已修复 {ok} 项，正在重新体检…");
+        await RunAsync();
+    }
+}
+
+/// <summary>弹窗与广告：系统广告 / 推荐拦截、应用通知管理、默认浏览器检查。</summary>
+public sealed class AdBlockPage : ToolPage
+{
+    private readonly StackPanel _ads = new();
+    private readonly StackPanel _notifs = new();
+    private readonly TextBlock _browser = Text("读取中…", 14, true);
+    private readonly TextBlock _browserNote = Caption("");
+    private bool _suppress;
+
+    public AdBlockPage() : base("弹窗与广告", Glyphs.Megaphone, "关闭 Windows 自带的广告、推荐和提示，管理各应用的通知弹窗，检查默认浏览器")
+    {
+        Add(Info("说明", "这里只修改 Windows「设置」里本来就有的当前用户选项，不安装驱动、不注入进程。每次修改都会备份，可在「操作历史」中撤销。第三方软件自己弹出的广告窗口不在此范围内，可在下方「应用通知」中关闭其通知权限。"));
+        Add(Section("系统广告与推荐"));
+        Add(Card(Wrap(Btn("全部拦截", Glyphs.Hide, () => SetAllAsync(true), primary: true), Btn("全部恢复默认", Glyphs.Undo, () => SetAllAsync(false))), padding: new Thickness(16, 12, 16, 12)));
+        Add(_ads);
+        Add(Section("应用通知（右下角弹窗）"));
+        Add(Caption("列出在本机注册过通知的应用。关闭后该应用不能再弹出系统通知（与「设置 → 系统 → 通知」中的开关相同）。"));
+        Add(_notifs);
+        Add(Section("默认浏览器"));
+        Add(SettingRow(Glyphs.Globe, "当前默认浏览器", "", Row(Btn("打开默认应用设置", Glyphs.OpenInNewWindow, () => ProcessRunner.ShellOpen("ms-settings:defaultapps"))), out var desc));
+        desc.Inlines.Clear();
+        ((StackPanel)desc.Parent).Children.Insert(1, _browser);
+        ((StackPanel)desc.Parent).Children.Add(_browserNote);
+    }
+
+    protected override Task OnFirstShownAsync() { Refresh(); return Task.CompletedTask; }
+    protected override Task OnReshownAsync() { Refresh(); return Task.CompletedTask; }
+
+    private void Refresh()
+    {
+        _suppress = true;
+        _ads.Children.Clear();
+        foreach (var a in AdBlockService.Items)
+        {
+            var t = new ToggleSwitch { IsChecked = a.IsBlocked, Content = a.IsBlocked ? "已拦截" : "显示中" };
+            t.Click += async (_, _) =>
+            {
+                if (_suppress) return;
+                try
+                {
+                    await AdBlockService.SetBlockedAsync(new[] { a }, t.IsChecked == true);
+                    Shell.Toast.Success(a.Title, t.IsChecked == true ? "已拦截，可在操作历史中撤销" : "已恢复默认");
+                }
+                catch (Exception e) { Shell.ShowError(a.Title, e); }
+                Refresh();
+            };
+            _ads.Children.Add(SettingRow(Glyphs.Hide, a.Title, a.Description, t));
+        }
+
+        _notifs.Children.Clear();
+        if (AdBlockService.GlobalToastEnabled() == false)
+            _notifs.Children.Add(Info("系统通知已全部关闭", "「设置 → 系统 → 通知」中的总开关处于关闭状态，下面的单个开关暂时不起作用。", InfoBarSeverity.Warning));
+        var list = AdBlockService.LoadNotifications();
+        if (list.Count == 0) _notifs.Children.Add(Caption("没有读取到注册过通知的应用。"));
+        foreach (var n in list)
+        {
+            var t = new ToggleSwitch { IsChecked = n.Enabled, Content = n.Enabled ? "允许" : "已关闭" };
+            t.Click += async (_, _) =>
+            {
+                if (_suppress) return;
+                try { await AdBlockService.SetNotificationAsync(n, t.IsChecked == true); }
+                catch (Exception e) { Shell.ShowError(n.DisplayName, e); }
+                Refresh();
+            };
+            _notifs.Children.Add(SettingRow(Glyphs.Ringer, n.DisplayName, n.Key, t));
+        }
+
+        var b = AdBlockService.ReadDefaultBrowser();
+        _browser.Text = b.Name;
+        _browserNote.Text = (b.ProgId.Length > 0 ? $"关联标识：{b.ProgId}。" : "") + b.Note;
+        _suppress = false;
+    }
+
+    private async Task SetAllAsync(bool block)
+    {
+        var items = AdBlockService.Items.Where(a => a.IsBlocked != block).ToList();
+        if (items.Count == 0) { Shell.Toast.Info("弹窗与广告", "当前已经是这个状态了。"); return; }
+        if (!await Shell.Dialogs.ConfirmAsync(block ? "全部拦截" : "全部恢复默认",
+                (block ? "将关闭以下项目：\n" : "将恢复以下项目为 Windows 默认（显示）：\n") + string.Join("\n", items.Select(i => "• " + i.Title)), "确定")) return;
+        await AdBlockService.SetBlockedAsync(items, block);
+        Shell.Toast.Success("弹窗与广告", $"已处理 {items.Count} 项，可在操作历史中撤销。部分项目需要重新登录或重启资源管理器后生效。");
+        Refresh();
+    }
+}

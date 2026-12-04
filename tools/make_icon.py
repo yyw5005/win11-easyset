@@ -2,14 +2,14 @@
 
 只用两种颜色（品牌蓝渐变 + 白色），无任何第三方素材。
 用法：python tools/make_icon.py（需要 pillow、numpy）
-输出：src/Win11EasySet/Assets/app.ico（16/24/32/48/64/128/256）、app-256.png、assets/icon.png、docs/logo.png
+输出：src/YiWeiPCToolbox/Assets/app.ico（16/24/32/48/64/128/256）、app-256.png、assets/icon.png、docs/logo.png
 """
 import os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ASSETS = os.path.join(ROOT, "src", "Win11EasySet", "Assets")
+ASSETS = os.path.join(ROOT, "src", "YiWeiPCToolbox", "Assets")
 S = 1024
 C1, C2 = (64, 132, 255), (29, 78, 216)  # 品牌蓝：浅 → 深
 
