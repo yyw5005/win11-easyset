@@ -118,7 +118,7 @@
                                     <TextBlock x:Name="OsDetailText" Style="{StaticResource CaptionText}" Text="正在读取系统信息…" />
                                 </StackPanel>
                             </Grid>
-                            <Grid Margin="0,10,0,0">
+                            <Grid x:Name="ActivationRow" Margin="0,10,0,0" Cursor="Hand" Background="Transparent" ToolTip="打开激活助手" MouseLeftButtonUp="ActivationRow_Click">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="22" />
                                     <ColumnDefinition Width="*" />

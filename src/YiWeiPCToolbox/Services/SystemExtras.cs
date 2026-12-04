@@ -1208,4 +1208,49 @@ public static partial class SystemExtras
         if (t.StartsWith("ERR:")) return "无法读取还原点：" + t[4..] + "（系统保护可能已关闭）";
         return "时间              编号  说明\n" + t;
     }
+
+    /// <summary>
+    /// 系统可靠性历史（Windows 自带「可靠性监视器」的数据，WMI Win32_ReliabilityStabilityMetrics / Win32_ReliabilityRecords，只读）。
+    /// 返回最近 30 天每天的稳定性指数（1~10）和最近的故障记录；读不到如实返回原因。
+    /// </summary>
+    public static async Task<string> ReliabilityReportAsync()
+    {
+        const string ps = """
+            try {
+              $since = (Get-Date).AddDays(-30)
+              $dmtf = [Management.ManagementDateTimeConverter]::ToDmtfDateTime($since)
+              $m = @(Get-CimInstance -ClassName Win32_ReliabilityStabilityMetrics -Filter "TimeGenerated >= '$dmtf'" -ErrorAction Stop | Sort-Object TimeGenerated)
+              if ($m.Count -eq 0) { 'NOMETRIC' } else {
+                $m | Group-Object { $_.TimeGenerated.ToString('yyyy-MM-dd') } | ForEach-Object { 'M|' + $_.Name + '|' + ('{0:0.0}' -f ($_.Group | Select-Object -Last 1).SystemStabilityIndex) }
+              }
+              $r = @(Get-CimInstance -ClassName Win32_ReliabilityRecords -Filter "TimeGenerated >= '$dmtf'" -ErrorAction Stop | Sort-Object TimeGenerated -Descending | Select-Object -First 40)
+              $r | ForEach-Object { $msg = ([string]$_.Message) -replace '\s+', ' '; if ($msg.Length -gt 120) { $msg = $msg.Substring(0,120) + '…' }
+                'R|' + $_.TimeGenerated.ToString('MM-dd HH:mm') + '|' + [string]$_.ProductName + '|' + [string]$_.SourceName + '|' + $msg }
+            } catch { 'ERR:' + $_.Exception.Message }
+            """;
+        var r = await ProcessRunner.PowerShellAsync(ps, 120_000);
+        var lines = r.StdOut.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var err = lines.FirstOrDefault(l => l.StartsWith("ERR:"));
+        if (err != null) return "无法读取可靠性数据：" + err[4..] + "\n可能是「可靠性监视器」的计划任务（RacTask）被禁用，或系统不支持。";
+        var sb = new StringBuilder();
+        var metrics = lines.Where(l => l.StartsWith("M|")).Select(l => l.Split('|')).ToList();
+        if (metrics.Count == 0) sb.AppendLine("稳定性指数：无法读取（最近 30 天没有数据，可能 RacTask 计划任务被禁用）。");
+        else
+        {
+            var last = metrics[^1];
+            sb.AppendLine($"当前稳定性指数：{last[2]} / 10（{last[1]}）。10 表示最近没有任何故障，指数越低说明最近崩溃、失败越多。");
+            sb.AppendLine();
+            sb.AppendLine("最近 30 天每天的稳定性指数：");
+            foreach (var m in metrics) sb.AppendLine($"  {m[1]}  {m[2]}");
+        }
+        var recs = lines.Where(l => l.StartsWith("R|")).Select(l => l.Split('|', 5)).ToList();
+        sb.AppendLine();
+        if (recs.Count == 0) sb.AppendLine("最近 30 天没有可靠性事件记录。");
+        else
+        {
+            sb.AppendLine($"最近的事件（最多 40 条）：");
+            foreach (var x in recs) sb.AppendLine($"  {x[1]}  {(x[2].Length > 0 ? x[2] : x[3])}：{(x.Length > 4 ? x[4] : "")}");
+        }
+        return sb.ToString().TrimEnd();
+    }
 }

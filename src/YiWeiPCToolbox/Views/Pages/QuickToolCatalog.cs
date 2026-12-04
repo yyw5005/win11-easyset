@@ -21,7 +21,7 @@ public static class QuickToolCatalog
     private static Func<Task<string?>> R(Func<Task<string>> f) => async () => await f();
 
     private static IReadOnlyList<QuickTool>? _all;
-    public static IReadOnlyList<QuickTool> All => _all ??= Build();
+    public static IReadOnlyList<QuickTool> All => _all ??= Build().Concat(QuickToolsV15.Items()).ToList();
 
     private static List<QuickTool> Build() => new()
     {

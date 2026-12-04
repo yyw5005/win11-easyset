@@ -24,8 +24,11 @@ public static class ModuleCatalog
         }),
         new("security", "安全防护", SymbolRegular.ShieldCheckmark24, true, new ModulePage[]
         {
+            new("病毒查杀", SymbolRegular.ShieldTask24, typeof(VirusScanPage), "调用 Microsoft Defender 快速 / 全盘扫描"),
+            new("劫持检测", SymbolRegular.ShieldError24, typeof(HijackCheckPage), "快捷方式网址、映像劫持、代理、hosts"),
             new("安全中心", SymbolRegular.ShieldCheckmark24, typeof(DefenderPage), "Microsoft Defender 状态与设置"),
             new("隐私与通知", SymbolRegular.LockClosed24, typeof(PrivacyPage), "关闭广告 ID、遥测与推荐"),
+            new("隐私使用记录", SymbolRegular.Camera24, typeof(PrivacyUsagePage), "谁用过摄像头、麦克风和位置"),
             new("弹窗与广告", SymbolRegular.Megaphone24, typeof(AdBlockPage), "拦截系统推荐、弹窗与通知广告"),
             new("连接监控", SymbolRegular.PlugConnected24, typeof(NetMonitorPage), "哪些程序正在联网"),
             new("Windows 更新", SymbolRegular.ArrowSync24, typeof(UpdatePage), "更新策略、暂停与重启设置"),
@@ -33,6 +36,9 @@ public static class ModuleCatalog
         new("clean", "电脑清理", SymbolRegular.Broom24, true, new ModulePage[]
         {
             new("垃圾清理", SymbolRegular.Broom24, typeof(CleanupPage), "临时文件、更新缓存、回收站"),
+            new("C 盘瘦身", SymbolRegular.HardDrive20, typeof(SlimPage), "旧系统、休眠文件、保留存储、系统压缩"),
+            new("隐私痕迹", SymbolRegular.EyeOff24, typeof(PrivacyCleanPage), "最近文件、运行与搜索记录"),
+            new("用户文件夹迁移", SymbolRegular.FolderArrowRight24, typeof(FolderMovePage), "桌面、文档、下载搬到其他盘"),
             new("空间分析", SymbolRegular.DataPie24, typeof(SpaceAnalyzerPage), "找出占空间的大文件夹"),
             new("重复文件", SymbolRegular.DocumentCopy24, typeof(DuplicatesPage), "按内容查找重复文件"),
             new("空文件夹", SymbolRegular.FolderProhibited24, typeof(EmptyFoldersPage), "清理没有内容的文件夹"),
@@ -46,13 +52,16 @@ public static class ModuleCatalog
             new("驱动检测与更新", SymbolRegular.DeveloperBoard24, typeof(DriverPage), "问题设备与 Windows 更新驱动"),
             new("蓝屏与异常关机", SymbolRegular.ErrorCircle24, typeof(CrashLogPage), "蓝屏记录与转储文件分析"),
             new("网络修复与设置", SymbolRegular.Globe24, typeof(NetworkPage), "DNS、网络重置、hosts"),
+            new("断网诊断", SymbolRegular.PlugDisconnected24, typeof(NetDiagPage), "一步步找出断网原因并修复"),
             new("睡眠与唤醒", SymbolRegular.WeatherMoon24, typeof(SleepDiagPage), "不能睡眠、自动唤醒排查"),
+            new("激活助手", SymbolRegular.Key24, typeof(ActivationPage), "激活状态、正版密钥、数字许可证"),
             new("操作历史", SymbolRegular.History24, typeof(HistoryPage), "查看并撤销本程序做过的修改"),
         }),
         new("speed", "优化加速", SymbolRegular.Rocket24, true, new ModulePage[]
         {
             new("游戏与性能", SymbolRegular.Games24, typeof(PerformancePage), "游戏模式、GPU 计划、视觉效果"),
             new("启动项", SymbolRegular.Rocket24, typeof(StartupPage), "加快开机速度"),
+            new("开机时间分析", SymbolRegular.Timer24, typeof(BootTimePage), "每次开机用时与拖慢开机的项目"),
             new("服务优化", SymbolRegular.WrenchSettings24, typeof(ServicesPage), "按需关闭不常用的服务"),
             new("系统与电源", SymbolRegular.Power24, typeof(SystemPage), "电源计划、快速启动、休眠"),
             new("资源管理器", SymbolRegular.FolderOpen24, typeof(ExplorerPage), "扩展名、隐藏文件、经典右键"),
@@ -79,6 +88,9 @@ public static class ModuleCatalog
             new("硬件信息", SymbolRegular.DesktopPulse24, typeof(HardwarePage), "处理器、显卡、内存、主板"),
             new("电池健康", SymbolRegular.Battery524, typeof(BatteryPage), "电池损耗与循环次数"),
             new("屏幕与键盘检测", SymbolRegular.Keyboard24, typeof(DeviceTestPage), "坏点、漏光、按键检测"),
+            new("磁盘测速", SymbolRegular.TopSpeed24, typeof(DiskBenchPage), "硬盘、U 盘真实读写速度"),
+            new("文件解锁", SymbolRegular.LockOpen24, typeof(FileUnlockPage), "找出占用文件的程序"),
+            new("Wi-Fi 密码与信号", SymbolRegular.Wifi124, typeof(WifiPage), "已保存密码、附近网络信号"),
             new("常用工具", SymbolRegular.Toolbox24, typeof(ToolboxPage), "系统自带工具与特殊文件夹入口"),
             new("设置", SymbolRegular.Settings24, typeof(SettingsPage), "主题、更新、托盘、配置导入导出"),
         }),

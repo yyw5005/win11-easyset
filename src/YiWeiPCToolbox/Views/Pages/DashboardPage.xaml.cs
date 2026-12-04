@@ -232,4 +232,7 @@ public partial class DashboardPage : Page
         };
         if (page != null) Shell.Navigate(page);
     }
+
+    /// <summary>首页「Windows 激活状态」一行：点击打开激活助手。</summary>
+    private void ActivationRow_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => Shell.Navigate(typeof(ActivationPage));
 }
