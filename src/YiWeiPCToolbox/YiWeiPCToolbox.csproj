@@ -15,7 +15,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
 
-    <Version>1.5.0</Version>
+    <Version>1.5.1</Version>
     <Product>一维PC工具箱</Product>
     <AssemblyTitle>一维PC工具箱</AssemblyTitle>
     <Company>yyw5005</Company>
@@ -50,6 +50,12 @@
   <ItemGroup>
     <Resource Include="Assets\app.ico" />
     <Resource Include="Assets\app-256.png" />
+    <!-- v1.5.1 界面字体（许可见 Assets/Fonts/*LICENSE*、*OFL*） -->
+    <Resource Include="Assets\Fonts\HarmonyOS_Sans_SC_Regular.ttf" />
+    <Resource Include="Assets\Fonts\HarmonyOS_Sans_SC_Medium.ttf" />
+    <Resource Include="Assets\Fonts\SmileySans-Oblique.ttf" />
+    <Resource Include="Assets\Fonts\HarmonyOS-Sans-LICENSE.txt" />
+    <Resource Include="Assets\Fonts\SmileySans-OFL.txt" />
   </ItemGroup>
 
 </Project>

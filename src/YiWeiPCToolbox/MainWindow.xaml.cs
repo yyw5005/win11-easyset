@@ -76,9 +76,7 @@ public partial class MainWindow : FluentWindow
             while (ContentFrame.CanGoBack) ContentFrame.RemoveBackEntry();
         };
 
-        SearchBox.TextChanged += OnSearchTextChanged;
-        SearchBox.SuggestionChosen += OnSuggestionChosen;
-        SearchBox.QuerySubmitted += OnQuerySubmitted;
+        WireSearch();
 
         Loaded += (_, _) =>
         {
@@ -163,7 +161,7 @@ public partial class MainWindow : FluentWindow
         var narrow = width < 1180;
         foreach (var b in _moduleButtons.Values) b.MinWidth = narrow ? 80 : 92;
         SubNavHost.Width = width < 1120 ? 176 : 208;
-        SearchBox.Width = width < 1120 ? 300 : 400;
+        SearchHost.Width = width < 1120 ? 300 : 400;
     }
 
     // ───────────────────────── 导航 ─────────────────────────
@@ -378,29 +376,78 @@ public partial class MainWindow : FluentWindow
 
     // ───────────────────────── 搜索 ─────────────────────────
 
-    private void OnSearchTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    // ───────────────────────── 搜索（v1.5.1 自绘胶囊搜索框） ─────────────────────────
+
+    private void WireSearch()
     {
-        args.Handled = true; // 使用自己的拼音匹配，替代控件默认过滤
-        var results = SearchIndex.Query(args.Text).Take(12).ToList();
-        sender.ItemsSource = results;
-        sender.IsSuggestionListOpen = results.Count > 0 && !string.IsNullOrWhiteSpace(args.Text);
+        SearchBox.TextChanged += (_, _) =>
+        {
+            var text = SearchBox.Text ?? "";
+            SearchPlaceholder.Visibility = text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            var results = string.IsNullOrWhiteSpace(text) ? new List<SearchItem>() : SearchIndex.Query(text).Take(12).ToList();
+            SearchList.ItemsSource = results;
+            if (results.Count > 0) SearchList.SelectedIndex = 0;
+            SearchPopup.IsOpen = results.Count > 0;
+        };
+        SearchBox.GotKeyboardFocus += (_, _) => SetSearchFocusLook(true);
+        SearchBox.LostKeyboardFocus += (_, _) => SetSearchFocusLook(false);
+        SearchBox.PreviewKeyDown += (_, e) =>
+        {
+            switch (e.Key)
+            {
+                case System.Windows.Input.Key.Down:
+                    if (SearchList.Items.Count > 0) SearchList.SelectedIndex = Math.Min(SearchList.SelectedIndex + 1, SearchList.Items.Count - 1);
+                    SearchList.ScrollIntoView(SearchList.SelectedItem);
+                    e.Handled = true; break;
+                case System.Windows.Input.Key.Up:
+                    if (SearchList.Items.Count > 0) SearchList.SelectedIndex = Math.Max(SearchList.SelectedIndex - 1, 0);
+                    SearchList.ScrollIntoView(SearchList.SelectedItem);
+                    e.Handled = true; break;
+                case System.Windows.Input.Key.Enter:
+                    var item = SearchList.SelectedItem as SearchItem ?? SearchIndex.Query(SearchBox.Text ?? "").FirstOrDefault();
+                    if (item != null) Execute(item);
+                    e.Handled = true; break;
+                case System.Windows.Input.Key.Escape:
+                    SearchPopup.IsOpen = false;
+                    SearchBox.Text = string.Empty;
+                    e.Handled = true; break;
+            }
+        };
+        SearchList.PreviewMouseLeftButtonUp += (_, e) =>
+        {
+            if ((e.OriginalSource as DependencyObject) is { } src && ItemsControl.ContainerFromElement(SearchList, src) is ListBoxItem li && li.DataContext is SearchItem item)
+                Execute(item);
+        };
+        SearchCapsule.MouseLeftButtonDown += (_, e) => { SearchBox.Focus(); e.Handled = true; };
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == System.Windows.Input.Key.F && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control)
+            {
+                SearchBox.Focus();
+                SearchBox.SelectAll();
+                e.Handled = true;
+            }
+        };
     }
 
-    private void OnSuggestionChosen(AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
-    {
-        if (args.SelectedItem is SearchItem item) Execute(item);
-    }
+    private static readonly Brush CapsuleIdle = Frozen(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
+    private static readonly Brush CapsuleFocused = Frozen(Color.FromArgb(0x4D, 0xFF, 0xFF, 0xFF));
+    private static readonly Brush CapsuleStrokeIdle = Frozen(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+    private static readonly Brush CapsuleStrokeFocused = Frozen(Color.FromArgb(0xB3, 0xFF, 0xFF, 0xFF));
 
-    private void OnQuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+    private static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+
+    private void SetSearchFocusLook(bool focused)
     {
-        var first = SearchIndex.Query(args.QueryText).FirstOrDefault();
-        if (first != null) Execute(first);
+        SearchCapsule.Background = focused ? CapsuleFocused : CapsuleIdle;
+        SearchCapsule.BorderBrush = focused ? CapsuleStrokeFocused : CapsuleStrokeIdle;
     }
 
     private void Execute(SearchItem item)
     {
-        SearchBox.IsSuggestionListOpen = false;
+        SearchPopup.IsOpen = false;
         SearchBox.Text = string.Empty;
+        Keyboard.ClearFocus();
         try
         {
             item.Execute();

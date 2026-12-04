@@ -19,6 +19,8 @@ namespace YiWeiPCToolbox.Core;
 /// 3) InstallLocation 下最像主程序的 exe；
 /// 4) AppxLocation（应用商店应用的安装目录，读 AppxManifest.xml 里的 Logo）；
 /// 5) Url（未安装的软件：运行时从软件官方来源在线获取，缓存到 %LocalAppData%\YiWeiPCToolbox\icons）。
+/// 5') CatalogId（装机必备的 winget ID，v1.5.1）：开发时预先抓好的图标放在本仓库 assets/app-icons，运行时依次从
+///     jsDelivr 镜像（国内可访问）→ raw.githubusercontent.com 获取，再不行才用官网图标（Url）。
 /// 本程序不打包任何第三方图标。
 /// </summary>
 public sealed record IconSource(
@@ -27,11 +29,12 @@ public sealed record IconSource(
     string? InstallLocation = null,
     string? AppxLocation = null,
     string? Url = null,
-    string Name = "")
+    string Name = "",
+    string? CatalogId = null)
 {
-    public string Key => $"{DisplayIcon}|{ExeHint}|{InstallLocation}|{AppxLocation}|{Url}|{Name}";
+    public string Key => $"{DisplayIcon}|{ExeHint}|{InstallLocation}|{AppxLocation}|{Url}|{Name}|{CatalogId}";
     public bool IsEmpty => string.IsNullOrWhiteSpace(DisplayIcon) && string.IsNullOrWhiteSpace(ExeHint) && string.IsNullOrWhiteSpace(InstallLocation)
-                           && string.IsNullOrWhiteSpace(AppxLocation) && string.IsNullOrWhiteSpace(Url);
+                           && string.IsNullOrWhiteSpace(AppxLocation) && string.IsNullOrWhiteSpace(Url) && string.IsNullOrWhiteSpace(CatalogId);
 }
 
 /// <summary>
@@ -43,7 +46,7 @@ public static class AppIconService
     private static readonly ConcurrentDictionary<string, ImageSource?> Memory = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentDictionary<string, Task<ImageSource?>> Pending = new(StringComparer.OrdinalIgnoreCase);
     private static readonly BlockingCollection<Action> Queue = new();
-    private static readonly SemaphoreSlim NetGate = new(4);
+    private static readonly SemaphoreSlim NetGate = new(8);
     private static Thread? _worker;
     private static int _pixel = 32;
 
@@ -78,6 +81,12 @@ public static class AppIconService
         try
         {
             img = await RunOnWorker(() => LoadLocal(src));
+            if (img == null && !string.IsNullOrWhiteSpace(src.CatalogId))
+                foreach (var u in RepoIconUrls(src.CatalogId!))
+                {
+                    img = await LoadOnlineAsync(u, TimeSpan.FromSeconds(6));
+                    if (img != null) break;
+                }
             if (img == null && !string.IsNullOrWhiteSpace(src.Url)) img = await LoadOnlineAsync(src.Url!);
         }
         catch (Exception e)
@@ -288,7 +297,15 @@ public static class AppIconService
 
     private static string Hash(string s) => Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(s)))[..20].ToLowerInvariant();
 
-    private static async Task<ImageSource?> LoadOnlineAsync(string url)
+    /// <summary>仓库里预抓好的图标（assets/app-icons/{winget ID}.png）：先 jsDelivr（国内可访问），再 GitHub 原始文件。</summary>
+    public static IEnumerable<string> RepoIconUrls(string catalogId)
+    {
+        var file = System.Text.RegularExpressions.Regex.Replace(catalogId, "[^A-Za-z0-9._-]", "_") + ".png";
+        yield return $"https://cdn.jsdelivr.net/gh/{AppInfo.RepoOwner}/{AppInfo.RepoName}@main/assets/app-icons/{file}";
+        yield return $"https://raw.githubusercontent.com/{AppInfo.RepoOwner}/{AppInfo.RepoName}/main/assets/app-icons/{file}";
+    }
+
+    private static async Task<ImageSource?> LoadOnlineAsync(string url, TimeSpan? timeout = null)
     {
         Directory.CreateDirectory(CacheDir);
         var file = Path.Combine(CacheDir, Hash(url) + ".img");
@@ -304,7 +321,7 @@ public static class AppIconService
         await NetGate.WaitAsync();
         try
         {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var cts = new CancellationTokenSource(timeout ?? TimeSpan.FromSeconds(10));
             var bytes = await Http.GetByteArrayAsync(url, cts.Token);
             if (bytes.Length < 64 || bytes.Length > 2_000_000) throw new InvalidDataException("图标大小异常");
             var img = await Task.Run(() => DecodeBytes(bytes));

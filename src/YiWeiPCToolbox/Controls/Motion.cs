@@ -252,7 +252,7 @@ public sealed class ScanBadge : Grid
 
         // 6) 中心内容：分数 / 图标 + 说明 + 心跳线
         _number = new TextBlock { FontSize = diameter * 0.2, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Visibility = Visibility.Collapsed };
-        _number.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
+        _number.SetResourceReference(TextBlock.FontFamilyProperty, "NumberFont");
         _number.Foreground = Motion.Solid(brand);
         _glyph = new TextBlock { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = diameter * 0.16, HorizontalAlignment = HorizontalAlignment.Center, Foreground = Motion.Solid(brand), Text = "\uEA18" };
         _caption = new TextBlock { FontSize = Math.Max(12, diameter * 0.055), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 0) };

@@ -17,13 +17,14 @@ public partial class DashboardPage : Page
     private readonly SystemInfoService _info = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(1500) };
     private readonly Queue<double> _cpu = new(), _mem = new(), _gpu = new(), _net = new();
-    private bool _staticLoaded, _sampling;
+    private bool _staticLoaded, _sampling, _fastStartupOn;
     private int _tick;
     private readonly YiWeiPCToolbox.Controls.ScanBadge _badge = new(210);
 
     public DashboardPage()
     {
         InitializeComponent();
+        UptimeText.MouseLeftButtonUp += (_, _) => { if (_fastStartupOn) Shell.Navigate(typeof(SystemPage), "system.fast_startup"); };
         BadgeHost.Content = _badge;
         RefreshScore();
         Shell.BadgesChanged += RefreshScore;
@@ -122,7 +123,27 @@ public partial class DashboardPage : Page
             CpuRing.Value = s.Cpu;
             MemRing.Value = s.Memory;
             MemUsedText.Text = $"已用 {SystemInfoService.FormatBytes(s.MemUsed)}";
-            UptimeText.Text = "已开机 " + SystemInfoService.FormatUptime(s.Uptime);
+            var session = await Task.Run(BootSessionService.Get);
+            if (session == null)
+            {
+                UptimeText.Text = "本次开机：无法读取（系统持续运行 " + BootSessionService.Short(s.Uptime) + "）";
+                UptimeText.ToolTip = null;
+            }
+            else
+            {
+                var since = DateTime.Now - session.Since;
+                var text = $"本次开机 {BootSessionService.Short(since)}（{session.Kind}）";
+                if (session.SystemUptime - since > TimeSpan.FromHours(1))
+                    text += $" · 系统持续运行 {BootSessionService.Short(session.SystemUptime)}";
+                UptimeText.Text = text;
+                UptimeText.ToolTip = $"本次开机 / 唤醒时间：{session.Since:yyyy-MM-dd HH:mm}（{session.Kind}，来自系统事件日志）\n" +
+                    $"系统持续运行：{SystemInfoService.FormatUptime(session.SystemUptime)}（从上次完全启动算起）\n" +
+                    (session.FastStartupOn
+                        ? "「快速启动」已开启：点关机时系统内核只是休眠，所以持续运行时间不会清零。点击可前往「系统与电源」关闭快速启动。"
+                        : "「快速启动」未开启。");
+                UptimeText.Cursor = session.FastStartupOn ? System.Windows.Input.Cursors.Hand : null;
+                _fastStartupOn = session.FastStartupOn;
+            }
             if (s.Gpu is { } g)
             {
                 GpuRing.Value = g;

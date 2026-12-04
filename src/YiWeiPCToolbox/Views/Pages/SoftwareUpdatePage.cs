@@ -49,7 +49,9 @@ public sealed class SoftwareUpdatePage : ToolPage
         Add(Card(Wrap(
             Btn("检查更新", Glyphs.Search, () => CheckAsync(), primary: true),
             Btn("一键全部更新", Glyphs.Download, UpgradeAllAsync),
-            Btn("清空忽略列表", Glyphs.Undo, ClearIgnoredAsync)), padding: new Thickness(16, 12, 16, 12)));
+            Btn("清空忽略列表", Glyphs.Undo, ClearIgnoredAsync),
+            Btn("检查商店应用更新", Glyphs.Shop, async () => Shell.Toast.Info("微软商店", await SoftwareUpdateService_Store()))), padding: new Thickness(16, 12, 16, 12)));
+        Add(Caption("来源：winget（含 winget 官方源与微软商店源）；本机装了 Scoop / Chocolatey 时一并检查（只查，给出更新命令）；装机必备里的开源软件对比官方 GitHub 发布版本（只给官方下载页）。版本号只比较共有位数，3.9.12.17 与 3.9.12 视为同一版本。"));
         Add(SettingRow(Glyphs.Ringer, "启动时自动检查", "每次启动本程序后在后台检查一次，有更新时在导航栏显示数量，并在托盘弹出提示", startup));
         Add(_console);
         Add(Section("可用更新"));
@@ -172,10 +174,12 @@ public sealed class SoftwareUpdatePage : ToolPage
         }
         var unknownIds = _updates.Count(u => !u.CanUpgrade);
         if (unknownIds > 0)
-            panel.Children.Add(Caption($"有 {unknownIds} 个软件的 ID 被 winget 截断且无法补全，不能单独更新，可以使用软件自带的更新功能。"));
+            panel.Children.Add(Caption($"有 {unknownIds} 个软件不能在这里直接更新（Scoop / Chocolatey / 官方发布页来源，或 winget ID 被截断），请用右侧的命令或官方下载页更新。"));
         _updateHost.Content = panel;
         FadeIn(panel);
     }
+
+    private static Task<string> SoftwareUpdateService_Store() => ExtraUpdateSources.StoreScanAsync(CancellationToken.None);
 
     private Border UpdateRow(SoftwareUpdateItem u)
     {
@@ -192,7 +196,7 @@ public sealed class SoftwareUpdatePage : ToolPage
         Grid.SetColumn(tile, 1);
         g.Children.Add(tile);
         var title = Row(Text(u.Name, 14, true, wrap: false));
-        title.Children.Add(MakePill(u.SourceText, u.Source == "msstore" ? PillTone.Info : PillTone.Neutral));
+        title.Children.Add(MakePill("来源：" + u.SourceText, u.Source == "msstore" ? PillTone.Info : PillTone.Neutral));
         var status = Caption("");
         status.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
         u.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(SoftwareUpdateItem.Status)) status.Text = u.Status; };
@@ -203,6 +207,14 @@ public sealed class SoftwareUpdatePage : ToolPage
         var actions = Row();
         actions.VerticalAlignment = VerticalAlignment.Center;
         if (!u.IsIgnored && u.CanUpgrade) actions.Children.Add(Btn("更新", Glyphs.Download, () => UpgradeOneAsync(u), primary: true));
+        if (u.Command.Length > 0)
+            actions.Children.Add(Btn("复制更新命令", Glyphs.Copy, () =>
+            {
+                try { System.Windows.Clipboard.SetText(u.Command); Shell.Toast.Success("已复制", u.Command + "\n在终端（PowerShell）里粘贴运行即可。"); } catch { }
+                return Task.CompletedTask;
+            }));
+        if (u.Url.Length > 0)
+            actions.Children.Add(Btn("官方下载页", Glyphs.OpenInNewWindow, () => { ProcessRunner.ShellOpen(u.Url); return Task.CompletedTask; }));
         if (u.CanUpgrade)
             actions.Children.Add(Btn(u.IsIgnored ? "取消忽略" : "忽略", u.IsIgnored ? Glyphs.View : Glyphs.Hide, () =>
             {

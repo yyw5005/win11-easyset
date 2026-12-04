@@ -35,6 +35,9 @@ public partial class SettingsPage : Page
             new LicenseInfo("System.ServiceProcess.ServiceController", "MIT", "服务管理，© .NET Foundation"),
             new LicenseInfo("System.Diagnostics.PerformanceCounter", "MIT", "性能计数器（GPU 占用），© .NET Foundation"),
             new LicenseInfo(".NET 8 运行时 / WPF", "MIT", "© .NET Foundation and Contributors"),
+            new LicenseInfo("HarmonyOS Sans SC（鸿蒙黑体）", "HarmonyOS Sans Fonts License", "界面正文字体，© 2021 华为终端有限公司。本程序使用了 HarmonyOS Sans 字体，随程序分发未修改的 Regular / Medium 两个字重，许可协议全文随程序附带"),
+            new LicenseInfo("得意黑 Smiley Sans", "SIL OFL 1.1", "标题字体，© atelierAnchor。本机装有钉钉进步体时标题优先使用本机字体（程序不附带钉钉进步体）"),
+            new LicenseInfo("Fluent UI System Icons", "MIT", "功能图标，© Microsoft Corporation（经 WPF-UI 提供）"),
             new LicenseInfo("Segoe Fluent Icons", "系统字体", "Windows 11 自带图标字体，本程序仅引用，不分发"),
         };
         _init = false;

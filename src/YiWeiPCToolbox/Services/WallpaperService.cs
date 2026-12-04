@@ -11,7 +11,7 @@ using YiWeiPCToolbox.Core;
 namespace YiWeiPCToolbox.Services;
 
 /// <summary>壁纸来源。</summary>
-public enum WallpaperSource { Bing, Wallhaven, Picsum, Generated, Spotlight }
+public enum WallpaperSource { Bing, Wallhaven, Picsum, Generated, Spotlight, Local }
 
 /// <summary>可保存到收藏 / 历史的壁纸记录（只保存链接与署名，不保存图片本身）。</summary>
 public sealed class WallpaperRecord
@@ -48,6 +48,7 @@ public sealed partial class WallpaperItem : ObservableObject
         WallpaperSource.Wallhaven => "Wallhaven",
         WallpaperSource.Picsum => "Unsplash（经 Picsum）",
         WallpaperSource.Spotlight => "Windows 聚焦",
+        WallpaperSource.Local => "Windows 自带（本机）",
         _ => "本机生成 · 原创",
     };
     public string ResolutionText => Record.Width > 0 ? $"{Record.Width}×{Record.Height}" : "";
@@ -73,7 +74,9 @@ public static class WallpaperService
 {
     public static readonly WallpaperCategory[] Categories =
     {
-        new("bing", "每日一图", "必应每日精选，最近 15 天，均为 4K 原图"),
+        new("local", "Windows 自带", "本机 C:\\Windows\\Web 里的系统壁纸，不需要联网，即时显示"),
+        new("bing", "每日一图", "必应每日精选（cn.bing.com 国内直连），最近 15 天，均为 4K 原图"),
+        new("spotlight", "Windows 聚焦", "微软锁屏聚焦图片（国内可直连），4K 横图"),
         new("landscape", "风景", "Wallhaven · 风景"),
         new("city", "城市", "Wallhaven · 城市"),
         new("space", "星空宇宙", "Wallhaven · 星空与宇宙"),
@@ -90,7 +93,7 @@ public static class WallpaperService
     private static readonly HttpClient Http = CreateHttp();
 
     /// <summary>列表接口超时：12 秒。中国大陆网络下 Wallhaven / Picsum 可能很慢或无法访问，超时后自动换备用来源。</summary>
-    private static readonly TimeSpan ApiTimeout = TimeSpan.FromSeconds(12);
+    private static readonly TimeSpan ApiTimeout = TimeSpan.FromSeconds(10);
     /// <summary>单张缩略图超时：15 秒，超时只影响这一张（显示占位），不影响整页。</summary>
     private static readonly TimeSpan ThumbTimeout = TimeSpan.FromSeconds(15);
     /// <summary>下载原图时，连续 30 秒收不到数据视为卡住。</summary>
@@ -128,9 +131,13 @@ public static class WallpaperService
         switch (category)
         {
             case "bing":
-                return new(await FetchBingAsync(ct), false, "必应每日一图（" + BingHostUsed + "）");
+                return await Cached("bing", 1, async () => new WallpaperFetchResult(await FetchBingAsync(ct), false, "必应每日一图（" + BingHostUsed + "）"));
             case "mac":
                 return new(GeneratedList(), false, "本机生成");
+            case "local":
+                return new(await Task.Run(LocalList, ct), false, "本机 C:\\Windows\\Web");
+            case "spotlight":
+                return await Cached("spotlight", 1, async () => new WallpaperFetchResult(await FetchSpotlightAsync(ct), false, "Windows 聚焦"));
             case "fav":
                 return new(Store.Favorites.ToList(), false, "我的收藏");
             case "history":
@@ -138,8 +145,11 @@ public static class WallpaperService
             case "photo":
                 try
                 {
-                    var (items, more) = await FetchPicsumAsync(page, ct);
-                    return new(items, more, "Unsplash（经 Picsum）");
+                    return await Cached("photo", page, async () =>
+                    {
+                        var (items, more) = await FetchPicsumAsync(page, ct);
+                        return new WallpaperFetchResult(items, more, "Unsplash（经 Picsum）");
+                    });
                 }
                 catch (FriendlyException e) when (!ct.IsCancellationRequested)
                 {
@@ -149,8 +159,11 @@ public static class WallpaperService
             default:
                 try
                 {
-                    var (items, more) = await FetchWallhavenAsync(category, page, ct);
-                    return new(items, more, "Wallhaven");
+                    return await Cached(category, page, async () =>
+                    {
+                        var (items, more) = await FetchWallhavenAsync(category, page, ct);
+                        return new WallpaperFetchResult(items, more, "Wallhaven");
+                    });
                 }
                 catch (FriendlyException e) when (!ct.IsCancellationRequested)
                 {
@@ -158,6 +171,100 @@ public static class WallpaperService
                     return await FallbackAsync("Wallhaven", e.Message, ct);
                 }
         }
+    }
+
+    // ───────────────────────── 列表缓存（v1.5.1） ─────────────────────────
+    // 成功获取的列表在内存和磁盘各缓存 6 小时：再次打开同一分类时立即显示，不再等网络。
+
+    private static readonly Dictionary<string, (DateTime At, WallpaperFetchResult R)> ListCache = new();
+    private static readonly TimeSpan ListTtl = TimeSpan.FromHours(6);
+    private static string ListCacheDir => Path.Combine(AppInfo.CacheDir, "wallpaper-lists");
+
+    private sealed record CacheFile(DateTime At, List<WallpaperRecord> Items, bool HasMore, string Source);
+
+    private static async Task<WallpaperFetchResult> Cached(string category, int page, Func<Task<WallpaperFetchResult>> fetch)
+    {
+        var key = $"{category}-{page}";
+        lock (ListCache)
+            if (ListCache.TryGetValue(key, out var m) && DateTime.Now - m.At < ListTtl) return m.R;
+        var file = Path.Combine(ListCacheDir, key + ".json");
+        try
+        {
+            if (File.Exists(file))
+            {
+                var c = JsonSerializer.Deserialize<CacheFile>(await File.ReadAllTextAsync(file));
+                if (c != null && DateTime.Now - c.At < ListTtl && c.Items.Count > 0)
+                {
+                    var r0 = new WallpaperFetchResult(c.Items, c.HasMore, c.Source + "（缓存）");
+                    lock (ListCache) ListCache[key] = (c.At, r0);
+                    return r0;
+                }
+            }
+        }
+        catch { /* 缓存损坏就重新获取 */ }
+        var r = await fetch();
+        if (r.Items.Count > 0 && r.Notice == null)
+        {
+            lock (ListCache) ListCache[key] = (DateTime.Now, r);
+            try
+            {
+                Directory.CreateDirectory(ListCacheDir);
+                await File.WriteAllTextAsync(file, JsonSerializer.Serialize(new CacheFile(DateTime.Now, r.Items, r.HasMore, r.Source)));
+            }
+            catch { }
+        }
+        return r;
+    }
+
+    /// <summary>
+    /// Windows 自带壁纸：C:\Windows\Web 下的 Wallpaper、4K\Wallpaper、Screen、touchkeyboard（只读本机文件，零网络）。
+    /// 4K 文件夹里同一张图有多个分辨率版本，只保留分辨率最高的一张。
+    /// </summary>
+    public static List<WallpaperRecord> LocalList()
+    {
+        var web = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Web");
+        var list = new List<WallpaperRecord>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var sub in new[] { "Wallpaper", "4K", "Screen", "touchkeyboard" })
+        {
+            var dir = Path.Combine(web, sub);
+            if (!Directory.Exists(dir)) continue;
+            IEnumerable<string> files;
+            try { files = Directory.EnumerateFiles(dir, "*.*", SearchOption.AllDirectories).Where(f => f.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".png", StringComparison.OrdinalIgnoreCase)).ToList(); }
+            catch { continue; }
+            foreach (var f in files)
+            {
+                int w = 0, h = 0;
+                try
+                {
+                    using var fs = File.OpenRead(f);
+                    var frame = BitmapDecoder.Create(fs, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).Frames[0];
+                    w = frame.PixelWidth; h = frame.PixelHeight;
+                }
+                catch { }
+                if (w > 0 && w < 1024 && h < 1024) continue; // 跳过图标、小图
+                var name = Path.GetFileNameWithoutExtension(f);
+                var folder = Path.GetFileName(Path.GetDirectoryName(f)) ?? "";
+                // 4K 文件夹：img0_3840x2160.jpg 这类，按「目录 + 去掉分辨率的名字」去重，保留最大的
+                var baseName = System.Text.RegularExpressions.Regex.Replace(name, @"_\d+x\d+$", "");
+                var group = (sub == "4K" ? "4K:" : sub + ":") + folder + "/" + baseName;
+                var existing = list.FindIndex(x => x.Key == "local:" + group);
+                if (existing >= 0)
+                {
+                    if (w * h > list[existing].Width * list[existing].Height) list[existing].FullUrl = list[existing].ThumbUrl = f;
+                    if (w * h > list[existing].Width * list[existing].Height) { list[existing].Width = w; list[existing].Height = h; }
+                    continue;
+                }
+                if (!seen.Add(f)) continue;
+                list.Add(new WallpaperRecord
+                {
+                    Key = "local:" + group, Source = WallpaperSource.Local,
+                    Title = sub switch { "Screen" => "锁屏 · ", "touchkeyboard" => "触摸键盘 · ", _ => folder.Length > 0 && folder != sub ? folder + " · " : "" } + baseName,
+                    Credit = "Windows 自带壁纸（版权归微软）", FullUrl = f, ThumbUrl = f, PageUrl = "", Width = w, Height = h,
+                });
+            }
+        }
+        return list;
     }
 
     /// <summary>备用来源：Windows 聚焦（微软 CDN）+ 必应每日一图，两者在中国大陆通常都能访问。备用来源不区分分类。</summary>
@@ -174,10 +281,14 @@ public static class WallpaperService
             $"{primary} 暂时无法访问（{reason}），已自动改用国内可访问的备用来源：Windows 聚焦与必应每日一图（备用来源不区分分类）。");
     }
 
-    private static async Task<string> GetStringAsync(string url, CancellationToken ct)
+    /// <summary>国外来源（Wallhaven、Picsum）在国内常常很慢：只等 6 秒就换国内可访问的备用来源（v1.5.1）。</summary>
+    private static readonly TimeSpan ForeignApiTimeout = TimeSpan.FromSeconds(6);
+
+    private static async Task<string> GetStringAsync(string url, CancellationToken ct, TimeSpan? timeout = null)
     {
+        var limit = timeout ?? ApiTimeout;
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        cts.CancelAfter(ApiTimeout);
+        cts.CancelAfter(limit);
         try
         {
             using var resp = await Http.GetAsync(url, cts.Token);
@@ -187,7 +298,7 @@ public static class WallpaperService
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new FriendlyException($"连接超时（超过 {ApiTimeout.TotalSeconds:0} 秒）");
+            throw new FriendlyException($"连接超时（超过 {limit.TotalSeconds:0} 秒）");
         }
         catch (HttpRequestException e)
         {
@@ -276,7 +387,7 @@ public static class WallpaperService
     {
         // categories=100：只要「常规」分类；purity=100：只要「安全（SFW）」内容
         var url = $"https://wallhaven.cc/api/v1/search?q={Uri.EscapeDataString(query)}&categories=100&purity=100&atleast=3840x2160&ratios=landscape&sorting=toplist&topRange=1y&page={page}";
-        var json = await GetStringAsync(url, ct);
+        var json = await GetStringAsync(url, ct, ForeignApiTimeout);
         using var doc = JsonDocument.Parse(json);
         var list = new List<WallpaperRecord>();
         foreach (var e in doc.RootElement.GetProperty("data").EnumerateArray())
@@ -304,7 +415,7 @@ public static class WallpaperService
 
     private static async Task<(List<WallpaperRecord>, bool)> FetchPicsumAsync(int page, CancellationToken ct)
     {
-        var json = await GetStringAsync($"https://picsum.photos/v2/list?page={page}&limit=60", ct);
+        var json = await GetStringAsync($"https://picsum.photos/v2/list?page={page}&limit=60", ct, ForeignApiTimeout);
         using var doc = JsonDocument.Parse(json);
         var list = new List<WallpaperRecord>();
         var count = 0;
@@ -359,7 +470,7 @@ public static class WallpaperService
 
     // ───────────────────────── 缩略图 ─────────────────────────
 
-    private static readonly SemaphoreSlim ThumbGate = new(6);
+    private static readonly SemaphoreSlim ThumbGate = new(8);
 
     /// <summary>加载缩略图（先查本地缓存）。生成类壁纸直接在本机渲染小图。</summary>
     public static async Task LoadThumbAsync(WallpaperItem item, CancellationToken ct)
@@ -375,6 +486,12 @@ public static class WallpaperService
                 var bmp = BitmapSource.Create(480, 270, 96, 96, PixelFormats.Bgra32, null, px, 480 * 4);
                 bmp.Freeze();
                 item.Thumb = bmp;
+                return;
+            }
+            if (item.Record.Source == WallpaperSource.Local)
+            {
+                var local = item.Record.ThumbUrl;
+                item.Thumb = await Task.Run(() => LoadBitmap(local, 480), ct);
                 return;
             }
             Directory.CreateDirectory(ThumbDir);
@@ -430,6 +547,11 @@ public static class WallpaperService
     /// <summary>下载原图到「图片\一维PC工具箱壁纸」（已下载过则直接返回），生成类壁纸在本机按目标分辨率渲染。</summary>
     public static async Task<string> DownloadAsync(WallpaperRecord r, IProgress<double>? progress, CancellationToken ct)
     {
+        if (r.Source == WallpaperSource.Local)
+        {
+            if (!File.Exists(r.FullUrl)) throw new FriendlyException("本机找不到这张系统壁纸：" + r.FullUrl);
+            return r.FullUrl; // 系统自带壁纸直接使用原文件，不复制
+        }
         var name = r.Source switch
         {
             WallpaperSource.Bing => "必应_" + SafeName(r.Key.Split("OHR.").LastOrDefault() ?? Hash(r.Key)),

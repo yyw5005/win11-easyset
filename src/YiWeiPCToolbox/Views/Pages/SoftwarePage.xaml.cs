@@ -16,7 +16,7 @@ public partial class SoftwarePage : Page, IRefreshable, IHighlightable
         foreach (var c in WingetService.Catalog.Select(s => s.Category).Distinct()) CategoryBox.Items.Add(c);
         CategoryBox.SelectedIndex = 0;
         foreach (var s in WingetService.Catalog)
-            s.IconSrc ??= s.IconUrl.Length > 0 ? new IconSource(Url: s.IconUrl, Name: s.Name) : null;
+            s.IconSrc ??= new IconSource(Url: s.IconUrl.Length > 0 ? s.IconUrl : null, Name: s.Name, CatalogId: s.Id);
         ApplyFilter();
         StatusText.Text = $"共 {WingetService.Catalog.Count} 款，其中开源 {WingetService.Catalog.Count(s => s.IsOpenSource)} 款。点击「检测安装与更新」读取本机状态。";
         Loaded += async (_, _) =>
@@ -42,7 +42,7 @@ public partial class SoftwarePage : Page, IRefreshable, IHighlightable
                     System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                 var p = installed.FirstOrDefault(x => x.Name.Equals(key, StringComparison.OrdinalIgnoreCase)) ?? installed.FirstOrDefault(x => rx.IsMatch(x.Name));
                 if (p == null) continue;
-                s.IconSrc = new IconSource(p.DisplayIcon, null, p.InstallLocation, null, s.IconUrl.Length > 0 ? s.IconUrl : null, s.Name);
+                s.IconSrc = new IconSource(p.DisplayIcon, null, p.InstallLocation, null, s.IconUrl.Length > 0 ? s.IconUrl : null, s.Name, s.Id);
             }
         }
         catch (Exception e)

@@ -19,7 +19,7 @@ namespace YiWeiPCToolbox.Views.Pages;
 /// </summary>
 public sealed class WallpaperPage : ToolPage
 {
-    private readonly WrapPanel _grid = new() { Margin = new Thickness(-6, 0, -6, 0) };
+    private readonly AdaptiveGrid _grid = new() { Margin = new Thickness(-6, 0, -6, 0), MinItemWidth = 250, MaxColumns = 6 }; // v1.5.1：自适应列数，铺满整行
     // 分类标签自动换行，不再使用会压住文字的横向滚动条
     private readonly WrapPanel _chips = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
     private readonly TextBlock _source = Caption("");
@@ -35,10 +35,10 @@ public sealed class WallpaperPage : ToolPage
     private bool _loading;
     private CancellationTokenSource? _cts;
     private ScrollViewer? _scroller;
-    private const double CardW = 268, ThumbH = 151;
+    private const double ThumbH = 151;
 
     public WallpaperPage() : base("壁纸", Glyphs.Personalize,
-        "精选 4K 壁纸，一键设为桌面或锁屏。图片来自必应、Wallhaven、Unsplash 等公开来源，版权归原作者，仅供个人桌面使用",
+        "4K 壁纸一键设为桌面或锁屏；本机自带壁纸即时显示，网络图片来自必应、Windows 聚焦、Wallhaven 等公开来源",
         Row(Btn("打开下载文件夹", Glyphs.FolderOpen, () => ProcessRunner.ShellOpen(WallpaperService.DownloadDir))))
     {
         Header.Accent = Palette.Gradient(Palette.Personal);
@@ -78,12 +78,12 @@ public sealed class WallpaperPage : ToolPage
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var fitRow = Row(Caption("填充方式  ", false), _fit);
-        fitRow.VerticalAlignment = VerticalAlignment.Center;
-        var monRow = Row(Caption("    应用到  ", false), _monitor);
-        monRow.VerticalAlignment = VerticalAlignment.Center;
+        var fitRow = FormField("填充方式", _fit);
+        var monRow = FormField("应用到", _monitor);
+        monRow.Margin = new Thickness(24, 0, 0, 0);
         Grid.SetColumn(monRow, 1);
         daily.HorizontalAlignment = HorizontalAlignment.Right;
+        daily.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(daily, 2);
         bar.Children.Add(fitRow);
         bar.Children.Add(monRow);
@@ -104,11 +104,13 @@ public sealed class WallpaperPage : ToolPage
         _more.Visibility = Visibility.Collapsed;
         Add(_more);
         Add(Caption("版权说明：必应图片版权归各摄影师 / 图片社所有；Wallhaven 图片由用户上传，版权归原作者；摄影精选来自 Unsplash（Unsplash 许可）；" +
-                    "「Mac 风格」为本程序原创生成，并非苹果公司的官方壁纸。本程序不内置、不转载任何受版权保护的图片，只在你使用时从来源网站获取。"));
+                    "「Windows 自带」直接读取本机 C:\\Windows\\Web 文件夹里的系统壁纸（版权归微软，仅在本机使用）；「Mac 风格」为本程序原创生成，并非苹果公司的官方壁纸。本程序不内置、不转载任何受版权保护的图片，只在你使用时从来源网站获取。"));
     }
 
     private static SymbolRegular ChipSymbol(string key) => key switch
     {
+        "local" => SymbolRegular.Desktop24,
+        "spotlight" => SymbolRegular.Lightbulb24,
         "bing" => SymbolRegular.CalendarToday24,
         "landscape" => SymbolRegular.MountainTrail24,
         "city" => SymbolRegular.BuildingSkyscraper24,
@@ -129,7 +131,7 @@ public sealed class WallpaperPage : ToolPage
         LoadMonitors();
         _scroller = FindScroller(this);
         if (_scroller != null) _scroller.ScrollChanged += OnScroll;
-        await SwitchAsync("bing");
+        await SwitchAsync("local");
     }
 
     protected override Task OnReshownAsync()
@@ -195,7 +197,7 @@ public sealed class WallpaperPage : ToolPage
     private async Task LoadPageAsync(CancellationToken ct)
     {
         _loading = true;
-        if (_grid.Children.Count == 0) _status.Content = Stack(Skeleton.CardList(2, 120), Caption("正在连接壁纸来源…（最多等待 12 秒，连不上会自动换成备用来源）"));
+        if (_grid.Children.Count == 0) _status.Content = Stack(Skeleton.CardList(2, 120), Caption(_category is "local" or "mac" or "fav" or "history" ? "正在读取…" : "正在连接壁纸来源…（国外来源最多等待 6 秒，连不上会自动换成国内可访问的备用来源）"));
         try
         {
             var r = await WallpaperService.FetchAsync(_category, _page, ct);
@@ -204,7 +206,13 @@ public sealed class WallpaperPage : ToolPage
             _hasMore = r.HasMore;
             _status.Content = null;
             _source.Text = "当前来源：" + r.Source;
-            if (r.Notice != null) { _notice.Message = r.Notice; _notice.IsOpen = true; }
+            if (r.Notice != null)
+            {
+                _notice.Message = r.Notice; _notice.IsOpen = true;
+                // v1.5.1：标题与实际来源保持一致（例如「抽象」源连不上时，标题改为备用来源，不再写「Wallhaven · 抽象」）
+                var cat = WallpaperService.Categories.First(c => c.Key == _category);
+                _hint.Text = $"{cat.Title}：原来源连不上，下面显示的是备用来源（{r.Source}）的图片，不区分分类";
+            }
             if (items.Count == 0 && _grid.Children.Count == 0)
             {
                 _status.Content = new EmptyState
@@ -262,15 +270,15 @@ public sealed class WallpaperPage : ToolPage
 
     private FrameworkElement BuildCard(WallpaperItem item, CancellationToken ct)
     {
-        var img = new System.Windows.Controls.Image { Stretch = Stretch.UniformToFill, Width = CardW, Height = ThumbH };
+        var img = new System.Windows.Controls.Image { Stretch = Stretch.UniformToFill };
         RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
-        var placeholder = new Skeleton { Width = CardW, Height = ThumbH };
+        var placeholder = new Skeleton();
         // 单张缩略图失败：显示占位（可点击重试），不影响其它卡片
         var failText = Stack(Glyph(Glyphs.Error, 22, "TextFillColorTertiaryBrush"), Caption("缩略图加载失败，点击重试", false));
         failText.HorizontalAlignment = HorizontalAlignment.Center;
         failText.VerticalAlignment = VerticalAlignment.Center;
         foreach (var c in failText.Children.OfType<FrameworkElement>()) c.HorizontalAlignment = HorizontalAlignment.Center;
-        var failBox = new Border { Width = CardW, Height = ThumbH, Visibility = Visibility.Collapsed, Child = failText, Cursor = Cursors.Hand };
+        var failBox = new Border { Visibility = Visibility.Collapsed, Child = failText, Cursor = Cursors.Hand };
         failBox.SetResourceReference(Border.BackgroundProperty, "SubtleFillColorSecondaryBrush");
         failBox.MouseLeftButtonUp += (_, e) =>
         {
@@ -290,8 +298,13 @@ public sealed class WallpaperPage : ToolPage
                     failBox.ToolTip = "缩略图加载失败：" + item.ThumbError + "\n点击重试";
                 });
         };
-        var imgHost = new Grid { Width = CardW, Height = ThumbH, ClipToBounds = true, Cursor = Cursors.Hand };
-        imgHost.Clip = new RectangleGeometry(new Rect(0, 0, CardW, ThumbH), 8, 8);
+        // 宽度随网格列宽变化，高度保持 16:9
+        var imgHost = new Grid { Height = ThumbH, ClipToBounds = true, Cursor = Cursors.Hand };
+        imgHost.SizeChanged += (_, e) =>
+        {
+            if (Math.Abs(e.NewSize.Width * 9 / 16 - imgHost.Height) > 0.5) imgHost.Height = Math.Round(e.NewSize.Width * 9 / 16);
+            imgHost.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, imgHost.Height), 8, 8);
+        };
         imgHost.Children.Add(placeholder);
         imgHost.Children.Add(failBox);
         imgHost.Children.Add(img);
@@ -356,7 +369,7 @@ public sealed class WallpaperPage : ToolPage
         Grid.SetColumn(fav, 1);
         textGrid.Children.Add(fav);
 
-        var card = new Border { Width = CardW + 2, Margin = new Thickness(6), Padding = new Thickness(0), Child = Stack(imgHost, textGrid) };
+        var card = new Border { Margin = new Thickness(6), Padding = new Thickness(0), Child = Stack(imgHost, textGrid) };
         card.SetResourceReference(StyleProperty, "CardBorder");
         card.Padding = new Thickness(0);
         return HoverLift(card);

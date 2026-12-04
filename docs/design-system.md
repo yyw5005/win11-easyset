@@ -190,3 +190,38 @@ WPF 栈指南（`--stack wpf`）采用的条目：
 - 一屏最多一个「主动画」（徽章 / 仪表 / 雷达），其余只用打勾和淡入。
 - 颜色仍然只用品牌蓝 + 状态色，不引入新的强调色。
 
+
+## v1.5.1 视觉重做（字体 · 图标 · 令牌 · 版式模板）
+
+### 字体
+| 用途 | 字体 | 来源与许可 |
+|---|---|---|
+| 正文、按钮、列表、数字 | **HarmonyOS Sans SC**（Regular 400 / Medium 500） | 华为官方下载包，《HarmonyOS Sans Fonts License Agreement》允许随软件嵌入、捆绑、再分发**未修改**的字体文件；要求在软件中显著声明（设置 → 开源许可）、保留许可协议（`Assets/Fonts/HarmonyOS-Sans-LICENSE.txt`）、不得单独分发 |
+| 页面大标题、首页主标题、标题栏品牌名 | **本机已装钉钉进步体时用它**，否则用 **得意黑 Smiley Sans** | 钉钉进步体法律声明禁止未经授权「上传、发布、转载」字体文件，**不能随程序分发**；得意黑是 SIL OFL 1.1，可随软件分发（`Assets/Fonts/SmileySans-OFL.txt`）。两者都是倾斜的标题字，只用于 ≥20px 的标题 |
+| 回退 | Segoe UI Variable → Segoe UI → 微软雅黑 UI | 系统自带 |
+
+- 运行时在 `Core/AppFonts.cs` 设为全局默认（TextBlock / TextElement / Window），并写入 `UiFont` / `DisplayFont` / `NumberFont` 资源；页面里引用字体一律用 `DynamicResource`。
+- 主窗口 `TextOptions.TextFormattingMode=Display`、`ClearType`、`UseLayoutRounding`，避免中文发虚；≥20px 的标题单独用 `Ideal`。
+- 字号阶梯只用 **12 / 13 / 14 / 16 / 20 / 28 / 36**；字重只用 Regular 与 SemiBold（落到 Medium 文件），不用 Bold（避免合成粗体）。
+
+### 图标
+- 功能图标（模块栏、二级导航、页面标题、图标块、统计块）统一用 **Fluent UI System Icons**（微软 MIT 开源，WPF-UI 已内置；`SymbolIcon`），线性 24px 规格、同一线宽，Win10 与 Win11 显示一致。
+- 旧代码里的 Segoe 字形码经 `Core/FluentIcons.cs` 映射到同义的 Fluent 图标；没有映射的才用系统图标字体。按钮里的小图标仍可用 Segoe Fluent Icons。
+- 图标块：浅品牌蓝底（12%）+ 品牌蓝线性图标，圆角 = 边长 × 0.28；页面标题图标块 52×52、圆角 16、图标 24（不再用实心蓝块）。
+
+### 令牌补充
+`FontBodySmall` 13、`FontPageTitle` 28、`FontDisplay` 36、`LineBody` 22、`LineCaption` 18、`ControlHeight` 32、`FormRowHeight` 40、`RadiusSmall` 6、`RadiusTile` 10。
+
+### 四套版式模板（所有页面按其一组织）
+1. **首页模板**（`DashboardPage`）：主视觉（徽章 + 大标题 + 胶囊按钮）→ 快捷入口行 → 待处理 → 实时指标。
+2. **模块页模板**（`ToolPage` + `PageHeader`）：标题区（图标块 + 标题 + 一行副标题，超长省略并在悬停时显示全文）→ 操作条卡片（主按钮在左）→ 状态 / 结果区 → 说明文字。
+3. **列表页模板**：统计卡片行（`Cols(4, Stat…)`）→ 操作条 → 搜索框 → 行卡片（左图标 34、中标题 + 一行说明、右操作按钮，行间距 6）。用于软件更新、启动项、服务、卸载等。
+4. **卡片网格模板**（`UiKit.CardGrid` / `AdaptiveGrid`）：按宽度自动分列、铺满整行，不在右侧留空白；用于壁纸、装机必备、工具中心。
+
+### 表单行
+- 「标签 + 控件」横排统一用 `UiKit.FormField`：标签 13px 次要色，与控件垂直居中，间距 8px，控件最小高 32。不要再用空格对齐标签。
+
+### 标题栏（v1.5.1）
+- 品牌名（标题字体 15px）+ 版本号小胶囊（10px、白 14% 底、圆角 8），与搜索框之间至少 24px。
+- 搜索框：自绘圆角胶囊（高 32、圆角 16），白 15% 底 + 白 20% 描边，白字白图标；聚焦时底色升到 30%、描边 70%；右侧淡色 `Ctrl+F` 提示；结果在下方弹出层显示，支持 ↑↓ 选择、回车打开、Esc 清空。
+- 右上「菜单与设置」按钮与最小化 / 最大化 / 关闭同尺寸（44×44）、同悬停底色，图标为齿轮 12px。

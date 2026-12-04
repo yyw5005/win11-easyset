@@ -96,11 +96,6 @@ internal static class QuickToolsV15
             new QuickAction("选择备份文件夹", RestoreDriversAsync, true),
             new QuickAction("驱动备份", Go(typeof(MaintenancePage))),
         }),
-        new("hw.minidump", "硬件与安全", "蓝屏文件导出", "把蓝屏转储文件（Minidump）复制到桌面，方便发给售后或技术人员。", SymbolRegular.DocumentArrowRight24, new[]
-        {
-            new QuickAction("导出到桌面", () => Task.FromResult<string?>(SystemExtras.ExportMinidumps()), true),
-            new QuickAction("蓝屏记录", Go(typeof(CrashLogPage))),
-        }),
         new("hw.cfa", "硬件与安全", "文件夹防勒索", "开启 Windows 自带的「受控文件夹访问」：文档、图片、桌面只允许受信任的程序修改。", SymbolRegular.ShieldLock24, new[]
         {
             new QuickAction("查看当前", async () => await SystemExtras.ControlledFolderStatusAsync()),

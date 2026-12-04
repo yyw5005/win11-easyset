@@ -88,17 +88,35 @@ public static class UiKit
         return t;
     }
 
-    public static TextBlock Glyph(string glyph, double size = 16, string brush = "AccentTextFillColorPrimaryBrush")
+    /// <summary>单个图标（v1.5.1：有对应 Fluent UI System Icons 时用它，Win10 上不会显示成方框）。</summary>
+    public static FrameworkElement Glyph(string glyph, double size = 16, string brush = "AccentTextFillColorPrimaryBrush") =>
+        FluentIcons.Create(glyph, size, brush);
+
+    /// <summary>
+    /// 表单字段（v1.5.1 版式规范）：标签在左、控件在右，两者垂直居中，间距 8px，控件高 32。
+    /// 所有「标签 + 下拉框 / 输入框」的横排都用它，避免标签贴顶。
+    /// </summary>
+    public static StackPanel FormField(string label, FrameworkElement control)
     {
-        var t = new TextBlock { Text = glyph, FontSize = size, FontFamily = new FontFamily(Glyphs.FontFamily), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-        t.SetResourceReference(TextBlock.ForegroundProperty, brush);
-        return t;
+        var l = Text(label, 13, false, "TextFillColorSecondaryBrush", false);
+        l.VerticalAlignment = VerticalAlignment.Center;
+        l.Margin = new Thickness(0, 0, 8, 0);
+        control.VerticalAlignment = VerticalAlignment.Center;
+        if (control is Control c && double.IsNaN(c.Height)) c.MinHeight = 32;
+        var p = Row(l, control);
+        p.VerticalAlignment = VerticalAlignment.Center;
+        return p;
     }
+
+    /// <summary>卡片网格（v1.5.1 版式模板「卡片网格」）：按宽度自动分列、铺满整行。</summary>
+    public static AdaptiveGrid CardGrid(double minItemWidth = 260, int maxColumns = 6) =>
+        new() { MinItemWidth = minItemWidth, MaxColumns = maxColumns, Margin = new Thickness(-4, 0, -4, 0) };
 
     /// <summary>圆角图标块（36×36）。</summary>
     public static Border IconTile(string glyph, double size = 36)
     {
-        return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(8), Child = Glyph(glyph, size * 0.45), VerticalAlignment = VerticalAlignment.Center, Background = Palette.Tint(Palette.Brand) };
+        // v1.5.1：统一用 Fluent UI System Icons（线性、同一线宽），浅品牌蓝圆角底，圆角 = 尺寸的 28%
+        return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(Math.Round(size * 0.28)), Child = FluentIcons.Create(glyph, size * 0.5), VerticalAlignment = VerticalAlignment.Center, Background = Palette.Tint(Palette.Brand) };
     }
 
     public static StackPanel Row(params UIElement[] children)
@@ -153,6 +171,7 @@ public static class UiKit
         value = Text("—", 26, true);
         sub = Caption("");
         var head = Row(glyph.Length > 0 ? Glyph(glyph, 14) : new TextBlock(), Caption(caption));
+        head.VerticalAlignment = VerticalAlignment.Center;
         if (glyph.Length > 0) ((FrameworkElement)head.Children[0]).Margin = new Thickness(0, 0, 8, 0);
         return Card(Stack(head, value, sub), new Thickness(4));
     }

@@ -19,6 +19,10 @@ public sealed partial class SoftwareUpdateItem : ObservableObject
     public string Publisher { get; set; } = "";
     /// <summary>真实图标来源（与本机已安装程序按名称匹配后填入）。</summary>
     public IconSource? IconSrc { get; set; }
+    /// <summary>非 winget 来源：手动更新命令（Scoop / Chocolatey）。</summary>
+    public string Command { get; init; } = "";
+    /// <summary>非 winget 来源：官方下载页。</summary>
+    public string Url { get; init; } = "";
 
     [ObservableProperty] private bool _isChecked = true;
     [ObservableProperty] private bool _isIgnored;
@@ -30,11 +34,14 @@ public sealed partial class SoftwareUpdateItem : ObservableObject
     public string SourceText => Source switch
     {
         "winget" => "winget 官方源",
-        "msstore" => "微软应用商店",
+        "msstore" => "微软应用商店（winget）",
+        "scoop" => "Scoop",
+        "choco" => "Chocolatey",
+        "github" => "官方 GitHub 发布",
         "" => "来源未知",
         _ => Source,
     };
-    public bool CanUpgrade => Id.Length > 0;
+    public bool CanUpgrade => Id.Length > 0 && Source is not ("scoop" or "choco" or "github");
 }
 
 /// <summary>
@@ -75,6 +82,18 @@ public static class SoftwareUpdateService
                 Name = i.Name, Id = "", InstalledVersion = i.InstalledVersion, AvailableVersion = i.AvailableVersion, Source = i.Source,
             } : i).ToList();
         }
+
+        // v1.5.1：其它来源（只查不装），每个来源独立失败、不影响 winget 结果
+        try { stage?.Invoke("正在检查 Scoop…"); list.AddRange(await ExtraUpdateSources.ScoopAsync(ct)); }
+        catch (Exception e) { Logger.Warn("Scoop 检查失败：" + e.Message); }
+        try { stage?.Invoke("正在检查 Chocolatey…"); list.AddRange(await ExtraUpdateSources.ChocoAsync(ct)); }
+        catch (Exception e) { Logger.Warn("Chocolatey 检查失败：" + e.Message); }
+        try
+        {
+            stage?.Invoke("正在对比官方版本源（GitHub Releases）…");
+            list.AddRange(await ExtraUpdateSources.OfficialAsync(list.Select(i => i.Name).ToList(), ct));
+        }
+        catch (Exception e) { Logger.Warn("官方版本源检查失败：" + e.Message); }
 
         var ignored = new HashSet<string>(AppSettings.Current.IgnoredSoftwareUpdates, StringComparer.OrdinalIgnoreCase);
         foreach (var i in list)

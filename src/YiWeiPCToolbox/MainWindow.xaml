@@ -13,14 +13,12 @@
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
     WindowBackdropType="Mica"
     WindowCornerPreference="Round"
-    WindowStartupLocation="CenterScreen">
+    WindowStartupLocation="CenterScreen"
+    TextOptions.TextFormattingMode="Display"
+    TextOptions.TextRenderingMode="ClearType"
+    UseLayoutRounding="True"
+    SnapsToDevicePixels="True">
 
-    <ui:FluentWindow.InputBindings>
-        <KeyBinding
-            Key="F"
-            Command="{Binding ElementName=SearchBox, Path=FocusCommand}"
-            Modifiers="Control" />
-    </ui:FluentWindow.InputBindings>
 
     <!--
         v1.4 布局：顶部品牌蓝区域与标题栏融为一体（无边框自绘），横排大模块入口；
@@ -60,65 +58,129 @@
                     ButtonsForeground="White"
                     ShowHelp="False">
                     <ui:TitleBar.Header>
-                        <StackPanel Margin="14,0,0,0" VerticalAlignment="Center" Orientation="Horizontal" IsHitTestVisible="False">
+                        <!--  v1.5.1：品牌名 + 版本号小胶囊（半透明），与搜索框之间由标题栏自动留白  -->
+                        <StackPanel Margin="16,0,24,0" VerticalAlignment="Center" Orientation="Horizontal" IsHitTestVisible="False">
                             <Image Width="20" Height="20" RenderOptions.BitmapScalingMode="HighQuality" Source="pack://application:,,,/Assets/app-256.png" />
                             <TextBlock
                                 Margin="8,0,0,0"
                                 VerticalAlignment="Center"
-                                FontSize="14"
-                                FontWeight="SemiBold"
+                                FontFamily="{DynamicResource DisplayFont}"
+                                FontSize="15"
                                 Foreground="White"
                                 Text="一维PC工具箱" />
-                            <TextBlock
-                                x:Name="HeaderVersion"
-                                Margin="8,1,0,0"
+                            <Border
+                                Margin="8,0,0,0"
+                                Padding="6,1,6,1"
                                 VerticalAlignment="Center"
-                                FontSize="11"
-                                Foreground="{StaticResource OnBrandSecondaryBrush}"
-                                Text="v1.5.0" />
+                                Background="#24FFFFFF"
+                                CornerRadius="8">
+                                <TextBlock
+                                    x:Name="HeaderVersion"
+                                    FontSize="10"
+                                    Foreground="#D9FFFFFF"
+                                    Text="v1.5.1" />
+                            </Border>
                         </StackPanel>
                     </ui:TitleBar.Header>
                     <ui:TitleBar.CenterContent>
-                        <ui:AutoSuggestBox
-                            x:Name="SearchBox"
-                            Width="400"
-                            Margin="0,6,0,6"
-                            MaxSuggestionListHeight="420"
-                            PlaceholderText="搜索功能与设置（支持拼音首字母）  Ctrl+F"
-                            UpdateTextOnSelect="False">
-                            <ui:AutoSuggestBox.Icon>
-                                <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE721;" />
-                            </ui:AutoSuggestBox.Icon>
-                            <ui:AutoSuggestBox.ItemTemplate>
-                                <DataTemplate>
-                                    <Grid Margin="0,4,0,4">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="32" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock
-                                            Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
-                                            Style="{StaticResource IconText}"
-                                            Text="{Binding Glyph}" />
-                                        <StackPanel Grid.Column="1">
-                                            <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Style="{StaticResource CaptionText}" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                        </StackPanel>
-                                    </Grid>
-                                </DataTemplate>
-                            </ui:AutoSuggestBox.ItemTemplate>
-                        </ui:AutoSuggestBox>
+                        <!--  v1.5.1：自绘圆角胶囊搜索框（半透明白 + 白字白图标，聚焦时更亮），下拉结果用弹出层  -->
+                        <Grid x:Name="SearchHost" Width="400" Height="32" VerticalAlignment="Center">
+                            <Border
+                                x:Name="SearchCapsule"
+                                Background="#26FFFFFF"
+                                BorderBrush="#33FFFFFF"
+                                BorderThickness="1"
+                                CornerRadius="16">
+                                <Grid Margin="12,0,12,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock FontSize="13" Foreground="White" Style="{StaticResource IconText}" Text="&#xE721;" />
+                                    <TextBlock
+                                        x:Name="SearchPlaceholder"
+                                        Grid.Column="1"
+                                        Margin="9,0,0,0"
+                                        VerticalAlignment="Center"
+                                        FontSize="13"
+                                        Foreground="#C8FFFFFF"
+                                        IsHitTestVisible="False"
+                                        Text="搜索功能与设置（支持拼音首字母）"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBox
+                                        x:Name="SearchBox"
+                                        Grid.Column="1"
+                                        Margin="7,0,0,0"
+                                        VerticalAlignment="Center"
+                                        AutomationProperties.Name="搜索功能与设置"
+                                        Style="{StaticResource CapsuleSearchTextBox}" />
+                                    <Border
+                                        Grid.Column="2"
+                                        Margin="6,0,0,0"
+                                        Padding="5,0,5,1"
+                                        VerticalAlignment="Center"
+                                        Background="#1FFFFFFF"
+                                        CornerRadius="4"
+                                        IsHitTestVisible="False">
+                                        <TextBlock FontSize="10" Foreground="#C8FFFFFF" Text="Ctrl+F" />
+                                    </Border>
+                                </Grid>
+                            </Border>
+                            <Popup
+                                x:Name="SearchPopup"
+                                AllowsTransparency="True"
+                                Placement="Bottom"
+                                PlacementTarget="{Binding ElementName=SearchHost}"
+                                StaysOpen="False"
+                                VerticalOffset="6">
+                                <Border
+                                    Width="{Binding ActualWidth, ElementName=SearchHost}"
+                                    MaxHeight="420"
+                                    Padding="4"
+                                    Background="{DynamicResource FlyoutBackground}"
+                                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="12">
+                                    <ListBox
+                                        x:Name="SearchList"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,4,0,4">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="32" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock
+                                                        Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                        Style="{StaticResource IconText}"
+                                                        Text="{Binding Glyph}" />
+                                                    <StackPanel Grid.Column="1">
+                                                        <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Style="{StaticResource CaptionText}" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Border>
+                            </Popup>
+                        </Grid>
                     </ui:TitleBar.CenterContent>
                     <ui:TitleBar.TrailingContent>
+                        <!--  与最小化 / 最大化 / 关闭同尺寸（44×44）、同样的悬停底色和图标字号，紧挨在它们左边  -->
                         <Button
                             x:Name="MenuButton"
                             Width="44"
                             Height="44"
                             Click="OnMenuClick"
                             Style="{StaticResource CaptionGlyphButton}"
-                            ToolTip="主菜单"
-                            AutomationProperties.Name="主菜单">
-                            <TextBlock FontSize="14" Foreground="White" Style="{StaticResource IconText}" Text="&#xE700;" />
+                            ToolTip="菜单与设置"
+                            AutomationProperties.Name="菜单与设置">
+                            <TextBlock FontSize="12" Foreground="White" Style="{StaticResource IconText}" Text="&#xE713;" />
                         </Button>
                     </ui:TitleBar.TrailingContent>
                 </ui:TitleBar>
@@ -146,7 +208,8 @@
                 Width="208"
                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                 BorderThickness="0,0,1,0">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <!--  v1.5.1：滚动区不可获得焦点，去掉点击后出现的黑色焦点框  -->
+                <ScrollViewer Focusable="False" FocusVisualStyle="{x:Null}" VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="SubNav" Margin="8,12,8,12" />
                 </ScrollViewer>
             </Border>
@@ -174,6 +237,8 @@
                 </Border>
                 <ScrollViewer
                     x:Name="ContentScroller"
+                    Focusable="False"
+                    FocusVisualStyle="{x:Null}"
                     Grid.Row="1"
                     HorizontalScrollBarVisibility="Disabled"
                     VerticalScrollBarVisibility="Auto">

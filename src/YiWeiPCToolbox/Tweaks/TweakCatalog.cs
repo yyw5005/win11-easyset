@@ -24,6 +24,8 @@ public static class TweakCatalog
     private const string SessionManager = @"HKLM\SYSTEM\CurrentControlSet\Control\Session Manager";
     private const string SystemProfile = @"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile";
     private const string ClassicMenuClsid = @"HKCU\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}";
+    // v1.5.1：2026 年 11 月累积更新 KB5132061（24H2/25H2/26H2）换了新的可自定义右键菜单，只覆盖上面一个 CLSID 已不够，需同时覆盖这个（社区资料，未在真机验证）
+    private const string ClassicMenuClsid2 = @"HKCU\Software\Classes\CLSID\{51668040-5e31-4023-bbe3-149163bd80f1}";
 
     // ---- 电源计划 GUID（Windows 内置方案） ----
     public const string PlanBalanced = "381b4222-f694-41f0-9685-ff5bb260df2e";
@@ -87,9 +89,9 @@ public static class TweakCatalog
         const TweakCategory ex = TweakCategory.Explorer;
 
         list.Add(Toggle("explorer.classic_context_menu", ex, "使用 Win10 经典右键菜单",
-            "右键直接显示完整菜单，不再需要点击「显示更多选项」。原理是在当前用户下注册一个空的 COM 服务器覆盖新菜单。",
-            on: new[] { Str(ClassicMenuClsid + @"\InprocServer32", null, "") },
-            off: new[] { DelKey(ClassicMenuClsid) },
+            "右键直接显示完整菜单，不再需要点击「显示更多选项」。原理是在当前用户下注册空的 COM 服务器覆盖新菜单。v1.5.1 起同时覆盖 2026 年 11 月更新（KB5132061）后的新菜单；以前开过、更新后失效的，这里会显示为未开启，重新打开一次即可。",
+            on: new[] { Str(ClassicMenuClsid + @"\InprocServer32", null, ""), Str(ClassicMenuClsid2 + @"\InprocServer32", null, "") },
+            off: new[] { DelKey(ClassicMenuClsid), DelKey(ClassicMenuClsid2) },
             effect: ApplyEffect.RestartExplorer, glyph: Glyphs.BulletedList, minBuild: 22000,
             keywords: new[] { "右键", "菜单", "显示更多选项", "context menu" }));
 

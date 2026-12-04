@@ -86,32 +86,34 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
+                        <!--  v1.5.1：浅品牌蓝圆角底 + 品牌蓝线性图标（不再用实心蓝块）  -->
                         <Border
-                            Width="48"
-                            Height="48"
+                            Width="52"
+                            Height="52"
                             VerticalAlignment="Center"
-                            Background="{TemplateBinding Accent}"
+                            Background="{StaticResource BrandTintBrush}"
                             CornerRadius="{StaticResource RadiusLarge}">
-                            <TextBlock
-                                FontSize="22"
-                                Foreground="White"
-                                Style="{StaticResource IconText}"
-                                Text="{TemplateBinding Glyph}" />
+                            <ContentPresenter Content="{TemplateBinding IconElement}" />
                         </Border>
                         <StackPanel
                             Grid.Column="1"
                             Margin="16,0,16,0"
                             VerticalAlignment="Center">
                             <TextBlock
-                                FontFamily="{StaticResource DisplayFont}"
+                                FontFamily="{DynamicResource DisplayFont}"
                                 FontSize="{StaticResource FontPageTitle}"
-                                FontWeight="SemiBold"
+                                FontWeight="Normal"
+                                TextOptions.TextFormattingMode="Ideal"
                                 Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                 Text="{TemplateBinding Title}" />
                             <TextBlock
                                 Margin="0,4,0,0"
                                 Style="{StaticResource CaptionText}"
                                 FontSize="13"
+                                LineHeight="20"
+                                TextTrimming="CharacterEllipsis"
+                                TextWrapping="NoWrap"
+                                ToolTip="{TemplateBinding Subtitle}"
                                 Text="{TemplateBinding Subtitle}" />
                         </StackPanel>
                         <ContentPresenter Grid.Column="2" VerticalAlignment="Center" />
@@ -258,6 +260,25 @@
     <!--  ======== v1.4 主窗口：顶部品牌区、模块按钮、二级导航 ========  -->
 
     <!--  标题栏右上角的菜单按钮（与系统最小化 / 关闭按钮同尺寸）  -->
+    <!--  标题栏胶囊搜索框里的输入框：透明底、白字白光标，外观由外层胶囊 Border 负责（v1.5.1）  -->
+    <Style x:Key="CapsuleSearchTextBox" TargetType="TextBox">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="CaretBrush" Value="White" />
+        <Setter Property="SelectionBrush" Value="#80FFFFFF" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <ScrollViewer x:Name="PART_ContentHost" Background="Transparent" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="CaptionGlyphButton" TargetType="Button">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Cursor" Value="Hand" />

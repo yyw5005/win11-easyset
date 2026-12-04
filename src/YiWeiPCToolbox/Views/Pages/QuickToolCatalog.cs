@@ -12,7 +12,7 @@ public sealed record QuickTool(string Id, string Category, string Title, string 
 
 /// <summary>
 /// 工具中心清单：常见电脑问题的一键修复与检测（原创实现，全部用 Windows 自带能力）。
-/// 已有独立页面的功能（修改 DNS、补丁卸载、虚拟内存、快速启动、任务栏对齐等）在这里放「前往」入口，不重复实现。
+/// 已有独立页面的功能不在这里重复出现（v1.5.1 删除了只有「前往」按钮的入口，用顶部搜索即可直达对应设置）。
 /// </summary>
 public static class QuickToolCatalog
 {
@@ -26,19 +26,9 @@ public static class QuickToolCatalog
     private static List<QuickTool> Build() => new()
     {
         // ───── 网络 ─────
-        new("net.repair", "网络", "网络一键修复", "上不了网、网页打不开时使用：刷新 DNS、重新获取 IP、重置 Winsock 与 TCP/IP。", SymbolRegular.GlobeSync24, new[]
-        {
-            new QuickAction("一键修复", () => ToolDialogs.RunWithLogAsync("网络一键修复", QuickToolsService.RepairNetworkAsync), true,
-                "修复过程中网络会短暂断开几秒，Winsock / TCP-IP 重置需要重启电脑后完全生效。确定继续吗？"),
-            new QuickAction("只刷新 DNS", R(QuickToolsService.FlushDnsAsync)),
-        }),
         new("net.icon", "网络", "网络图标丢失修复", "任务栏右下角的网络图标不见了：删除隐藏策略、重启网络服务与资源管理器。", SymbolRegular.Wifi124, new[]
         {
             new QuickAction("立即修复", R(QuickToolsService.FixNetworkIconAsync), true, "将重启资源管理器（任务栏会短暂消失），确定继续吗？"),
-        }),
-        new("net.dns", "网络", "修改 DNS", "切换国内常用 DNS 并测速（已有页面）。", SymbolRegular.Server24, new[]
-        {
-            new QuickAction("前往", Go(typeof(NetworkPage))),
         }),
         new("net.hotspot", "网络", "一键开启移动热点", "把电脑的网络通过 Wi-Fi 共享给手机等设备，可设置名称和密码。", SymbolRegular.Router24, new[]
         {
@@ -91,30 +81,10 @@ public static class QuickToolCatalog
         {
             new QuickAction("前往", Go(typeof(SystemPage), "system.fast_startup")),
         }),
-        new("sys.chkdsk", "系统", "取消开机磁盘扫描", "每次开机都要扫描磁盘时使用（已有设置项，对应 chkntfs）。", SymbolRegular.HardDrive20, new[]
-        {
-            new QuickAction("前往", Go(typeof(SystemPage), "system.skip_chkdsk")),
-        }),
         new("sys.eye", "系统", "护眼模式", "夜间模式（减少蓝光）与经典窗口护眼色。", SymbolRegular.Eye24, new[]
         {
             new QuickAction("夜间模式设置", Open("ms-settings:nightlight"), true),
             new QuickAction("窗口护眼色", Go(typeof(AppearancePage), "appearance.window_color")),
-        }),
-        new("sys.pagefile", "系统", "虚拟内存调整", "设置页面文件大小或恢复系统自动管理（已有页面）。", SymbolRegular.Memory16, new[]
-        {
-            new QuickAction("前往", Go(typeof(MaintenancePage))),
-        }),
-        new("sys.patches", "系统", "系统补丁查看与卸载", "列出已安装的更新，可卸载出问题的补丁（已有页面，使用 wusa）。", SymbolRegular.ArrowSyncCircle24, new[]
-        {
-            new QuickAction("前往", Go(typeof(MaintenancePage))),
-        }),
-        new("sys.bgapps", "系统", "后台应用开关", "禁止应用在后台运行，省电省内存（已有设置项）。", SymbolRegular.AppsListDetail24, new[]
-        {
-            new QuickAction("前往", Go(typeof(SystemPage), "system.background_apps")),
-        }),
-        new("sys.taskbar", "系统", "任务栏与开始按钮位置", "开始按钮左移（任务栏左对齐）、按钮显示等（已有设置项）。", SymbolRegular.PanelBottom20, new[]
-        {
-            new QuickAction("前往", Go(typeof(TaskbarPage), "taskbar.align")),
         }),
 
         // ───── 游戏与运行库 ─────
@@ -137,9 +107,10 @@ public static class QuickToolCatalog
             new QuickAction("查看", ToolDialogs.BitLockerAsync, true),
             new QuickAction("BitLocker 管理", Open("control.exe", "/name Microsoft.BitLockerDriveEncryption")),
         }),
-        new("hw.bsod", "硬件与安全", "蓝屏文件分析", "读取蓝屏转储文件（Minidump）里的停止代码，给出中文含义和排查方向。", SymbolRegular.ErrorCircle24, new[]
+        new("hw.bsod", "硬件与安全", "蓝屏文件分析与导出", "读取蓝屏转储文件（Minidump）里的停止代码，给出中文含义和排查方向；也可复制到桌面发给售后（v1.5.1 合并原「蓝屏文件导出」）。", SymbolRegular.ErrorCircle24, new[]
         {
             new QuickAction("分析", ToolDialogs.DumpAnalysisAsync, true),
+            new QuickAction("导出到桌面", () => Task.FromResult<string?>(SystemExtras.ExportMinidumps())),
             new QuickAction("蓝屏记录", Go(typeof(CrashLogPage))),
         }),
 

@@ -27,6 +27,7 @@ public partial class App : Application
             Logger.Error("未处理异常：" + (args.ExceptionObject as Exception)?.ToString());
 
         base.OnStartup(e);
+        AppFonts.Apply(this);
 
         Logger.LoadToday();
         // v1.3：从旧名称 Win11EasySet 迁移注册表键（暂存的已禁用启动项）

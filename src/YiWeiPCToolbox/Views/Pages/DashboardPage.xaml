@@ -55,7 +55,7 @@
                         <TextBlock
                             x:Name="ScoreText"
                             Margin="0,4,0,0"
-                            FontFamily="{StaticResource DisplayFont}"
+                            FontFamily="{DynamicResource DisplayFont}"
                             FontSize="30"
                             FontWeight="SemiBold"
                             Foreground="{DynamicResource TextFillColorPrimaryBrush}"
