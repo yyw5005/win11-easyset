@@ -295,7 +295,7 @@
                         <Border x:Name="Bd" Margin="0,4,0,6" Background="{TemplateBinding Background}" CornerRadius="10">
                             <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
-                        <Border x:Name="Indicator" Width="28" Height="3" Margin="0,0,0,1" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                        <Border x:Name="Indicator" Width="24" Height="3" Margin="0,0,0,2" HorizontalAlignment="Center" VerticalAlignment="Bottom"
                                 Background="White" CornerRadius="1.5" Opacity="0" />
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -306,7 +306,7 @@
                             <Setter TargetName="Bd" Property="Background" Value="#33FFFFFF" />
                         </Trigger>
                         <Trigger Property="app:ModuleTab.IsSelected" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="#2EFFFFFF" />
+                            <Setter TargetName="Bd" Property="Background" Value="#1AFFFFFF" />
                             <Setter TargetName="Indicator" Property="Opacity" Value="1" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
@@ -359,6 +359,84 @@
         </Setter>
     </Style>
 
+    <!--  胶囊形渐变大按钮（首页「立即体检」等）：渐变底 + 柔和蓝色投影，悬停变亮，按下略缩  -->
+    <Style x:Key="CapsuleButton" TargetType="Button">
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="FontSize" Value="18" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Height" Value="54" />
+        <Setter Property="MinWidth" Value="208" />
+        <Setter Property="Padding" Value="32,0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource BrandFocusVisual}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{StaticResource CapsuleBrush}" CornerRadius="27" RenderTransformOrigin="0.5,0.5">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="22" Direction="270" Opacity="0.35" ShadowDepth="6" Color="#2563EB" />
+                        </Border.Effect>
+                        <Grid>
+                            <!-- 顶部高光，让按钮有一点立体感 -->
+                            <Border Height="22" Margin="10,2,10,0" VerticalAlignment="Top" CornerRadius="20,20,8,8">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                        <GradientStop Offset="0" Color="#40FFFFFF" />
+                                        <GradientStop Offset="1" Color="#00FFFFFF" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                            </Border>
+                            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource CapsuleHoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="RenderTransform">
+                                <Setter.Value>
+                                    <ScaleTransform ScaleX="0.97" ScaleY="0.97" />
+                                </Setter.Value>
+                            </Setter>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.55" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--  浅色胶囊次要按钮（主视觉里的「一键推荐优化」等）  -->
+    <Style x:Key="GhostCapsuleButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Height" Value="34" />
+        <Setter Property="Padding" Value="16,0" />
+        <Setter Property="Margin" Value="0,0,8,0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource BrandFocusVisual}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{StaticResource BrandTintBrush}" CornerRadius="17">
+                        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#332563EB" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#4D2563EB" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!--  功能大全 / 工具中心 的图标格子  -->
     <Style x:Key="ToolTileButton" TargetType="Button">
         <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
@@ -367,11 +445,12 @@
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="Margin" Value="4" />
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="c:Motion.HoverLift" Value="True" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource BrandFocusVisual}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Padding="12" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="8">
+                    <Border x:Name="Bd" Padding="14" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="12">
                         <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>

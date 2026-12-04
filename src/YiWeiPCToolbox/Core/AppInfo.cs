@@ -31,7 +31,11 @@ public static class AppInfo
     /// <summary>新建快捷方式时使用的名称。</summary>
     public const string ShortcutName = "一维PC工具箱";
 
-    /// <summary>发布文件名前缀（v1.3.0 起）：YiWeiPCToolbox-v版本-win-x64.zip / .sha256.txt。</summary>
+    /// <summary>
+    /// 发布文件名前缀。v1.5.0 起每个版本只发布一个文件：YiWeiPCToolbox-v版本.exe（单文件程序）。
+    /// 不用中文名，是因为 GitHub 会把资产名里的非字母数字字符替换掉；下载后由更新器 / 改名提示改成「一维PC工具箱.exe」。
+    /// v1.3.0 ~ v1.4.0 为 YiWeiPCToolbox-v版本-win-x64.zip / .sha256.txt（新更新器仍兼容）。
+    /// </summary>
     public const string AssetPrefix = "YiWeiPCToolbox";
 
     /// <summary>
@@ -44,6 +48,9 @@ public static class AppInfo
     public static string RepoUrl => $"https://github.com/{RepoOwner}/{RepoName}";
     public static string ReleasesUrl => $"{RepoUrl}/releases";
     public static string IssuesUrl => $"{RepoUrl}/issues";
+    /// <summary>v1.5.0 起的发布文件名。</summary>
+    public static string ExeAssetName(string tag) => $"{AssetPrefix}-{tag}.exe";
+
     public static string LatestReleaseApi => $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases/latest";
 
     /// <summary>
@@ -54,7 +61,9 @@ public static class AppInfo
         get
         {
             var n = Path.GetFileName(Environment.ProcessPath ?? "");
-            return string.Equals(n, LegacyExeName, StringComparison.OrdinalIgnoreCase) || string.Equals(n, AsciiExeName, StringComparison.OrdinalIgnoreCase);
+            return string.Equals(n, LegacyExeName, StringComparison.OrdinalIgnoreCase) || string.Equals(n, AsciiExeName, StringComparison.OrdinalIgnoreCase)
+                   // v1.5.0 起发布文件是 YiWeiPCToolbox-v版本.exe（GitHub 会改掉中文资产名），手动下载后也提议改成中文名
+                   || (n.StartsWith(AssetPrefix + "-v", StringComparison.OrdinalIgnoreCase) && n.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
         }
     }
 

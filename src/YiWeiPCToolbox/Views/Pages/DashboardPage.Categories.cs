@@ -29,8 +29,75 @@ public partial class DashboardPage
         ("功能大全", SymbolRegular.GridDots24, typeof(AllToolsPage)),
     };
 
+    private bool _guardBuilt;
+
+    /// <summary>
+    /// 主视觉底部的三个小入口：安全防护（安全中心报告的杀毒软件实时防护状态）、开机用时（系统诊断日志里最近一次开机用时）、
+    /// 陪伴天数（本程序数据目录的创建日期）。读不到就如实显示「无法读取」。
+    /// </summary>
+    private async Task BuildGuardRowAsync()
+    {
+        if (_guardBuilt) return;
+        _guardBuilt = true;
+        var av = GuardEntry(SymbolRegular.ShieldCheckmark24, "安全防护", "读取中…", typeof(VirusScanPage));
+        var boot = GuardEntry(SymbolRegular.Timer24, "开机用时", "读取中…", typeof(BootTimePage));
+        var days = GuardEntry(SymbolRegular.HeartPulse24, "一维PC工具箱", "读取中…", typeof(HistoryPage));
+        GuardRow.Children.Add(av.Card);
+        GuardRow.Children.Add(boot.Card);
+        GuardRow.Children.Add(days.Card);
+
+        try
+        {
+            var created = Directory.GetCreationTime(AppInfo.DataDir);
+            var n = Math.Max(1, (int)(DateTime.Now.Date - created.Date).TotalDays + 1);
+            days.Main.Text = $"已陪伴 {n} 天";
+            days.Sub.Text = $"自 {created:yyyy-MM-dd} 首次运行";
+        }
+        catch { days.Main.Text = "无法读取"; }
+
+        var avList = await Task.Run(Services.SecurityExtras.ReadAntivirus);
+        if (avList.Count == 0) { av.Main.Text = "无法读取"; av.Sub.Text = "安全中心没有返回杀毒软件信息"; }
+        else
+        {
+            var on = avList.Where(a => a.RealtimeOn).ToList();
+            av.Main.Text = on.Count > 0 ? "实时防护已开启" : "实时防护未开启";
+            av.Main.Foreground = Palette.Brush(on.Count > 0 ? Palette.Success : Palette.Danger);
+            av.Sub.Text = string.Join("、", (on.Count > 0 ? on : avList).Select(a => a.Name));
+        }
+
+        var last = await Task.Run(() => Services.BootAnalysisService.ReadBoots(1));
+        if (last.Error != null || last.Boots.Count == 0) { boot.Main.Text = "无法读取"; boot.Sub.Text = last.Error ?? "系统没有记录开机用时"; }
+        else
+        {
+            var b = last.Boots[0];
+            boot.Main.Text = $"{b.BootMs / 1000.0:0.0} 秒";
+            boot.Sub.Text = $"{b.Time:M月d日 HH:mm} 那次开机";
+        }
+    }
+
+    private static (Border Card, TextBlock Main, TextBlock Sub) GuardEntry(SymbolRegular symbol, string title, string main, Type page)
+    {
+        var g = new Grid();
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var tile = SymbolTile(symbol, Palette.Brand, 38);
+        tile.CornerRadius = new CornerRadius(19);
+        g.Children.Add(tile);
+        var mainT = Text(main, 14, true, wrap: false);
+        var sub = Caption("", false);
+        var t = Stack(Caption(title, false), mainT, sub);
+        t.Margin = new Thickness(12, 0, 4, 0);
+        t.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(t, 1);
+        g.Children.Add(t);
+        var card = Card(g, new Thickness(0, 0, 10, 0), new Thickness(14, 10, 14, 10));
+        card.CornerRadius = new CornerRadius(14);
+        return (Clickable(card, () => Shell.Navigate(page), title), mainT, sub);
+    }
+
     private void BuildCategories()
     {
+        _ = BuildGuardRowAsync();
         if (_catGrid != null) { RefreshStatus(); return; }
 
         _catGrid = new UniformGrid { Columns = QuickList.Length, Margin = new Thickness(-4, 12, -4, 0) };

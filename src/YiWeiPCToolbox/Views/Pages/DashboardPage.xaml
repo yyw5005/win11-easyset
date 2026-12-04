@@ -8,125 +8,147 @@
 
     <StackPanel Style="{StaticResource PageContent}">
 
-        <!--  ======== 顶部主视觉：居中的体检得分 + 醒目的「立即体检」大按钮（布局参考常见安全软件首页，图形与文案均为原创） ========  -->
+        <!--
+            ======== v1.5 首页主视觉 ========
+            浅色通透底 + 大圆角；左侧多层光晕体检徽章（代码生成，见 ScanBadge），右侧大标题 + 副标题 + 胶囊形渐变大按钮，
+            最右侧半透明浮层卡片显示本机概况；底部三个小入口带真实状态。结构参考常见电脑管家首页，图形、文案、配色均为原创。
+        -->
         <Border
-            Padding="32,28,32,20"
-            Background="{StaticResource HeroGradient}"
+            x:Name="HeroCard"
+            Padding="28,26,28,20"
+            Background="{StaticResource HeroSurfaceBrush}"
+            BorderBrush="#262563EB"
+            BorderThickness="1"
             ClipToBounds="True"
-            CornerRadius="12">
-            <StackPanel HorizontalAlignment="Center">
-                <Grid HorizontalAlignment="Center">
+            CornerRadius="20">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <!--  装饰：右上角柔和的品牌蓝光斑  -->
+                <Canvas Grid.RowSpan="2" IsHitTestVisible="False">
+                    <Ellipse Canvas.Left="520" Canvas.Top="-160" Width="520" Height="420">
+                        <Ellipse.Fill>
+                            <RadialGradientBrush>
+                                <GradientStop Offset="0" Color="#262563EB" />
+                                <GradientStop Offset="1" Color="#002563EB" />
+                            </RadialGradientBrush>
+                        </Ellipse.Fill>
+                    </Ellipse>
+                </Canvas>
+                <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition x:Name="GlassColumn" Width="300" />
                     </Grid.ColumnDefinitions>
-                    <c:RingGauge
-                        x:Name="ScoreRing"
-                        Width="132"
-                        Height="132"
-                        Margin="0,0,28,0"
-                        VerticalAlignment="Center"
-                        AutomationProperties.Name="上次体检得分"
-                        EndColor="#DBEAFE"
-                        IsScore="True"
-                        Label="—"
-                        LabelBrush="White"
-                        StartColor="White"
-                        Thickness="11"
-                        TrackBrush="#40FFFFFF" />
-                    <StackPanel Grid.Column="1" MaxWidth="460" VerticalAlignment="Center">
+
+                    <ContentControl x:Name="BadgeHost" Margin="0,0,24,0" VerticalAlignment="Center" Focusable="False" />
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock
+                            x:Name="GreetingText"
+                            FontSize="13"
+                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                            Text="你好" />
                         <TextBlock
                             x:Name="ScoreText"
+                            Margin="0,4,0,0"
                             FontFamily="{StaticResource DisplayFont}"
-                            FontSize="{StaticResource FontDisplay}"
+                            FontSize="30"
                             FontWeight="SemiBold"
-                            Foreground="White"
+                            Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                             Text="还没有体检过"
                             TextTrimming="CharacterEllipsis" />
                         <TextBlock
                             x:Name="ScoreSubText"
-                            Margin="0,6,0,0"
-                            FontSize="13"
-                            Foreground="White"
-                            Opacity="0.92"
+                            MaxWidth="440"
+                            Margin="0,8,0,0"
+                            HorizontalAlignment="Left"
+                            FontSize="14"
+                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                             Text="体检会读取本机真实状态，并按公开的扣分规则打分。"
                             TextWrapping="Wrap" />
-                        <TextBlock x:Name="GreetingText" Visibility="Collapsed" Text="你好" />
+                        <Button
+                            x:Name="HealthButton"
+                            Margin="0,22,0,0"
+                            HorizontalAlignment="Left"
+                            AutomationProperties.Name="立即体检"
+                            Click="OnHealthClick"
+                            Content="立即体检"
+                            Style="{StaticResource CapsuleButton}" />
+                        <WrapPanel Margin="0,16,0,0">
+                            <Button
+                                x:Name="RecommendButton"
+                                Click="OnRecommendClick"
+                                Content="一键推荐优化"
+                                Style="{StaticResource GhostCapsuleButton}"
+                                ToolTip="推荐方案仅含安全项，应用前先看对比清单" />
+                            <Button
+                                Click="OnRestorePointClick"
+                                Content="创建系统还原点"
+                                Style="{StaticResource GhostCapsuleButton}" />
+                        </WrapPanel>
                     </StackPanel>
+
+                    <!--  半透明浮层卡片：本机概况（真实读取）  -->
+                    <Border
+                        x:Name="GlassCard"
+                        Grid.Column="2"
+                        Padding="18,16"
+                        VerticalAlignment="Center"
+                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="16">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="30" Direction="270" Opacity="0.12" ShadowDepth="8" Color="#1D4ED8" />
+                        </Border.Effect>
+                        <StackPanel>
+                            <TextBlock FontSize="13" FontWeight="SemiBold" Text="本机概况" />
+                            <Grid Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="22" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock FontSize="13" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Style="{StaticResource IconText}" Text="&#xE770;" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,2,0,0" />
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock x:Name="OsNameText" FontSize="13" Text="Windows" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock x:Name="OsDetailText" Style="{StaticResource CaptionText}" Text="正在读取系统信息…" />
+                                </StackPanel>
+                            </Grid>
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="22" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="ActivationIcon" FontSize="13" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Style="{StaticResource IconText}" Text="&#xE946;" HorizontalAlignment="Left" />
+                                <TextBlock x:Name="ActivationText" Grid.Column="1" FontSize="13" Text="激活状态：查询中…" TextTrimming="CharacterEllipsis" />
+                            </Grid>
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="22" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock FontSize="13" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Style="{StaticResource IconText}" Text="&#xE917;" HorizontalAlignment="Left" />
+                                <TextBlock x:Name="UptimeText" Grid.Column="1" FontSize="13" Text="已开机 —" />
+                            </Grid>
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="22" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock FontSize="13" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Style="{StaticResource IconText}" Text="&#xE977;" HorizontalAlignment="Left" />
+                                <TextBlock x:Name="MachineText" Grid.Column="1" FontSize="13" Text="—" TextTrimming="CharacterEllipsis" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
                 </Grid>
 
-                <ui:Button
-                    x:Name="HealthButton"
-                    Height="52"
-                    MinWidth="240"
-                    Margin="0,22,0,0"
-                    HorizontalAlignment="Center"
-                    Appearance="Light"
-                    Click="OnHealthClick"
-                    Content="立即体检"
-                    FontSize="18"
-                    FontWeight="SemiBold">
-                    <ui:Button.Icon>
-                        <ui:FontIcon FontFamily="{StaticResource IconFont}" FontSize="18" Glyph="&#xE95E;" />
-                    </ui:Button.Icon>
-                </ui:Button>
-
-                <StackPanel Margin="0,12,0,0" HorizontalAlignment="Center" Orientation="Horizontal">
-                    <ui:Button
-                        x:Name="RecommendButton"
-                        Margin="0,0,8,0"
-                        Appearance="Transparent"
-                        BorderBrush="#66FFFFFF"
-                        BorderThickness="1"
-                        Click="OnRecommendClick"
-                        Content="一键推荐优化"
-                        Foreground="White"
-                        ToolTip="推荐方案仅含安全项，应用前先看对比清单">
-                        <ui:Button.Icon>
-                            <ui:FontIcon FontFamily="{StaticResource IconFont}" Foreground="White" Glyph="&#xEA80;" />
-                        </ui:Button.Icon>
-                    </ui:Button>
-                    <ui:Button
-                        Appearance="Transparent"
-                        BorderBrush="#66FFFFFF"
-                        BorderThickness="1"
-                        Click="OnRestorePointClick"
-                        Content="创建系统还原点"
-                        Foreground="White">
-                        <ui:Button.Icon>
-                            <ui:FontIcon FontFamily="{StaticResource IconFont}" Foreground="White" Glyph="&#xE777;" />
-                        </ui:Button.Icon>
-                    </ui:Button>
-                </StackPanel>
-
-                <WrapPanel Margin="0,18,0,0" HorizontalAlignment="Center">
-                    <Border Margin="4,0,4,8" Padding="12,6" Background="{StaticResource OnBrandChipBrush}" CornerRadius="14">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Margin="0,0,8,0" FontSize="13" Foreground="White" Style="{StaticResource IconText}" Text="&#xE770;" />
-                            <TextBlock x:Name="OsNameText" FontSize="12" Foreground="White" Text="Windows" />
-                            <TextBlock x:Name="OsDetailText" Margin="6,0,0,0" FontSize="12" Foreground="White" Opacity="0.9" Text="正在读取系统信息…" />
-                        </StackPanel>
-                    </Border>
-                    <Border Margin="4,0,4,8" Padding="12,6" Background="{StaticResource OnBrandChipBrush}" CornerRadius="14">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock x:Name="ActivationIcon" Margin="0,0,8,0" FontSize="13" Foreground="White" Style="{StaticResource IconText}" Text="&#xE946;" />
-                            <TextBlock x:Name="ActivationText" FontSize="12" Foreground="White" Text="激活状态：查询中…" />
-                        </StackPanel>
-                    </Border>
-                    <Border Margin="4,0,4,8" Padding="12,6" Background="{StaticResource OnBrandChipBrush}" CornerRadius="14">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock  Margin="0,0,8,0" FontSize="13" Foreground="White" Style="{StaticResource IconText}" Text="&#xE917;" />
-                            <TextBlock x:Name="UptimeText" FontSize="12" Foreground="White" Text="已开机 —" />
-                        </StackPanel>
-                    </Border>
-                    <Border Margin="4,0,4,8" Padding="12,6" Background="{StaticResource OnBrandChipBrush}" CornerRadius="14">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock  Margin="0,0,8,0" FontSize="13" Foreground="White" Style="{StaticResource IconText}" Text="&#xE977;" />
-                            <TextBlock x:Name="MachineText" FontSize="12" Foreground="White" Text="—" />
-                        </StackPanel>
-                    </Border>
-                </WrapPanel>
-            </StackPanel>
+                <!--  底部小入口（代码生成：安全防护 / 陪伴天数 / 软件更新，全部真实读取）  -->
+                <UniformGrid x:Name="GuardRow" Grid.Row="1" Margin="0,18,0,0" Columns="3" />
+            </Grid>
         </Border>
 
         <!--  ======== 快捷入口 + 待处理（代码生成，见 DashboardPage.Categories.cs） ========  -->

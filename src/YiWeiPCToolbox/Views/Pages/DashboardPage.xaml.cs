@@ -19,10 +19,12 @@ public partial class DashboardPage : Page
     private readonly Queue<double> _cpu = new(), _mem = new(), _gpu = new(), _net = new();
     private bool _staticLoaded, _sampling;
     private int _tick;
+    private readonly YiWeiPCToolbox.Controls.ScanBadge _badge = new(210);
 
     public DashboardPage()
     {
         InitializeComponent();
+        BadgeHost.Content = _badge;
         RefreshScore();
         Shell.BadgesChanged += RefreshScore;
         _timer.Tick += async (_, _) => await SampleAsync();
@@ -36,7 +38,14 @@ public partial class DashboardPage : Page
             if (!_staticLoaded) await LoadStaticAsync();
         };
         Unloaded += (_, _) => _timer.Stop();
-        SizeChanged += (_, e) => MetricsGrid.Columns = e.NewSize.Width < 900 ? 2 : 4;
+        SizeChanged += (_, e) =>
+        {
+            MetricsGrid.Columns = e.NewSize.Width < 900 ? 2 : 4;
+            // 窄窗口时隐藏右侧浮层卡片，保证标题与按钮不被挤压
+            var narrow = e.NewSize.Width < 1020;
+            GlassCard.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+            GlassColumn.Width = narrow ? new GridLength(0) : new GridLength(300);
+        };
         HistoryService.Entries.CollectionChanged += (_, _) => Dispatcher.BeginInvoke(RefreshRecent);
     }
 
@@ -166,22 +175,20 @@ public partial class DashboardPage : Page
 
     private void OnHealthClick(object sender, RoutedEventArgs e) => Shell.Navigate(typeof(HealthCheckPage), "run");
 
-    /// <summary>主视觉：显示上次完整体检的真实得分；没体检过就显示「—」并引导体检。</summary>
+    /// <summary>主视觉：显示上次完整体检的真实得分；没体检过就显示盾牌图标并引导体检。</summary>
     private void RefreshScore()
     {
         var s = AppSettings.Current;
         if (s.LastHealthScore < 0)
         {
-            ScoreRing.Value = 0;
-            ScoreRing.Label = "—";
+            _badge.SetScore(null, "尚未体检");
             ScoreText.Text = "还没有体检过";
-            ScoreSubText.Text = "体检会读取本机真实状态，并按公开的扣分规则打分。";
+            ScoreSubText.Text = "体检会读取本机真实状态，并按公开的扣分规则打分，有问题可一键修复。";
             HealthButton.Content = "立即体检";
             return;
         }
         var score = s.LastHealthScore;
-        ScoreRing.Value = score;
-        ScoreRing.Label = score.ToString();
+        _badge.SetScore(score, "上次体检得分");
         ScoreText.Text = score >= 90 ? "电脑状态很好" : score >= 70 ? "有几项可以优化" : "建议尽快处理";
         ScoreSubText.Text = s.LastHealthTime is { } t ? $"上次体检 {t:M月d日 HH:mm}，得分 {score}。状态可能已变化，建议定期体检。" : $"上次体检得分 {score}。";
         HealthButton.Content = "重新体检";

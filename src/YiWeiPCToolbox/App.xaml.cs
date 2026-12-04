@@ -49,6 +49,8 @@ public partial class App : Application
         MaintenanceService.EnsureRegistered();
         QuickToolsService.EnsureRegistered();
         IconRepairService.EnsureRegistered();
+        SecurityExtras.EnsureRegistered();
+        SystemExtras.EnsureRegistered();
         var window = new MainWindow();
         MainWindow = window;
         StartInTray = e.Args.Any(a => string.Equals(a, "--tray", StringComparison.OrdinalIgnoreCase));

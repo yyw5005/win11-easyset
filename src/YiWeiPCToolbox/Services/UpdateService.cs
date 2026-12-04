@@ -12,22 +12,49 @@ using Wpf.Ui.Controls;
 
 namespace YiWeiPCToolbox.Services;
 
-public sealed record ReleaseAsset(string Name, string Url, long Size);
+public sealed record ReleaseAsset(string Name, string Url, long Size, string? Digest = null);
 
 public sealed record ReleaseInfo(Version Version, string Tag, string Url, string Notes, bool IsNewer, IReadOnlyList<ReleaseAsset> Assets)
 {
     /// <summary>
-    /// 安装包：优先新文件名 YiWeiPCToolbox-v版本-win-x64.zip（v1.3.0 起），
-    /// 其次旧文件名 Win11EasySet-v版本-win-x64.zip（v1.2.0 及更早，或兼容包）。
+    /// v1.5.0 起每个版本只发布一个文件：YiWeiPCToolbox-v版本.exe（单文件程序，用 GitHub 接口返回的 SHA-256 摘要校验）。
+    /// 找不到时退回旧的 zip 形式（以防万一）。
     /// </summary>
-    public ReleaseAsset? Zip => PickZip();
+    public ReleaseAsset? Exe => PickExe();
+
+    /// <summary>旧形式安装包：优先 YiWeiPCToolbox-v版本-win-x64.zip（v1.3.0 ~ v1.4.0），其次 Win11EasySet-v版本-win-x64.zip。</summary>
+    public ReleaseAsset? Zip => Exe == null ? PickZip() : null;
 
     /// <summary>与所选安装包同名的校验文件（xxx.zip → xxx.sha256.txt），不会混用另一套文件名的校验文件。</summary>
     public ReleaseAsset? Sha => Zip is { } z
         ? Assets.FirstOrDefault(a => a.Name.Equals(z.Name[..^4] + ".sha256.txt", StringComparison.OrdinalIgnoreCase))
         : null;
 
+    /// <summary>实际要下载的文件（exe 或 zip）。</summary>
+    public ReleaseAsset? Package => Exe ?? Zip;
+
+    /// <summary>exe 的期望 SHA-256：优先 GitHub 接口的 asset digest，其次发布说明里写的「SHA-256」。</summary>
+    public string? ExpectedExeSha
+    {
+        get
+        {
+            if (Exe is not { } e) return null;
+            if (e.Digest is { } d && d.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) && d.Length == 71) return d[7..];
+            var m = System.Text.RegularExpressions.Regex.Match(Notes ?? "", @"SHA-?256[^0-9a-fA-F]{0,40}([0-9a-fA-F]{64})", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            return m.Success ? m.Groups[1].Value : null;
+        }
+    }
+
     private static readonly string[] Prefixes = { AppInfo.AssetPrefix, AppInfo.LegacyName };
+
+    private ReleaseAsset? PickExe()
+    {
+        var exact = Assets.FirstOrDefault(a => a.Name.Equals(AppInfo.ExeAssetName(Tag), StringComparison.OrdinalIgnoreCase));
+        if (exact != null) return exact;
+        // 万一 GitHub 保留了中文名，或以后改了命名：认任何以前缀开头的 .exe，以及「一维PC工具箱.exe」
+        return Assets.FirstOrDefault(a => a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                                          && (a.Name.StartsWith(AppInfo.AssetPrefix, StringComparison.OrdinalIgnoreCase) || a.Name.Equals(AppInfo.ExeName, StringComparison.OrdinalIgnoreCase)));
+    }
 
     private ReleaseAsset? PickZip()
     {
@@ -42,7 +69,6 @@ public sealed record ReleaseInfo(Version Version, string Tag, string Url, string
                                                  && a.Name.EndsWith("-win-x64.zip", StringComparison.OrdinalIgnoreCase) && HasSha(a));
             if (any != null) return any;
         }
-        // 没有配套校验文件时仍返回安装包（下载前会因缺少校验文件而拒绝自动安装，并提示去网页下载）
         return Prefixes.Select(p => Assets.FirstOrDefault(a => a.Name.StartsWith(p + "-", StringComparison.OrdinalIgnoreCase)
                                                                && a.Name.EndsWith("-win-x64.zip", StringComparison.OrdinalIgnoreCase)))
                        .FirstOrDefault(a => a != null);
@@ -53,7 +79,8 @@ public sealed record ReleaseInfo(Version Version, string Tag, string Url, string
 }
 
 /// <summary>
-/// 自动更新：通过 GitHub Releases 接口检查新版本 → 下载 zip → 用 .sha256.txt 校验（不一致则拒绝安装）→ 解压 →
+/// 自动更新：通过 GitHub Releases 接口检查新版本 → 下载单文件 exe（v1.5.0 起）→ 用 GitHub 返回的 SHA-256 摘要校验（不一致则拒绝安装）
+/// → 检查文件里的版本信息与产品名 → 旧的 zip 形式也兼容（下载 zip + .sha256.txt 校验 → 解压）→
 /// 生成一个小的 PowerShell 更新脚本：等本程序退出后替换 exe（保留 .bak 备份，替换失败自动还原）并重新启动。
 /// </summary>
 public static class UpdateService
@@ -103,7 +130,9 @@ public static class UpdateService
         var assets = new List<ReleaseAsset>();
         if (root.TryGetProperty("assets", out var arr) && arr.ValueKind == JsonValueKind.Array)
             foreach (var a in arr.EnumerateArray())
-                assets.Add(new ReleaseAsset(a.GetProperty("name").GetString() ?? "", a.GetProperty("browser_download_url").GetString() ?? "", a.TryGetProperty("size", out var s) ? s.GetInt64() : 0));
+                assets.Add(new ReleaseAsset(a.GetProperty("name").GetString() ?? "", a.GetProperty("browser_download_url").GetString() ?? "",
+                    a.TryGetProperty("size", out var s) ? s.GetInt64() : 0,
+                    a.TryGetProperty("digest", out var dg) && dg.ValueKind == JsonValueKind.String ? dg.GetString() : null));
         var ver = ParseVersion(tag);
         var cur = AppInfo.Version;
         var isNewer = ver > new Version(cur.Major, cur.Minor, Math.Max(cur.Build, 0));
@@ -160,11 +189,11 @@ public static class UpdateService
             Content = new System.Windows.Controls.TextBlock { Text = notes, TextWrapping = TextWrapping.Wrap, LineHeight = 20 },
         });
         var status = new System.Windows.Controls.TextBlock { Margin = new Thickness(0, 12, 0, 0), TextWrapping = TextWrapping.Wrap, FontSize = 12 };
-        status.Text = r.Zip == null ? "⚠ 这个版本没有找到安装包，只能前往网页下载。" :
-            downloadedExe != null ? "安装包已下载并通过 SHA-256 校验。" : $"安装包：{r.Zip.Name}（{SystemInfoService.FormatBytes(r.Zip.Size)}），下载后会先校验 SHA-256。";
+        status.Text = r.Package == null ? "⚠ 这个版本没有找到程序文件，只能前往网页下载。" :
+            downloadedExe != null ? "新版本已下载并通过 SHA-256 校验。" : $"程序文件：{r.Package.Name}（{SystemInfoService.FormatBytes(r.Package.Size)}），下载后会先校验 SHA-256。";
         content.Children.Add(status);
 
-        var res = await Shell.Dialogs.ShowAsync($"发现新版本 {r.Tag}", content, r.Zip != null ? "立即更新" : "前往下载页", "以后再说", "跳过此版本");
+        var res = await Shell.Dialogs.ShowAsync($"发现新版本 {r.Tag}", content, r.Package != null ? "立即更新" : "前往下载页", "以后再说", "跳过此版本");
         if (res == ContentDialogResult.Secondary)
         {
             AppSettings.Current.SkippedVersion = r.Tag;
@@ -173,7 +202,7 @@ public static class UpdateService
             return;
         }
         if (res != ContentDialogResult.Primary) return;
-        if (r.Zip == null) { ProcessRunner.ShellOpen(r.Url); return; }
+        if (r.Package == null) { ProcessRunner.ShellOpen(r.Url); return; }
         await UpdateNowAsync(r, downloadedExe);
     }
 
@@ -196,29 +225,30 @@ public static class UpdateService
         }
     }
 
-    /// <summary>下载 zip 与校验文件，校验通过后解压，返回新 exe 路径。校验不一致时删除下载内容并抛出异常。</summary>
+    /// <summary>下载新版本并校验，返回新 exe 路径。校验不一致时删除下载内容并抛出异常。</summary>
     public static async Task<string> DownloadAndVerifyAsync(ReleaseInfo r, IProgress<double>? progress, CancellationToken ct)
     {
-        if (r.Zip == null) throw new FriendlyException("该版本没有可下载的安装包。");
-        if (r.Sha == null) throw new FriendlyException("该版本缺少 SHA-256 校验文件，为安全起见拒绝自动安装，请前往网页手动下载。");
+        if (r.Exe != null) return await DownloadExeAsync(r, progress, ct);
+        return await DownloadZipAsync(r, progress, ct);
+    }
+
+    private static string PrepareDir(ReleaseInfo r)
+    {
         var dir = Path.Combine(Path.GetTempPath(), AppInfo.AssetPrefix + "_update", r.Tag);
         if (Directory.Exists(dir)) Directory.Delete(dir, true);
         Directory.CreateDirectory(dir);
-        using var http = Client(600);
+        return dir;
+    }
 
-        string shaText;
-        try { shaText = await http.GetStringAsync(r.Sha.Url, ct); }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { throw new FriendlyException("下载校验文件失败：" + e.Message); }
-        var expected = ParseSha(shaText);
-        if (!expected.TryGetValue(r.Zip.Name, out var zipHash)) throw new FriendlyException("校验文件中没有安装包的哈希值，拒绝安装。");
-
-        var zipPath = Path.Combine(dir, r.Zip.Name);
-        using (var resp = await http.GetAsync(r.Zip.Url, HttpCompletionOption.ResponseHeadersRead, ct))
+    private static async Task DownloadToAsync(HttpClient http, ReleaseAsset asset, string path, IProgress<double>? progress, CancellationToken ct)
+    {
+        try
         {
-            if (!resp.IsSuccessStatusCode) throw new FriendlyException($"下载安装包失败：GitHub 返回 {(int)resp.StatusCode}");
-            var total = resp.Content.Headers.ContentLength ?? r.Zip.Size;
+            using var resp = await http.GetAsync(asset.Url, HttpCompletionOption.ResponseHeadersRead, ct);
+            if (!resp.IsSuccessStatusCode) throw new FriendlyException($"下载失败：GitHub 返回 {(int)resp.StatusCode}");
+            var total = resp.Content.Headers.ContentLength ?? asset.Size;
             await using var src = await resp.Content.ReadAsStreamAsync(ct);
-            await using var dst = File.Create(zipPath);
+            await using var dst = File.Create(path);
             var buf = new byte[1 << 16];
             long done = 0;
             int n;
@@ -229,6 +259,58 @@ public static class UpdateService
                 if (total > 0) progress?.Report(done * 100.0 / total);
             }
         }
+        catch (HttpRequestException e) { throw new FriendlyException("下载失败：" + e.Message); }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested) { throw new FriendlyException("下载超时，请检查网络后再试。"); }
+    }
+
+    /// <summary>
+    /// v1.5.0 起：直接下载单文件 exe，保存为「一维PC工具箱.exe」，用 GitHub 接口返回的 SHA-256 摘要（或发布说明里的 SHA-256）校验，
+    /// 再检查文件内的产品名与版本号是否就是这个版本。
+    /// </summary>
+    private static async Task<string> DownloadExeAsync(ReleaseInfo r, IProgress<double>? progress, CancellationToken ct)
+    {
+        var asset = r.Exe!;
+        var expected = r.ExpectedExeSha
+                       ?? throw new FriendlyException("这个版本没有提供 SHA-256 校验值，为安全起见拒绝自动安装，请前往网页手动下载。");
+        var dir = PrepareDir(r);
+        var path = Path.Combine(dir, AppInfo.ExeName);
+        using var http = Client(600);
+        await DownloadToAsync(http, asset, path, progress, ct);
+
+        var actual = await HashAsync(path);
+        if (!actual.Equals(expected, StringComparison.OrdinalIgnoreCase))
+        {
+            try { Directory.Delete(dir, true); } catch { }
+            Logger.Error($"更新文件校验失败：期望 {expected}，实际 {actual}");
+            throw new FriendlyException("新版本 SHA-256 校验不一致，可能下载不完整或被篡改，已拒绝安装。");
+        }
+
+        // 版本信息检查：产品名必须是本程序，文件版本必须等于发布版本
+        var vi = FileVersionInfo.GetVersionInfo(path);
+        if (!string.Equals(vi.ProductName, AppInfo.AppName, StringComparison.Ordinal))
+            throw new FriendlyException($"下载的文件产品名为「{vi.ProductName}」，不是{AppInfo.AppName}，已拒绝安装。");
+        if (Version.TryParse(vi.FileVersion, out var fv) && new Version(fv.Major, fv.Minor, Math.Max(fv.Build, 0)) != r.Version)
+            throw new FriendlyException($"下载的文件版本是 {vi.FileVersion}，与发布版本 {r.Tag} 不一致，已拒绝安装。");
+        Logger.Success($"新版本 {r.Tag} 已下载并通过 SHA-256 与版本信息校验");
+        return path;
+    }
+
+    /// <summary>旧形式：下载 zip 与校验文件，校验通过后解压，返回新 exe 路径。</summary>
+    private static async Task<string> DownloadZipAsync(ReleaseInfo r, IProgress<double>? progress, CancellationToken ct)
+    {
+        if (r.Zip == null) throw new FriendlyException("该版本没有可下载的程序文件。");
+        if (r.Sha == null) throw new FriendlyException("该版本缺少 SHA-256 校验文件，为安全起见拒绝自动安装，请前往网页手动下载。");
+        var dir = PrepareDir(r);
+        using var http = Client(600);
+
+        string shaText;
+        try { shaText = await http.GetStringAsync(r.Sha.Url, ct); }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { throw new FriendlyException("下载校验文件失败：" + e.Message); }
+        var expected = ParseSha(shaText);
+        if (!expected.TryGetValue(r.Zip.Name, out var zipHash)) throw new FriendlyException("校验文件中没有安装包的哈希值，拒绝安装。");
+
+        var zipPath = Path.Combine(dir, r.Zip.Name);
+        await DownloadToAsync(http, r.Zip, zipPath, progress, ct);
 
         var actual = await HashAsync(zipPath);
         if (!actual.Equals(zipHash, StringComparison.OrdinalIgnoreCase))
@@ -240,8 +322,6 @@ public static class UpdateService
 
         var extract = Path.Combine(dir, "files");
         ZipFile.ExtractToDirectory(zipPath, extract, true);
-        // 程序文件名：v1.4.0 起主安装包里是「一维PC工具箱.exe」，v1.3.0 是 YiWeiPCToolbox.exe，兼容包里是 Win11EasySet.exe，三种都接受。
-        // 下载的新程序会覆盖「当前正在运行的文件」，文件名保持当前的不变（改名由启动时的改名提示完成）。
         var exe = AppInfo.KnownExeNames
                       .Select(n => Directory.GetFiles(extract, n, SearchOption.AllDirectories).FirstOrDefault())
                       .FirstOrDefault(f => f != null)

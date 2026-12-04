@@ -23,6 +23,31 @@ public partial class MainWindow : FluentWindow
     private readonly Dictionary<string, Type> _lastPageOfModule = new();
     private readonly Dictionary<Type, Button> _subNavButtons = new();
     private readonly Dictionary<string, Border> _moduleBadges = new();
+    private readonly Dictionary<string, (Border Tile, SymbolIcon Icon)> _moduleTiles = new();
+    private string? _selectedModuleKey;
+
+    private static readonly Brush TileIdle = Freeze(new LinearGradientBrush(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF), 90));
+    private static readonly Brush TileStroke = Freeze(new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)));
+    private static readonly Brush TileSelected = Freeze(new LinearGradientBrush(Colors.White, Color.FromRgb(0xE8, 0xF0, 0xFF), 90));
+    private static readonly Brush BrandBrushCode = Freeze(new SolidColorBrush(Color.FromRgb(0x25, 0x63, 0xEB)));
+
+    private static Brush Freeze(Brush b) { b.Freeze(); return b; }
+
+    /// <summary>顶部模块选中态：白色方块 + 品牌蓝图标 + 轻微弹跳。</summary>
+    private void SelectModuleTile(string key)
+    {
+        if (_selectedModuleKey == key) return;
+        _selectedModuleKey = key;
+        foreach (var (k, (tile, icon)) in _moduleTiles)
+        {
+            var on = k == key;
+            tile.Background = on ? TileSelected : TileIdle;
+            tile.BorderBrush = on ? Brushes.Transparent : TileStroke;
+            icon.Foreground = on ? BrandBrushCode : Brushes.White;
+            tile.Effect = on ? new System.Windows.Media.Effects.DropShadowEffect { Color = Color.FromRgb(0x0B, 0x2A, 0x8A), BlurRadius = 14, ShadowDepth = 3, Direction = 270, Opacity = 0.35 } : null;
+            if (on) YiWeiPCToolbox.Controls.Motion.Pop(tile);
+        }
+    }
     private AppModule? _currentModule;
     private Type? _currentPage;
 
@@ -90,8 +115,15 @@ public partial class MainWindow : FluentWindow
     {
         foreach (var m in ModuleCatalog.Modules)
         {
-            var icon = new SymbolIcon { Symbol = m.Icon, FontSize = 26, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center };
-            var text = new TextBlock { Text = m.Title, FontSize = 13, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
+            // v1.5：大图标放在圆角「玻璃」方块里（白色半透明底 + 顶部高光），选中时方块变白、图标变品牌蓝
+            var icon = new SymbolIcon { Symbol = m.Icon, FontSize = 26, Filled = true, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var tile = new Border
+            {
+                Width = 48, Height = 48, CornerRadius = new CornerRadius(15), HorizontalAlignment = HorizontalAlignment.Center,
+                Background = TileIdle, BorderBrush = TileStroke, BorderThickness = new Thickness(1), Child = icon,
+            };
+            _moduleTiles[m.Key] = (tile, icon);
+            var text = new TextBlock { Text = m.Title, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
             var badge = new Border
             {
                 Background = new SolidColorBrush(Color.FromRgb(0xEF, 0x44, 0x44)), CornerRadius = new CornerRadius(8), MinWidth = 16, Height = 16,
@@ -101,14 +133,14 @@ public partial class MainWindow : FluentWindow
             };
             _moduleBadges[m.Key] = badge;
             var iconHost = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
-            iconHost.Children.Add(icon);
+            iconHost.Children.Add(tile);
             iconHost.Children.Add(badge);
             var content = new StackPanel();
             content.Children.Add(iconHost);
             content.Children.Add(text);
             var b = new Button
             {
-                Content = content, Tag = m.Key, MinWidth = 92, Height = 78, Margin = new Thickness(2, 0, 2, 0),
+                Content = content, Tag = m.Key, MinWidth = 92, Height = 96, Margin = new Thickness(2, 0, 2, 0),
                 ToolTip = string.Join("、", m.Pages.Select(p => p.Title)),
             };
             b.SetResourceReference(StyleProperty, "ModuleTabButton");
@@ -149,6 +181,7 @@ public partial class MainWindow : FluentWindow
         foreach (var (key, btn) in _moduleButtons) btn.Tag = key; // 保持 Tag
         foreach (var (key, btn) in _moduleButtons)
             btn.SetValue(ModuleTab.IsSelectedProperty, key == module.Key);
+        SelectModuleTile(module.Key);
         foreach (var (type, btn) in _subNavButtons)
             btn.SetValue(ModuleTab.IsSelectedProperty, type == pageType);
 

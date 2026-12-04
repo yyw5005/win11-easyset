@@ -35,13 +35,10 @@ jobs:
           if ("${{ github.ref_type }}" -eq "tag") {
             $v = "${{ github.ref_name }}".TrimStart('v')
           } else {
-            $v = "1.4.0"
+            $v = "1.5.0"
           }
           # 仅保留 主.次.修订 用于程序集版本
-          # 发布文件：
-          #   主安装包   YiWeiPCToolbox-v{版本}-win-x64.zip（v1.4.0 起内含「一维PC工具箱.exe」，zip 使用 UTF-8 文件名）+ .sha256.txt（UTF-8）
-          #   兼容安装包 Win11EasySet-v{版本}-win-x64.zip（内含同一个程序，文件名为 Win11EasySet.exe）+ .sha256.txt
-          #              —— 给 v1.1.0 / v1.2.0 的自动更新用（它们只认这个文件名），请继续保留
+          # 发布文件（v1.5.0 起）：只有一个 YiWeiPCToolbox-v{版本}.exe，SHA-256 由 GitHub 接口的 asset digest 提供，同时写进发布说明
           $core = ($v -split '[-+]')[0]
           "version=$v" >> $env:GITHUB_OUTPUT
           "core=$core" >> $env:GITHUB_OUTPUT
@@ -60,52 +57,30 @@ jobs:
           -p:Version=${{ steps.ver.outputs.core }}
           -o publish
 
-      - name: Package zip + SHA256 (主安装包 + 旧版兼容包)
+      - name: Package single exe + SHA256（v1.5.0 起每个版本只发布一个 exe）
         id: pkg
         shell: pwsh
         run: |
           $v = "${{ steps.ver.outputs.version }}"
-          Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-          $utf8 = New-Object System.Text.UTF8Encoding($false)
-          function Pack($prefix, $exeName) {
-            $name = "$prefix-v$v-win-x64"
-            $dir = "dist-$prefix"
-            New-Item -ItemType Directory -Force -Path $dir | Out-Null
-            Copy-Item -LiteralPath publish/YiWeiPCToolbox.exe -Destination (Join-Path $dir $exeName)
-            Copy-Item README.md, LICENSE, CHANGELOG.md $dir
-            if (Test-Path "$name.zip") { Remove-Item "$name.zip" }
-            # 明确用 UTF-8 写文件名（会设置 zip 的 UTF-8 标志位），中文文件名在资源管理器 / 7-Zip / .NET 中都能正确解压
-            [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path $dir).Path, (Join-Path (Get-Location) "$name.zip"), [System.IO.Compression.CompressionLevel]::Optimal, $false, $utf8)
-            $exeHash = (Get-FileHash -LiteralPath (Join-Path $dir $exeName) -Algorithm SHA256).Hash.ToLower()
-            $zipHash = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower()
-            [System.IO.File]::WriteAllText((Join-Path (Get-Location) "$name.sha256.txt"), "$zipHash  $name.zip`n$exeHash  $exeName`n", $utf8)
-            Get-Content "$name.sha256.txt" -Encoding utf8 | Write-Host
-            # 校验：压缩包里必须有这个文件名（防止编码问题导致文件名乱码）
-            $zip = [System.IO.Compression.ZipFile]::Open((Join-Path (Get-Location) "$name.zip"), 'Read', $utf8)
-            $names = $zip.Entries | ForEach-Object { $_.FullName }
-            $zip.Dispose()
-            Write-Host ("压缩包内容：" + ($names -join ', '))
-            if ($names -notcontains $exeName) { throw "压缩包 $name.zip 中没有找到 $exeName" }
-            return $name
-          }
-          $main = Pack "YiWeiPCToolbox" "一维PC工具箱.exe"
-          $legacy = Pack "Win11EasySet" "Win11EasySet.exe"
-          # 两个压缩包里的程序必须是同一个文件
-          $a = (Get-FileHash -LiteralPath "dist-YiWeiPCToolbox/一维PC工具箱.exe").Hash
-          $b = (Get-FileHash -LiteralPath dist-Win11EasySet/Win11EasySet.exe).Hash
-          if ($a -ne $b) { throw "主安装包与兼容包中的程序不一致" }
-          "name=$main" >> $env:GITHUB_OUTPUT
-          "legacy=$legacy" >> $env:GITHUB_OUTPUT
+          $core = "${{ steps.ver.outputs.core }}"
+          # GitHub 会把资产名里的非字母数字字符（包括中文）替换掉，所以发布文件用英文名；
+          # 程序内的更新器下载后保存为「一维PC工具箱.exe」，手动下载的用户首次运行时会提议改成中文名。
+          $name = "YiWeiPCToolbox-v$v.exe"
+          Copy-Item -LiteralPath publish/YiWeiPCToolbox.exe -Destination $name
+          $hash = (Get-FileHash -LiteralPath $name -Algorithm SHA256).Hash.ToLower()
+          # 校验 PE 版本信息：产品名与文件版本必须正确，否则更新器会拒绝安装
+          $vi = (Get-Item -LiteralPath $name).VersionInfo
+          Write-Host ("产品名：" + $vi.ProductName + "  文件版本：" + $vi.FileVersion + "  SHA-256：" + $hash)
+          if ($vi.ProductName -ne "一维PC工具箱") { throw "产品名不正确：$($vi.ProductName)" }
+          if (-not $vi.FileVersion.StartsWith($core)) { throw "文件版本 $($vi.FileVersion) 与 $core 不一致" }
+          "name=$name" >> $env:GITHUB_OUTPUT
+          "sha=$hash" >> $env:GITHUB_OUTPUT
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.pkg.outputs.name }}
-          path: |
-            ${{ steps.pkg.outputs.name }}.zip
-            ${{ steps.pkg.outputs.name }}.sha256.txt
-            ${{ steps.pkg.outputs.legacy }}.zip
-            ${{ steps.pkg.outputs.legacy }}.sha256.txt
+          path: ${{ steps.pkg.outputs.name }}
           if-no-files-found: error
 
       - name: Release notes (this version only)
@@ -116,7 +91,7 @@ jobs:
           $text = Get-Content CHANGELOG.md -Raw -Encoding UTF8
           $m = [regex]::Match($text, "(?ms)^## v$([regex]::Escape($v))\b.*?(?=^## |\z)")
           $body = if ($m.Success) { $m.Value.Trim() } else { $text }
-          $body += "`n`n---`n**下载：** ``YiWeiPCToolbox-v$v-win-x64.zip``，解压后右键「一维PC工具箱.exe」→「以管理员身份运行」。可用同名 ``.sha256.txt`` 校验文件完整性。`n`n``Win11EasySet-v$v-win-x64.zip`` 是给 v1.1.0 / v1.2.0 自动更新用的兼容包（里面是同一个程序，只是文件名不同），手动下载请选上面那个。"
+          $body += "`n`n---`n**下载：** ``${{ steps.pkg.outputs.name }}``（只有这一个文件，下载后双击即可运行，首次运行会提示以管理员身份运行；可改名为「一维PC工具箱.exe」，程序也会提议帮你改名）。`n`nSHA-256：``${{ steps.pkg.outputs.sha }}``"
           Set-Content -Path release-notes.md -Value $body -Encoding UTF8
           Get-Content release-notes.md
 
@@ -128,8 +103,4 @@ jobs:
           body_path: release-notes.md
           draft: false
           prerelease: ${{ contains(github.ref_name, '-') }}
-          files: |
-            ${{ steps.pkg.outputs.name }}.zip
-            ${{ steps.pkg.outputs.name }}.sha256.txt
-            ${{ steps.pkg.outputs.legacy }}.zip
-            ${{ steps.pkg.outputs.legacy }}.sha256.txt
+          files: ${{ steps.pkg.outputs.name }}

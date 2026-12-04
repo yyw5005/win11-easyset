@@ -7,7 +7,7 @@
         一维PC工具箱 设计令牌（Design Tokens）。完整说明见 docs/design-system.md。
         规则：页面与控件只引用这里的令牌和 WPF-UI 主题资源，不要在页面里随手写颜色、字号和间距。
         • 只有一个强调色：品牌蓝。分类颜色只出现在图标块里，不用于文字和边框。
-        • 层次靠「表面阶梯 + 1px 细边框」，不用阴影，不用紫色渐变。
+        • 层次靠「表面阶梯 + 1px 细边框」；v1.5 起可点击卡片悬停时抬升 3px 并出现极淡的品牌蓝投影，首页主视觉使用柔和光晕。不用紫色渐变。
         • 文字对比度 ≥ 4.5:1；键盘焦点始终可见（2px 品牌蓝描边）。
     -->
 
@@ -29,10 +29,33 @@
         <GradientStop Offset="0" Color="#1D4ED8" />
         <GradientStop Offset="1" Color="#2563EB" />
     </LinearGradientBrush>
-    <!-- 顶部品牌区（标题栏 + 模块入口）：同色系横向渐变 -->
-    <LinearGradientBrush x:Key="HeaderBrush" StartPoint="0,0" EndPoint="1,0">
-        <GradientStop Offset="0" Color="#1D4ED8" />
+    <!-- 顶部品牌区（标题栏 + 模块入口）：同色系三段渐变，左深右亮，配合右上角柔光（v1.5） -->
+    <LinearGradientBrush x:Key="HeaderBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Offset="0" Color="#1B45C9" />
+        <GradientStop Offset="0.55" Color="#2563EB" />
+        <GradientStop Offset="1" Color="#3D7BF5" />
+    </LinearGradientBrush>
+    <!-- 顶部色带里的柔光圆（装饰，白色极低不透明度） -->
+    <RadialGradientBrush x:Key="HeaderGlowBrush">
+        <GradientStop Offset="0" Color="#30FFFFFF" />
+        <GradientStop Offset="1" Color="#00FFFFFF" />
+    </RadialGradientBrush>
+    <!-- 胶囊形主按钮（立即体检等）：亮蓝 → 品牌蓝 → 深蓝 -->
+    <LinearGradientBrush x:Key="CapsuleBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Offset="0" Color="#3B82F6" />
+        <GradientStop Offset="0.6" Color="#2563EB" />
+        <GradientStop Offset="1" Color="#1D4ED8" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="CapsuleHoverBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Offset="0" Color="#60A5FA" />
+        <GradientStop Offset="0.6" Color="#3B82F6" />
         <GradientStop Offset="1" Color="#2563EB" />
+    </LinearGradientBrush>
+    <!-- 首页主视觉：浅色通透底（品牌蓝极淡叠加，深浅主题都适用） -->
+    <LinearGradientBrush x:Key="HeroSurfaceBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Offset="0" Color="#1A2563EB" />
+        <GradientStop Offset="0.5" Color="#0A3B82F6" />
+        <GradientStop Offset="1" Color="#052563EB" />
     </LinearGradientBrush>
     <!-- 兼容旧引用：页面标题图标块使用纯品牌蓝 -->
     <SolidColorBrush x:Key="BrandGradient" Color="{StaticResource BrandColor}" />
@@ -56,8 +79,8 @@
 
     <!-- ───── 圆角 ───── -->
     <CornerRadius x:Key="RadiusSmall">4</CornerRadius>
-    <CornerRadius x:Key="RadiusCard">8</CornerRadius>
-    <CornerRadius x:Key="RadiusLarge">12</CornerRadius>
+    <CornerRadius x:Key="RadiusCard">12</CornerRadius>
+    <CornerRadius x:Key="RadiusLarge">16</CornerRadius>
     <CornerRadius x:Key="RadiusPill">999</CornerRadius>
 
     <!-- ───── 字体与字号 ───── -->

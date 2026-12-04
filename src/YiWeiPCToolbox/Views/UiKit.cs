@@ -222,10 +222,11 @@ public static class UiKit
     }
 
     /// <summary>
-    /// 可点击卡片的悬停反馈：只加深边框（不上浮、不加阴影），提示「可以点」，交互状态比静止状态对比更强。
+    /// 可点击卡片的悬停反馈（v1.5）：边框变为品牌蓝，卡片抬升 3px 并出现极淡投影；系统关闭动画时只变边框和投影。
     /// </summary>
     public static T HoverLift<T>(T element) where T : FrameworkElement
     {
+        Motion.SetHoverLift(element, true);
         element.MouseEnter += (_, _) => { if (element is Border b) b.SetResourceReference(Border.BorderBrushProperty, "AccentFillColorDefaultBrush"); };
         element.MouseLeave += (_, _) => { if (element is Border b && !b.IsKeyboardFocusWithin) b.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush"); };
         return element;

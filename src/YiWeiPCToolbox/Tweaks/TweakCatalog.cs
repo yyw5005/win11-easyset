@@ -292,6 +292,13 @@ public static class TweakCatalog
         // =====================================================================
         const TweakCategory ap = TweakCategory.Appearance;
 
+        // v1.5：DPI 修复（对应「设置 → 显示 → 缩放 → 修复应用模糊」）
+        list.Add(Toggle("appearance.fix_blurry", ap, "修复应用显示模糊",
+            "让 Windows 尝试修复在高分辨率屏幕或多显示器下显示模糊的旧程序（系统自带功能，对应设置里的「修复应用，使其不模糊」）。重新打开程序后生效。",
+            on: new[] { Dword(@"HKCU\Control Panel\Desktop", "EnablePerProcessSystemDPI", 1) },
+            off: new[] { Dword(@"HKCU\Control Panel\Desktop", "EnablePerProcessSystemDPI", 0) },
+            glyph: Glyphs.Display, settingsUri: "ms-settings:display-advanced", keywords: new[] { "dpi", "模糊", "缩放", "高分屏", "字体发虚" }));
+
         list.Add(Choice("appearance.app_mode", ap, "应用颜色模式",
             "应用窗口（设置、资源管理器、记事本等）使用浅色或深色。新版记事本也可在其「设置 > 应用主题」单独选择深色。",
             new[]
@@ -514,6 +521,20 @@ public static class TweakCatalog
         // =====================================================================
         const TweakCategory sy = TweakCategory.System;
 
+        // v1.5：蓝屏转储设置（CrashControl\CrashDumpEnabled）
+        const string crash = @"HKLM\SYSTEM\CurrentControlSet\Control\CrashControl";
+        list.Add(Choice("system.crash_dump", sy, "蓝屏时保存的转储文件",
+            "蓝屏时系统写入的内存转储类型。「小内存转储」只保存几百 KB 的 Minidump，足够分析停止代码；「完整内存转储」需要与内存一样大的空间。重启后生效。",
+            new[]
+            {
+                new TweakOption("7", "自动内存转储（系统默认）", Dword(crash, "CrashDumpEnabled", 7)),
+                new TweakOption("3", "小内存转储（Minidump）", Dword(crash, "CrashDumpEnabled", 3)),
+                new TweakOption("2", "内核内存转储", Dword(crash, "CrashDumpEnabled", 2)),
+                new TweakOption("1", "完整内存转储", Dword(crash, "CrashDumpEnabled", 1)),
+                new TweakOption("0", "不保存", Dword(crash, "CrashDumpEnabled", 0)),
+            }, defaultKey: "7", effect: ApplyEffect.Reboot, glyph: Glyphs.Error,
+            keywords: new[] { "蓝屏", "转储", "minidump", "dump", "crashcontrol" }));
+
         list.Add(PowerPlanTweak());
 
         list.Add(new CustomTweak
@@ -715,6 +736,17 @@ public static class TweakCatalog
             off: new[] { Del(@"HKLM\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization", "DODownloadMode") },
             recommended: "on", glyph: Glyphs.Network, keywords: new[] { "传递优化", "p2p", "上传" }));
 
+        // v1.5：自动更新方式（官方组策略，不禁用更新服务）
+        list.Add(Choice("update.au_mode", up, "自动更新方式",
+            "使用官方组策略 AUOptions 控制更新的下载与安装方式：改为「仅通知」后，有更新时只提醒，由你决定何时下载和安装。不会禁用 Windows 更新服务，安全更新仍可手动安装。家庭版对该策略的支持可能不完整。",
+            new[]
+            {
+                new TweakOption("default", "系统默认（自动下载并安装）", Del(WuPolicy + @"\AU", "NoAutoUpdate"), Del(WuPolicy + @"\AU", "AUOptions")),
+                new TweakOption("notify", "仅通知（下载和安装都由我决定）", Dword(WuPolicy + @"\AU", "NoAutoUpdate", 0), Dword(WuPolicy + @"\AU", "AUOptions", 2)),
+                new TweakOption("download", "自动下载，安装由我决定", Dword(WuPolicy + @"\AU", "NoAutoUpdate", 0), Dword(WuPolicy + @"\AU", "AUOptions", 3)),
+            }, defaultKey: "default", glyph: Glyphs.Sync, settingsUri: "ms-settings:windowsupdate",
+            keywords: new[] { "关闭自动更新", "自动更新", "auoptions", "仅通知", "更新方式" }));
+
         // =====================================================================
         // 游戏与性能
         // =====================================================================
@@ -792,6 +824,13 @@ public static class TweakCatalog
         // Microsoft Defender（只提供官方入口与组策略开关，不做任何绕过保护的操作）
         // =====================================================================
         const TweakCategory df = TweakCategory.Defender;
+
+        // v1.5：关闭自动播放（插入 U 盘、光盘时不自动运行，减少 U 盘病毒传播），对应「设置 → 蓝牙和其他设备 → 自动播放」
+        list.Add(Toggle("defender.no_autoplay", df, "关闭自动播放（防 U 盘病毒）",
+            "插入 U 盘、移动硬盘或光盘时不再弹出自动播放或自动运行，降低通过 U 盘传播病毒的风险。与系统设置里的「自动播放」开关是同一个设置。",
+            on: new[] { Dword(@"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\AutoplayHandlers", "DisableAutoplay", 1) },
+            off: new[] { Dword(@"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\AutoplayHandlers", "DisableAutoplay", 0) },
+            recommended: "on", glyph: Glyphs.Shield, settingsUri: "ms-settings:autoplay", keywords: new[] { "自动播放", "autoplay", "u盘病毒", "自动运行" }));
 
         list.Add(new CustomTweak
         {
