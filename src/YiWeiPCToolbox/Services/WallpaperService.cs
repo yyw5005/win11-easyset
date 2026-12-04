@@ -435,7 +435,7 @@ public static class WallpaperService
             WallpaperSource.Bing => "必应_" + SafeName(r.Key.Split("OHR.").LastOrDefault() ?? Hash(r.Key)),
             WallpaperSource.Wallhaven => "Wallhaven_" + r.Key[3..],
             WallpaperSource.Picsum => "Unsplash_" + r.Key[7..],
-            WallpaperSource.Spotlight => "聚焦_" + SafeName(Path.GetFileNameWithoutExtension(new Uri(r.FullUrl).AbsolutePath).Split('_').Reverse().Skip(1).FirstOrDefault() ?? r.Key[5..]),
+            WallpaperSource.Spotlight => "聚焦_" + SafeName(SpotlightName(r)),
             _ => $"Mac风格_{GradientWallpaperGenerator.Palettes[r.Palette].Name}_{GradientWallpaperGenerator.Styles[r.Style]}_{r.Width}x{r.Height}",
         };
         var ext = r.Source == WallpaperSource.Generated ? ".png" : Path.GetExtension(new Uri(r.FullUrl).AbsolutePath) is { Length: > 1 and < 6 } x && r.Source == WallpaperSource.Wallhaven ? x : ".jpg";
@@ -494,6 +494,13 @@ public static class WallpaperService
         {
             try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
         }
+    }
+
+    /// <summary>聚焦图片文件名：取地址里倒数第二段（如 gettyimages-659437730），取不到用记录的哈希。</summary>
+    private static string SpotlightName(WallpaperRecord r)
+    {
+        var parts = Path.GetFileNameWithoutExtension(new Uri(r.FullUrl).AbsolutePath).Split('_');
+        return parts.Length >= 2 ? parts[^2] : r.Key[5..];
     }
 
     private static string SafeName(string s)
