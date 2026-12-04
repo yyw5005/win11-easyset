@@ -249,25 +249,81 @@ public static class MaintenanceService
         Logger.Info($"已启动卸载更新 {u.Id}");
     }
 
-    /// <summary>通过 Windows 更新代理查询待安装的更新数量（需要联网，可能较慢）。返回 null 表示无法读取。</summary>
-    public static async Task<(int? Count, string Note)> CountPendingUpdatesAsync()
+    /// <summary>
+    /// Windows 更新代理查询结果。
+    /// Required：「需要安装」的更新（不含可选更新与病毒库定义更新），只有它参与体检扣分；
+    /// Optional：可选更新（BrowseOnly=1，例如预览版累积更新、.NET 预览），只作提示；
+    /// Definitions：Defender 病毒库等定义更新（系统会自动安装），只计数不扣分。
+    /// 标题各最多保留 5 条，供用户与「设置 → Windows 更新」核对。
+    /// </summary>
+    public sealed record PendingUpdates(int Required, IReadOnlyList<string> RequiredTitles,
+        int Optional, IReadOnlyList<string> OptionalTitles, int Definitions);
+
+    /// <summary>「定义更新」分类（Definition Updates）的固定分类 ID。</summary>
+    private const string DefinitionUpdatesCategory = "E0789628-CE08-4437-BE74-2495B842F43B";
+
+    /// <summary>通过 Windows 更新代理查询待安装的软件更新（需要联网，可能较慢）。Result 为 null 表示无法读取。</summary>
+    public static async Task<(PendingUpdates? Result, string Note)> CountPendingUpdatesAsync()
     {
-        const string script = """
-            try { $s = New-Object -ComObject Microsoft.Update.Session; $r = $s.CreateUpdateSearcher().Search("IsInstalled=0 and IsHidden=0 and Type='Software'");
-              'COUNT:' + $r.Updates.Count } catch { 'ERR:' + $_.Exception.Message }
-            """;
+        // 只查「软件」类更新，驱动更新由驱动页单独查询（DriverUpdateService，条件不变）。
+        // 逐条分类：BrowseOnly=1 为可选更新；分类含「定义更新」的为病毒库定义，二者都不算「待安装」。
+        var script = """
+            try {
+              $s = New-Object -ComObject Microsoft.Update.Session
+              $r = $s.CreateUpdateSearcher().Search("IsInstalled=0 and IsHidden=0 and Type='Software'")
+              $req = @(); $opt = @(); $def = 0
+              foreach ($u in $r.Updates) {
+                $isDef = $false
+                foreach ($c in $u.Categories) { if ($c.CategoryID -ieq '__DEF__') { $isDef = $true } }
+                $bo = $false; try { $bo = [bool]$u.BrowseOnly } catch { }
+                if ($isDef) { $def++ }
+                elseif ($bo) { $opt += [string]$u.Title }
+                else { $req += [string]$u.Title }
+              }
+              'JSON:' + (@{ Req = @($req); Opt = @($opt); Def = $def } | ConvertTo-Json -Compress -Depth 3)
+            } catch { 'ERR:' + $_.Exception.Message }
+            """.Replace("__DEF__", DefinitionUpdatesCategory);
         try
         {
             var r = await ProcessRunner.PowerShellAsync(script, 150_000);
             var o = r.StdOut.Trim();
-            var m = Regex.Match(o, @"COUNT:(\d+)");
-            if (m.Success) return (int.Parse(m.Groups[1].Value), "来自 Windows 更新代理的实时查询");
+            var at = o.IndexOf("JSON:", StringComparison.Ordinal);
+            if (at >= 0)
+            {
+                using var doc = JsonDocument.Parse(o[(at + 5)..].Trim());
+                var root = doc.RootElement;
+                static List<string> Titles(JsonElement root, string name)
+                {
+                    var list = new List<string>();
+                    if (!root.TryGetProperty(name, out var e)) return list;
+                    if (e.ValueKind == JsonValueKind.Array)
+                        list.AddRange(e.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString() ?? ""));
+                    else if (e.ValueKind == JsonValueKind.String) list.Add(e.GetString() ?? "");
+                    return list.Where(t => t.Length > 0).ToList();
+                }
+                var req = Titles(root, "Req");
+                var opt = Titles(root, "Opt");
+                var def = root.TryGetProperty("Def", out var d) && d.TryGetInt32(out var dn) ? dn : 0;
+                return (new PendingUpdates(req.Count, req.Take(5).ToList(), opt.Count, opt.Take(5).ToList(), def),
+                    "来自 Windows 更新代理的实时查询");
+            }
             return (null, "无法读取：" + (o.Contains("ERR:") ? o[(o.IndexOf("ERR:") + 4)..].Trim() : "Windows 更新服务没有返回结果"));
         }
         catch (Exception e)
         {
             return (null, "无法读取：" + e.Message);
         }
+    }
+
+    /// <summary>等待重启的来源说明（与 IsRebootPending 判定逻辑一致，只用于在详情里显示是哪一项）。</summary>
+    public static string RebootPendingSource()
+    {
+        var parts = new List<string>();
+        if (RegistryHelper.KeyExists(@"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired"))
+            parts.Add("Windows 更新");
+        if (RegistryHelper.KeyExists(@"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending"))
+            parts.Add("组件服务（CBS）");
+        return string.Join("、", parts);
     }
 
     public static bool IsRebootPending() =>

@@ -60,7 +60,7 @@ public static class HealthCheckService
         new HealthItem { Id = "rdp", Group = "安全", Title = "远程桌面", Glyph = Glyphs.Devices, Rule = "已开启扣 3 分（如果你确实在用，可以忽略）" },
         new HealthItem { Id = "privacy", Group = "体验", Title = "隐私与体验推荐项", Glyph = Glyphs.Lock, Rule = "每有 1 项未按推荐方案设置扣 1 分，最多扣 10 分" },
         new HealthItem { Id = "ads", Group = "体验", Title = "系统广告与推荐", Glyph = Glyphs.Megaphone, Rule = "每有 1 项未拦截扣 1 分，最多扣 8 分" },
-        new HealthItem { Id = "updates", Group = "更新", Title = "待安装的系统更新", Glyph = Glyphs.Sync, Rule = "有待安装更新扣 5 分；有等待重启的更新扣 3 分；读不到不扣分" },
+        new HealthItem { Id = "updates", Group = "更新", Title = "待安装的系统更新", Glyph = Glyphs.Sync, Rule = "有需要安装的更新扣 5 分（可选更新、病毒库定义更新不扣分）；有等待重启的更新扣 3 分；读不到不扣分" },
     };
 
     public static int Score(IEnumerable<HealthItem> items) => Math.Clamp(100 - items.Sum(i => i.Deduction), 0, 100);
@@ -262,16 +262,25 @@ public static class HealthCheckService
     private static async Task CheckUpdatesAsync(HealthItem i)
     {
         var reboot = MaintenanceService.IsRebootPending();
-        var (count, note) = await MaintenanceService.CountPendingUpdatesAsync();
-        if (count == null)
+        var rebootText = reboot ? $"；有更新等待重启（来源：{MaintenanceService.RebootPendingSource()}）" : "";
+        var (res, note) = await MaintenanceService.CountPendingUpdatesAsync();
+        if (res == null)
         {
-            Set(i, note + (reboot ? "；有更新等待重启" : ""), reboot ? CheckStatus.Warn : CheckStatus.Unknown, reboot ? 3 : 0);
+            Set(i, note + rebootText, reboot ? CheckStatus.Warn : CheckStatus.Unknown, reboot ? 3 : 0);
         }
         else
         {
-            var d = (count > 0 ? 5 : 0) + (reboot ? 3 : 0);
-            Set(i, $"待安装 {count} 个" + (reboot ? "；有更新等待重启" : ""), d == 0 ? CheckStatus.Good : CheckStatus.Warn, d);
+            var d = (res.Required > 0 ? 5 : 0) + (reboot ? 3 : 0);
+            var sb = new System.Text.StringBuilder($"待安装 {res.Required} 个");
+            if (res.Optional > 0) sb.Append($"；另有 {res.Optional} 个可选更新，不扣分");
+            if (res.Definitions > 0) sb.Append($"；{res.Definitions} 个病毒库定义更新由系统自动安装，不计入");
+            sb.Append(rebootText);
+            foreach (var t in res.RequiredTitles) sb.Append("\n· ").Append(t);
+            if (res.Required > res.RequiredTitles.Count) sb.Append($"\n· …等共 {res.Required} 个");
+            foreach (var t in res.OptionalTitles) sb.Append("\n· [可选] ").Append(t);
+            if (res.Optional > res.OptionalTitles.Count) sb.Append($"\n· [可选] …等共 {res.Optional} 个");
+            Set(i, sb.ToString(), d == 0 ? CheckStatus.Good : CheckStatus.Warn, d);
         }
-        if (count > 0 || reboot) Fix(i, "打开 Windows 更新", nav: () => ProcessRunner.ShellOpen("ms-settings:windowsupdate"));
+        if ((res?.Required ?? 0) > 0 || reboot) Fix(i, "打开 Windows 更新", nav: () => ProcessRunner.ShellOpen("ms-settings:windowsupdate"));
     }
 }
