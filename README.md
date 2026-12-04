@@ -117,21 +117,30 @@
 - **装机必备扩充到 221 款**，winget ID 均在官方源核对。
 - 壁纸加载增加超时、重试和国内可访问的备用来源。
 
+### v1.5 新增
+- **安全防护**：病毒查杀（调用 Microsoft Defender 快速 / 全盘 / 指定位置扫描、更新病毒库、威胁记录）、系统劫持检测（快捷方式网址、IFEO、Winlogon、代理、hosts，修复可撤销）、隐私使用记录（摄像头 / 麦克风 / 位置）。
+- **电脑清理**：C 盘瘦身（Windows.old、休眠文件、保留存储、CompactOS、着色器缓存、旧日志，先显示可释放大小）、隐私痕迹清理、用户文件夹迁移（可一键迁回）。
+- **系统修复**：断网诊断（链路逐步检测 + 对症修复）、激活助手（只支持正版密钥与数字许可证）；工具中心新增网络图标叹号、静态 IP、混合睡眠、睡眠能力检测、防休眠、高级启动、Windows 更新修复、系统还原点、可靠性历史、系统信息收集、键盘失灵、触摸屏开关、驱动还原、蓝屏文件导出、文件夹防勒索、WinGet 修复。
+- **优化加速**：开机时间分析（每次开机用时与拖慢开机的项目）、桌面悬浮网速窗。
+- **功能大全**：磁盘测速（仪表盘实时 MB/s）、文件解锁、Wi-Fi 密码与信号。
+- **动效**：一键体检、网络测速、垃圾清理、硬件信息、键盘检测加入扫描徽章、指针仪表盘、逐项打勾、数字滚动等动画；系统关闭「动画效果」时全部不播放。
+- **发布方式**：每个版本只发布一个 `YiWeiPCToolbox-vX.Y.Z.exe`，SHA-256 写在发布说明里；程序内更新器按 GitHub 提供的摘要校验。
+
 ### 硬件信息、工具箱与设置
 - **常用工具**：29 个系统工具入口、17 个特殊文件夹、浏览器强制深色网页指引。
 - **硬件信息**（v1.1）：整机与主板、BIOS、处理器、内存条、显卡、显示器、声卡、网卡、电池健康度；温度只显示 Windows 管理接口（ACPI 热区、硬盘）实际报告的数据，没有时明确说明「不支持」，不估算。可一键复制全部信息。
 - **操作历史**：撤销 / 批量撤销 / 回滚；卸载、清理等不可逆操作也会留下记录。
 - **设置**：主题与背景材质、对比清单与还原点偏好、导出 / 导入配置、**自动更新**（v1.1）、关闭窗口时最小化到托盘、关于。
 
-### 自动更新（v1.1，v1.3 改进）
-启动时自动检查（可关闭）或手动检查 GitHub Releases；显示中文更新说明，可「立即更新 / 以后再说 / 跳过此版本」，可选自动在后台下载。下载 `YiWeiPCToolbox-v版本-win-x64.zip`（找不到时也接受旧文件名 `Win11EasySet-v版本-win-x64.zip`）后用同名的 `.sha256.txt` 校验，**不一致则拒绝安装**；校验通过后由一个临时的 PowerShell 更新脚本等待程序退出、替换 exe（旧版本备份为 `.bak`，替换失败自动还原）并重新启动。没有网络或 GitHub 接口限流时会给出中文提示。检查更新会自动跟随 GitHub 的地址跳转，仓库将来改名后旧版本也能继续检查更新。
+### 自动更新（v1.1，v1.5 改为单 exe）
+启动时自动检查（可关闭）或手动检查 GitHub Releases；显示中文更新说明，可「立即更新 / 以后再说 / 跳过此版本」，可选自动在后台下载。v1.5.0 起直接下载单文件 `YiWeiPCToolbox-v版本.exe`，用 GitHub 接口返回的 SHA-256 摘要（或发布说明里写的 SHA-256）校验，**不一致则拒绝安装**；仍兼容旧的 zip + `.sha256.txt` 格式。校验通过后由一个临时的 PowerShell 更新脚本等待程序退出、替换 exe（旧版本备份为 `.bak`，替换失败自动还原）并重新启动。没有网络或 GitHub 接口限流时会给出中文提示。检查更新会自动跟随 GitHub 的地址跳转。
 
 **从旧版本升级**：v1.1.0 / v1.2.0 的自动更新会下载兼容包并原地替换，升级后的程序仍叫 `Win11EasySet.exe`，可以正常使用；首次打开时会询问一次是否改名为「一维PC工具箱.exe」（v1.4.0 起；v1.3.0 的 `YiWeiPCToolbox.exe` 同样会询问）（同时修正桌面、开始菜单、任务栏里指向它的快捷方式），也可以选「不再提醒」。开机托盘任务会自动从 `\Win11EasySet\` 迁移到 `\YiWeiPCToolbox\`（只有原来开着才会重建）。
 
 ## 下载与使用
 
-1. 前往 [Releases](https://github.com/yyw5005/win11-easyset/releases) 下载 `YiWeiPCToolbox-vX.Y.Z-win-x64.zip`，可用同目录的 `.sha256.txt` 校验完整性。（同一页面里的 `Win11EasySet-vX.Y.Z-win-x64.zip` 是给 v1.1.0 / v1.2.0 自动更新用的兼容包，内容是同一个程序。）
-2. 解压后右键「一维PC工具箱.exe」→「以管理员身份运行」。程序是单文件，无需安装，放在任意文件夹即可。
+1. 前往 [Releases](https://github.com/yyw5005/win11-easyset/releases) 下载 `YiWeiPCToolbox-vX.Y.Z.exe`（v1.5.0 起每个版本只有这一个文件），可用发布说明里的 SHA-256 校验完整性。**v1.4.0 及更早版本的用户需要手动下载一次 v1.5.0**，之后可在程序内自动更新。
+2. 右键下载的 exe →「以管理员身份运行」（可先改名为「一维PC工具箱.exe」，程序首次运行也会提议改名）。程序是单文件，无需安装，放在任意文件夹即可。
 3. 建议首次使用先点击右上角「创建还原点」，再从「一键体检」或「首页 → 一键推荐优化」开始。
 
 系统要求：Windows 11 23H2 / 24H2（x64）。Windows 10 可以运行，但部分 Win11 专属项目会显示「不适用」。
@@ -197,7 +206,7 @@ dotnet publish src/YiWeiPCToolbox/YiWeiPCToolbox.csproj -c Release -r win-x64 -o
 ## 致谢
 
 - 功能灵感来自开源笔记 [lhj1618GitHub/win-set](https://github.com/lhj1618GitHub/win-set)。本项目仅参考其中公开、通用的注册表与命令知识，所有代码、图标、文案均为原创。
-- v1.1 / v1.2 的功能规划参考了 Geek Uninstaller、BCUninstaller、Dism++、DiskGenius、360 安全卫士、TranslucentTB、驱动精灵、软件管家等软件**公开介绍的功能点**；没有使用这些软件的任何代码、图标、文案或资源，全部基于 Windows 公开接口与系统自带命令自行实现，也不捆绑任何第三方程序或驱动。
+- v1.1 / v1.2 的功能规划参考了 Geek Uninstaller、BCUninstaller、Dism++、DiskGenius、国内常见的电脑管家类软件、TranslucentTB、驱动精灵、软件管家等软件**公开介绍的功能点**；没有使用这些软件的任何代码、图标、文案或资源，全部基于 Windows 公开接口与系统自带命令自行实现，也不捆绑任何第三方程序或驱动。
 - v1.3 的界面规范参考了开源设计资料的通用原则（ui-ux-pro-max-skill、awesome-design-md、Vercel Web Interface Guidelines 等，详见 docs/design-system.md），未使用其中任何品牌素材或代码。
 - 界面基于 [WPF-UI](https://github.com/lepoco/wpfui)（MIT），MVVM 基于 [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet)（MIT）。
 - 图标使用 WPF-UI 自带的 Fluent System Icons（MIT）与 Windows 自带的 Segoe Fluent Icons。

@@ -139,6 +139,8 @@ public sealed class HardwarePage : ToolPage
         {
             _data = await Task.Run(HardwareService.Read);
             var panel = new StackPanel();
+            var idx = 0;
+            var cards = new List<(FrameworkElement Card, StepMark Mark, bool Ok)>();
             foreach (var s in _data)
             {
                 panel.Children.Add(Section(s.Title));
@@ -157,14 +159,28 @@ public sealed class HardwarePage : ToolPage
                 var row = new Grid();
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.Children.Add(IconTile(s.Glyph, 40));
                 body.Margin = new Thickness(16, 0, 0, 0);
                 Grid.SetColumn(body, 1);
                 row.Children.Add(body);
-                panel.Children.Add(Card(row, padding: new Thickness(16, 12, 16, 12)));
+                // 逐项打勾：读到数据显示绿色对勾，整组都读不到显示「无法读取」图标
+                var mark = new StepMark(26) { VerticalAlignment = VerticalAlignment.Top };
+                Grid.SetColumn(mark, 2);
+                row.Children.Add(mark);
+                var card = Card(row, padding: new Thickness(16, 12, 16, 12));
+                panel.Children.Add(card);
+                cards.Add((card, mark, s.Rows.Any(r => !r.Value.Contains("无法读取"))));
+                idx++;
             }
             _host.Content = panel;
-            FadeIn(panel);
+            for (var i = 0; i < cards.Count; i++)
+            {
+                var (card, mark, ok) = cards[i];
+                Motion.Rise(card, i * 70);
+                var delay = Motion.Enabled ? i * 70 + 200 : 0;
+                _ = Task.Delay(delay).ContinueWith(_ => Dispatcher.BeginInvoke(() => mark.SetState(ok ? StepState.Done : StepState.Unknown)));
+            }
         }
         catch (Exception e)
         {

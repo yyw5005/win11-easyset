@@ -54,6 +54,11 @@ public sealed class AppSettings
     /// <summary>壁纸填充方式：Fill | Fit | Stretch | Center | Tile | Span。</summary>
     public string WallpaperFit { get; set; } = "Fill";
 
+    // v1.5：桌面悬浮网速窗
+    public bool FloatingMonitor { get; set; }
+    public double? FloatingX { get; set; }
+    public double? FloatingY { get; set; }
+
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     private static AppSettings? _current;
     public static AppSettings Current => _current ??= Load();

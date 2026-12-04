@@ -47,6 +47,11 @@ internal static class QuickToolsV15
             new QuickAction("2 小时", () => Task.FromResult<string?>(SystemExtras.SetAwake(true, 120))),
             new QuickAction("关闭", () => Task.FromResult<string?>(SystemExtras.SetAwake(false))),
         }, () => SystemExtras.AwakeOn ? "当前：已开启" : "当前：关闭"),
+        new("sys.floating", "系统", "桌面悬浮网速窗", "桌面角落显示实时网速、CPU 和内存占用的小窗口，可拖动、双击打开主界面。开启后关闭主窗口会缩到托盘。", SymbolRegular.TopSpeed24, new[]
+        {
+            new QuickAction("开启", () => { FloatingMonitor.SetEnabled(true); return Task.FromResult<string?>("悬浮窗已显示在桌面右下角，可拖动到任意位置。"); }, true),
+            new QuickAction("关闭", () => { FloatingMonitor.SetEnabled(false); return Task.FromResult<string?>("已关闭悬浮窗。"); }),
+        }, () => FloatingMonitor.IsOpen ? "当前：已开启" : "当前：关闭"),
         new("sys.advstartup", "系统", "高级启动", "重启进入高级启动菜单：安全模式、启动修复、系统还原、UEFI（BIOS）设置。", SymbolRegular.ArrowRepeatAll24, new[]
         {
             new QuickAction("立即重启进入", R(SystemExtras.RebootToAdvancedStartupAsync), false, "电脑将在 5 秒后重启，请先保存所有工作。继续吗？", true),

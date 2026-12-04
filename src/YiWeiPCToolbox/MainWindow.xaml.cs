@@ -94,7 +94,7 @@ public partial class MainWindow : FluentWindow
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         // 任务栏效果需要本程序保持运行：关闭窗口时缩到托盘
-        if (!App.Exiting && (TaskbarService.IsRunning || AppSettings.Current.KeepInTray))
+        if (!App.Exiting && (TaskbarService.IsRunning || AppSettings.Current.KeepInTray || Views.FloatingMonitor.IsOpen))
         {
             e.Cancel = true;
             Hide();

@@ -326,6 +326,7 @@ public sealed class DeviceTestPage : ToolPage
     private readonly TextBlock _last = Caption("点一下下面的键盘区域，然后按键测试。");
     private readonly TextBlock _count = Caption("");
     private readonly HashSet<string> _tested = new();
+    private readonly StackPanel _progress = new() { Margin = new Thickness(0, 6, 0, 0) };
 
     public DeviceTestPage() : base("屏幕与键盘检测", Glyphs.Display, "全屏纯色检查屏幕坏点、漏光；按键检测确认每个键都能正常响应")
     {
@@ -355,7 +356,7 @@ public sealed class DeviceTestPage : ToolPage
             }
             board.Children.Add(wrap);
         }
-        _pad = Card(Stack(_last, _count, new Border { Height = 12 }, board), padding: new Thickness(16, 12, 16, 12));
+        _pad = Card(Stack(_last, _count, _progress, new Border { Height = 12 }, board), padding: new Thickness(16, 12, 16, 12));
         _pad.Focusable = true;
         _pad.SetResourceReference(FocusVisualStyleProperty, "BrandFocusVisual");
         System.Windows.Automation.AutomationProperties.SetName(_pad, "键盘检测区域");
@@ -368,6 +369,7 @@ public sealed class DeviceTestPage : ToolPage
             _tested.Clear();
             foreach (var b in _keys.Values) { b.SetResourceReference(Border.BackgroundProperty, "ControlFillColorDefaultBrush"); if (b.Child is TextBlock t) t.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush"); }
             _count.Text = "";
+            _progress.Children.Clear();
         })));
         Add(Caption("说明：Win 键、Fn 键以及部分笔记本专用键会被系统或键盘固件拦截，按下后不显示属于正常现象。"));
     }
@@ -399,8 +401,10 @@ public sealed class DeviceTestPage : ToolPage
             b.SetResourceReference(Border.BackgroundProperty, "AccentFillColorDefaultBrush");
             b.SetResourceReference(Border.BorderBrushProperty, "AccentFillColorDefaultBrush");
             if (b.Child is TextBlock t) t.SetResourceReference(TextBlock.ForegroundProperty, "TextOnAccentFillColorPrimaryBrush");
-            _tested.Add(n);
+            if (_tested.Add(n)) Motion.Pop(b); // 第一次按到这个键时弹一下（系统关闭动画效果时不播放）
             _count.Text = $"已测试 {_tested.Count} / {_keys.Count} 个键";
+            _progress.Children.Clear();
+            _progress.Children.Add(UsageBar(_tested.Count * 100.0 / _keys.Count));
         }
         e.Handled = true; // 检测时不让按键触发程序里的其他操作
     }

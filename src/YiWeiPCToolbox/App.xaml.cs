@@ -67,6 +67,7 @@ public partial class App : Application
         if (AppSettings.Current.AutoCheckUpdate) _ = UpdateService.BackgroundCheckAsync();
         if (AppSettings.Current.CheckSoftwareUpdatesOnStartup) _ = SoftwareUpdateService.BackgroundCheckAsync();
         if (AppSettings.Current.WallpaperDailyBing) WallpaperService.StartDailyTimer();
+        Views.FloatingMonitor.RestoreIfEnabled();
     }
 
     /// <summary>以 --tray 参数启动（开机自启）：只显示托盘图标，不打开主窗口。</summary>
