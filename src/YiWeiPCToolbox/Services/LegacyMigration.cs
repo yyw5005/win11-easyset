@@ -10,7 +10,7 @@ namespace YiWeiPCToolbox.Services;
 /// 从旧名称「Win11EasySet」（v1.0.0 ~ v1.2.0）迁移到「YiWeiPCToolbox」（v1.3.0 起）：
 /// 1) 注册表：HKCU\Software\Win11EasySet（暂存的已禁用 RunOnce 启动项）→ HKCU\Software\YiWeiPCToolbox；
 /// 2) 开机托盘计划任务：\Win11EasySet\后台托盘启动 → \YiWeiPCToolbox\后台托盘启动（只有原来开着才重建）；
-/// 3) 程序文件名：通过旧版自动更新升级上来的程序仍叫 Win11EasySet.exe，询问一次是否改名为 YiWeiPCToolbox.exe 并修正快捷方式。
+/// 3) 程序文件名：通过自动更新升级上来的程序仍叫 Win11EasySet.exe 或 YiWeiPCToolbox.exe，询问一次是否改名为「一维PC工具箱.exe」并修正快捷方式。
 /// 任何一步失败都只写日志，不影响程序继续使用。
 /// </summary>
 public static class LegacyMigration
@@ -94,14 +94,14 @@ public static class LegacyMigration
     }
 
     /// <summary>
-    /// 程序仍以旧文件名 Win11EasySet.exe 运行时，询问一次是否改名。
-    /// 只在同目录下没有 YiWeiPCToolbox.exe 时才提供改名，避免覆盖用户的其他文件。
+    /// 程序仍以旧文件名（Win11EasySet.exe / YiWeiPCToolbox.exe）运行时，询问一次是否改名为「一维PC工具箱.exe」。
+    /// 只在同目录下没有同名文件时才提供改名，避免覆盖用户的其他文件。
     /// </summary>
     public static async Task OfferExeRenameAsync()
     {
         try
         {
-            if (!AppInfo.RunningAsLegacyExe || AppSettings.Current.LegacyRenameDismissed) return;
+            if (!AppInfo.RunningAsLegacyExe || AppSettings.Current.ChineseRenameDismissed) return;
             var current = Environment.ProcessPath!;
             var dir = Path.GetDirectoryName(current)!;
             var target = Path.Combine(dir, AppInfo.ExeName);
@@ -113,13 +113,13 @@ public static class LegacyMigration
 
             await Task.Delay(TimeSpan.FromSeconds(2));
             var ok = await Shell.Dialogs.ShowAsync("程序文件改名",
-                $"程序已经改名为「一维PC工具箱」，但这个文件还叫 {AppInfo.LegacyExeName}。\n\n" +
-                $"可以把它改名为 {AppInfo.ExeName}，并自动修正桌面、开始菜单、任务栏里指向它的快捷方式。" +
+                $"程序已经改名为「一维PC工具箱」，但这个文件还叫 {Path.GetFileName(current)}。\n\n" +
+                $"可以把它改名为「{AppInfo.ExeName}」，并自动修正桌面、开始菜单、任务栏里指向它的快捷方式（快捷方式也会改名为「{AppInfo.ShortcutName}」）。" +
                 "改名时程序会关闭并自动重新打开，数据和设置不受影响。\n\n不改名也能正常使用和自动更新。",
                 "改名并重新打开", "以后再说", "不再提醒");
             if (ok == Wpf.Ui.Controls.ContentDialogResult.Secondary)
             {
-                AppSettings.Current.LegacyRenameDismissed = true;
+                AppSettings.Current.ChineseRenameDismissed = true;
                 AppSettings.Current.Save();
                 return;
             }
@@ -167,6 +167,12 @@ public static class LegacyMigration
                     $lnk.IconLocation = "$new,0"
                     $lnk.Save()
                     L ("已修正快捷方式：" + $_.FullName)
+                    # 快捷方式名称还是旧英文名的，改成中文名（同目录已有同名快捷方式时不改）
+                    $base = [IO.Path]::GetFileNameWithoutExtension($_.Name)
+                    if ($base -ieq 'YiWeiPCToolbox' -or $base -ieq 'Win11EasySet' -or $base -ieq 'Win11 EasySet') {
+                      $dest = Join-Path $_.DirectoryName ({{Q(AppInfo.ShortcutName)}} + '.lnk')
+                      if (-not (Test-Path -LiteralPath $dest)) { try { Rename-Item -LiteralPath $_.FullName -NewName ({{Q(AppInfo.ShortcutName)}} + '.lnk'); L ("快捷方式已改名：" + $dest) } catch {} }
+                    }
                   }
                 } catch { L ("修正快捷方式失败：" + $_.FullName + " " + $_.Exception.Message) }
               }

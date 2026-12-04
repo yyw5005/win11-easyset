@@ -240,9 +240,9 @@ public static class UpdateService
 
         var extract = Path.Combine(dir, "files");
         ZipFile.ExtractToDirectory(zipPath, extract, true);
-        // 程序文件名：新包里是 YiWeiPCToolbox.exe，旧包 / 兼容包里是 Win11EasySet.exe，两种都接受。
+        // 程序文件名：v1.4.0 起主安装包里是「一维PC工具箱.exe」，v1.3.0 是 YiWeiPCToolbox.exe，兼容包里是 Win11EasySet.exe，三种都接受。
         // 下载的新程序会覆盖「当前正在运行的文件」，文件名保持当前的不变（改名由启动时的改名提示完成）。
-        var exe = new[] { AppInfo.ExeName, AppInfo.LegacyExeName }
+        var exe = AppInfo.KnownExeNames
                       .Select(n => Directory.GetFiles(extract, n, SearchOption.AllDirectories).FirstOrDefault())
                       .FirstOrDefault(f => f != null)
                   ?? throw new FriendlyException("安装包中没有找到程序文件。");

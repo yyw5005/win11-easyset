@@ -35,6 +35,8 @@ public sealed class AppSettings
 
     // v1.3：旧文件名 Win11EasySet.exe 的改名提示选了「不再提醒」
     public bool LegacyRenameDismissed { get; set; }
+    /// <summary>v1.4：用户选择了不再提醒改成中文文件名（与 v1.3 的英文改名提醒分开记录）。</summary>
+    public bool ChineseRenameDismissed { get; set; }
 
     // v1.3：首页显示上次完整体检的真实得分（-1 = 还没体检过）
     public int LastHealthScore { get; set; } = -1;

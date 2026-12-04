@@ -22,8 +22,14 @@ public static class AppInfo
     /// <summary>任务栏分组与系统通知使用的应用标识。</summary>
     public const string AppUserModelId = "yyw5005.YiWeiPCToolbox";
 
-    /// <summary>程序文件名（v1.3.0 起）。</summary>
-    public const string ExeName = "YiWeiPCToolbox.exe";
+    /// <summary>程序文件名（v1.4.0 起为中文名，桌面上直接显示「一维PC工具箱」）。</summary>
+    public const string ExeName = "一维PC工具箱.exe";
+
+    /// <summary>v1.3.0 的程序文件名（英文）。仍可正常运行，启动时会询问一次是否改成中文名。</summary>
+    public const string AsciiExeName = "YiWeiPCToolbox.exe";
+
+    /// <summary>新建快捷方式时使用的名称。</summary>
+    public const string ShortcutName = "一维PC工具箱";
 
     /// <summary>发布文件名前缀（v1.3.0 起）：YiWeiPCToolbox-v版本-win-x64.zip / .sha256.txt。</summary>
     public const string AssetPrefix = "YiWeiPCToolbox";
@@ -40,9 +46,20 @@ public static class AppInfo
     public static string IssuesUrl => $"{RepoUrl}/issues";
     public static string LatestReleaseApi => $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases/latest";
 
-    /// <summary>当前程序是否还在用旧文件名 Win11EasySet.exe 运行（由 v1.1.0 / v1.2.0 自动更新升级上来时会这样）。</summary>
-    public static bool RunningAsLegacyExe =>
-        string.Equals(Path.GetFileName(Environment.ProcessPath ?? ""), LegacyExeName, StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// 当前程序是否还在用旧文件名运行：Win11EasySet.exe（v1.1.0 / v1.2.0 自动更新升级上来）或 YiWeiPCToolbox.exe（v1.3.0）。
+    /// </summary>
+    public static bool RunningAsLegacyExe
+    {
+        get
+        {
+            var n = Path.GetFileName(Environment.ProcessPath ?? "");
+            return string.Equals(n, LegacyExeName, StringComparison.OrdinalIgnoreCase) || string.Equals(n, AsciiExeName, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    /// <summary>自动更新时在安装包里认这三种程序文件名（按顺序优先）。</summary>
+    public static readonly string[] KnownExeNames = { ExeName, AsciiExeName, LegacyExeName };
 
     public static Version Version =>
         Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 0);
