@@ -47,6 +47,8 @@ public partial class App : Application
 
         Logger.Info($"{AppInfo.AppName} {AppInfo.VersionText} 启动，系统内部版本 {SystemActions.OsBuild}");
         MaintenanceService.EnsureRegistered();
+        QuickToolsService.EnsureRegistered();
+        IconRepairService.EnsureRegistered();
         var window = new MainWindow();
         MainWindow = window;
         StartInTray = e.Args.Any(a => string.Equals(a, "--tray", StringComparison.OrdinalIgnoreCase));

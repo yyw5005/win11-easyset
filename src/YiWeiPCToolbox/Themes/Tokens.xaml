@@ -29,6 +29,11 @@
         <GradientStop Offset="0" Color="#1D4ED8" />
         <GradientStop Offset="1" Color="#2563EB" />
     </LinearGradientBrush>
+    <!-- 顶部品牌区（标题栏 + 模块入口）：同色系横向渐变 -->
+    <LinearGradientBrush x:Key="HeaderBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Offset="0" Color="#1D4ED8" />
+        <GradientStop Offset="1" Color="#2563EB" />
+    </LinearGradientBrush>
     <!-- 兼容旧引用：页面标题图标块使用纯品牌蓝 -->
     <SolidColorBrush x:Key="BrandGradient" Color="{StaticResource BrandColor}" />
 

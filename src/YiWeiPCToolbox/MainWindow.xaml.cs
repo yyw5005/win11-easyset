@@ -1,18 +1,30 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using YiWeiPCToolbox.Core;
 using YiWeiPCToolbox.Services;
 using YiWeiPCToolbox.Views;
 using YiWeiPCToolbox.Views.Pages;
-using Wpf.Ui.Abstractions;
 using Wpf.Ui.Appearance;
 using Wpf.Ui.Controls;
+using Button = System.Windows.Controls.Button;
+using MenuItem = System.Windows.Controls.MenuItem;
+using TextBlock = System.Windows.Controls.TextBlock;
 
 namespace YiWeiPCToolbox;
 
 public partial class MainWindow : FluentWindow
 {
-    private readonly PageProvider _pages = new();
+    private readonly Dictionary<Type, object> _pageCache = new();
+    private readonly Dictionary<string, Button> _moduleButtons = new();
+    private readonly Dictionary<string, Type> _lastPageOfModule = new();
+    private readonly Dictionary<Type, Button> _subNavButtons = new();
+    private readonly Dictionary<string, Border> _moduleBadges = new();
+    private AppModule? _currentModule;
+    private Type? _currentPage;
 
     public MainWindow()
     {
@@ -25,13 +37,19 @@ public partial class MainWindow : FluentWindow
         if (AppSettings.Current.Theme == "system")
             SystemThemeWatcher.Watch(this, App.Backdrop, !AppSettings.Current.UseBrandAccent);
 
-        RootNavigation.SetPageProviderService(_pages);
+        HeaderVersion.Text = AppInfo.VersionText;
+        StatusVersion.Text = $"{AppInfo.AppName} {AppInfo.VersionText}";
+        StatusAdmin.Text = SystemActions.IsAdmin() ? "已以管理员身份运行" : "未以管理员身份运行（部分功能不可用）";
+
+        BuildModuleBar();
         UpdateBadges();
         Shell.BadgesChanged += UpdateBadges;
         SoftwareUpdateService.CountChanged += UpdateBadges;
 
-        // 导航图标：全部中性灰，当前页的图标改为实心并使用主题蓝
-        RootNavigation.Navigated += (_, _) => Dispatcher.BeginInvoke(SyncNavIcons, DispatcherPriority.Background);
+        ContentFrame.Navigated += (_, _) =>
+        {
+            while (ContentFrame.CanGoBack) ContentFrame.RemoveBackEntry();
+        };
 
         SearchBox.TextChanged += OnSearchTextChanged;
         SearchBox.SuggestionChosen += OnSuggestionChosen;
@@ -39,17 +57,13 @@ public partial class MainWindow : FluentWindow
 
         Loaded += (_, _) =>
         {
-            RootNavigation.Navigate(typeof(DashboardPage));
-            if (!AppSettings.Current.NavPaneOpen) RootNavigation.IsPaneOpen = false;
+            try { AppIconService.SetDpiScale(VisualTreeHelper.GetDpi(this).DpiScaleX); } catch { }
+            NavigateTo(typeof(DashboardPage), null);
             if (!SystemActions.IsAdmin())
                 Shell.Toast.Warning("未以管理员身份运行", "大部分系统设置需要管理员权限，请右键程序选择「以管理员身份运行」。");
         };
-        SizeChanged += (_, e) =>
-        {
-            // 窄窗口时自动收起导航栏，保证内容区宽度
-            if (e.NewSize.Width < 1100 && RootNavigation.IsPaneOpen) RootNavigation.IsPaneOpen = false;
-            else if (e.NewSize.Width >= 1100 && e.PreviousSize.Width < 1100 && AppSettings.Current.NavPaneOpen) RootNavigation.IsPaneOpen = true;
-        };
+        DpiChanged += (_, e) => AppIconService.SetDpiScale(e.NewDpi.DpiScaleX);
+        SizeChanged += (_, e) => ApplyResponsive(e.NewSize.Width);
     }
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
@@ -70,33 +84,257 @@ public partial class MainWindow : FluentWindow
         base.OnClosing(e);
     }
 
-    /// <summary>导航栏角标：软件可更新数量；驱动问题设备 + 可用驱动更新数量。数据都来自上次真实检查的结果。</summary>
-    public void UpdateBadges()
-    {
-        var s = AppSettings.Current;
-        SoftwareUpdateNav.InfoBadge = s.SoftwareUpdateCount > 0
-            ? new InfoBadge { Value = s.SoftwareUpdateCount > 99 ? "99+" : s.SoftwareUpdateCount.ToString(), Severity = InfoBadgeSeverity.Attention }
-            : null;
-        var d = Math.Max(0, s.DriverProblemCount) + Math.Max(0, s.DriverUpdateCount);
-        DriverNav.InfoBadge = d > 0
-            ? new InfoBadge { Value = d > 99 ? "99+" : d.ToString(), Severity = s.DriverProblemCount > 0 ? InfoBadgeSeverity.Critical : InfoBadgeSeverity.Attention }
-            : null;
-    }
+    // ───────────────────────── 顶部模块入口 ─────────────────────────
 
-    private void SyncNavIcons()
+    private void BuildModuleBar()
     {
-        var selected = RootNavigation.SelectedItem;
-        foreach (var item in RootNavigation.MenuItems.OfType<NavigationViewItem>().Concat(RootNavigation.FooterMenuItems.OfType<NavigationViewItem>()))
+        foreach (var m in ModuleCatalog.Modules)
         {
-            if (item.Icon is not SymbolIcon icon) continue;
-            var on = ReferenceEquals(item, selected);
-            icon.Filled = on;
-            if (on) icon.SetResourceReference(ForegroundProperty, "AccentTextFillColorPrimaryBrush");
-            else icon.ClearValue(ForegroundProperty);
+            var icon = new SymbolIcon { Symbol = m.Icon, FontSize = 26, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center };
+            var text = new TextBlock { Text = m.Title, FontSize = 13, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
+            var badge = new Border
+            {
+                Background = new SolidColorBrush(Color.FromRgb(0xEF, 0x44, 0x44)), CornerRadius = new CornerRadius(8), MinWidth = 16, Height = 16,
+                Padding = new Thickness(4, 0, 4, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, -2, -10, 0), Visibility = Visibility.Collapsed,
+                Child = new TextBlock { Foreground = Brushes.White, FontSize = 10, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+            };
+            _moduleBadges[m.Key] = badge;
+            var iconHost = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
+            iconHost.Children.Add(icon);
+            iconHost.Children.Add(badge);
+            var content = new StackPanel();
+            content.Children.Add(iconHost);
+            content.Children.Add(text);
+            var b = new Button
+            {
+                Content = content, Tag = m.Key, MinWidth = 92, Height = 78, Margin = new Thickness(2, 0, 2, 0),
+                ToolTip = string.Join("、", m.Pages.Select(p => p.Title)),
+            };
+            b.SetResourceReference(StyleProperty, "ModuleTabButton");
+            System.Windows.Automation.AutomationProperties.SetName(b, m.Title);
+            b.Click += (_, _) => OpenModule(m);
+            _moduleButtons[m.Key] = b;
+            ModuleBar.Children.Add(b);
         }
     }
 
+    private void OpenModule(AppModule m)
+    {
+        var target = _lastPageOfModule.TryGetValue(m.Key, out var last) && m.SubNav ? last : m.Pages[0].Page;
+        NavigateTo(target, null);
+    }
+
+    /// <summary>窄窗口：模块按钮收窄、二级导航变窄，保证内容区宽度。</summary>
+    private void ApplyResponsive(double width)
+    {
+        var narrow = width < 1180;
+        foreach (var b in _moduleButtons.Values) b.MinWidth = narrow ? 80 : 92;
+        SubNavHost.Width = width < 1120 ? 176 : 208;
+        SearchBox.Width = width < 1120 ? 300 : 400;
+    }
+
+    // ───────────────────────── 导航 ─────────────────────────
+
+    public void NavigateTo(Type pageType, string? highlightId)
+    {
+        var found = ModuleCatalog.Find(pageType);
+        var module = found?.Module ?? _currentModule ?? ModuleCatalog.Modules[0];
+
+        if (!ReferenceEquals(module, _currentModule)) BuildSubNav(module);
+        _currentModule = module;
+        _currentPage = pageType;
+        _lastPageOfModule[module.Key] = pageType;
+
+        foreach (var (key, btn) in _moduleButtons) btn.Tag = key; // 保持 Tag
+        foreach (var (key, btn) in _moduleButtons)
+            btn.SetValue(ModuleTab.IsSelectedProperty, key == module.Key);
+        foreach (var (type, btn) in _subNavButtons)
+            btn.SetValue(ModuleTab.IsSelectedProperty, type == pageType);
+
+        // 没有二级导航的模块：不是模块首页时显示「返回」条
+        var showBack = !module.SubNav && module.Pages[0].Page != pageType;
+        BackBar.Visibility = showBack ? Visibility.Visible : Visibility.Collapsed;
+        BackButton.Content = "返回" + module.Pages[0].Title;
+
+        var page = GetPage(pageType);
+        if (!ReferenceEquals(ContentFrame.Content, page))
+        {
+            ContentFrame.Navigate(page);
+            ContentScroller.ScrollToTop();
+            PlayEnter();
+        }
+
+        if (highlightId == null) return;
+        // 等待页面加载完成后再高亮
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(380) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            if (page is IHighlightable h) h.Highlight(highlightId);
+        };
+        timer.Start();
+    }
+
+    private object GetPage(Type t)
+    {
+        if (!_pageCache.TryGetValue(t, out var p))
+        {
+            p = Activator.CreateInstance(t)!;
+            _pageCache[t] = p;
+        }
+        return p;
+    }
+
+    public object? CachedPage(Type t) => _pageCache.GetValueOrDefault(t);
+
+    private void PlayEnter()
+    {
+        if (!UiKit.MotionEnabled) return;
+        var tt = new TranslateTransform(0, 10);
+        ContentFrame.RenderTransform = tt;
+        ContentFrame.Opacity = 0;
+        var dur = TimeSpan.FromMilliseconds(200);
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        ContentFrame.BeginAnimation(OpacityProperty, new DoubleAnimation(1, dur) { EasingFunction = ease });
+        tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, dur) { EasingFunction = ease });
+    }
+
+    private void BuildSubNav(AppModule m)
+    {
+        SubNav.Children.Clear();
+        _subNavButtons.Clear();
+        SubNavHost.Visibility = m.SubNav ? Visibility.Visible : Visibility.Collapsed;
+        if (!m.SubNav) return;
+        var header = new TextBlock { Text = m.Title, FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(12, 4, 0, 8) };
+        header.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        SubNav.Children.Add(header);
+        foreach (var p in m.Pages)
+        {
+            var icon = new SymbolIcon { Symbol = p.Icon, FontSize = 18, VerticalAlignment = VerticalAlignment.Center };
+            var label = new TextBlock { Text = p.Title, FontSize = 14, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            var badge = new Border
+            {
+                Background = new SolidColorBrush(Color.FromRgb(0xEF, 0x44, 0x44)), CornerRadius = new CornerRadius(8), MinWidth = 18, Height = 18,
+                Padding = new Thickness(5, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed,
+                Child = new TextBlock { Foreground = Brushes.White, FontSize = 10, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+            };
+            var g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.Children.Add(icon);
+            Grid.SetColumn(label, 1);
+            g.Children.Add(label);
+            Grid.SetColumn(badge, 2);
+            g.Children.Add(badge);
+            var b = new Button { Content = g, Tag = badge, ToolTip = p.Desc.Length > 0 ? p.Desc : null };
+            b.SetResourceReference(StyleProperty, "SubNavButton");
+            System.Windows.Automation.AutomationProperties.SetName(b, p.Title);
+            var type = p.Page;
+            b.Click += (_, _) => NavigateTo(type, null);
+            _subNavButtons[type] = b;
+            SubNav.Children.Add(b);
+        }
+        UpdateBadges();
+    }
+
+    private void OnBackClick(object sender, RoutedEventArgs e)
+    {
+        if (_currentModule != null) NavigateTo(_currentModule.Pages[0].Page, null);
+    }
+
+    /// <summary>拖动顶部蓝色区域的空白处移动窗口，双击最大化 / 还原。</summary>
+    private void OnHeaderMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject d && IsInsideButton(d)) return;
+        if (e.ClickCount == 2)
+        {
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+            return;
+        }
+        try { DragMove(); } catch { }
+    }
+
+    private static bool IsInsideButton(DependencyObject d)
+    {
+        while (d != null)
+        {
+            if (d is System.Windows.Controls.Primitives.ButtonBase or System.Windows.Controls.Primitives.TextBoxBase or AutoSuggestBox) return true;
+            d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+        }
+        return false;
+    }
+
+    // ───────────────────────── 角标 ─────────────────────────
+
+    /// <summary>角标：软件可更新数量；驱动问题设备 + 可用驱动更新数量。数据都来自上次真实检查的结果。</summary>
+    public void UpdateBadges()
+    {
+        var s = AppSettings.Current;
+        var sw = Math.Max(0, s.SoftwareUpdateCount);
+        var drv = Math.Max(0, s.DriverProblemCount) + Math.Max(0, s.DriverUpdateCount);
+        SetBadge(_moduleBadges.GetValueOrDefault("software"), sw);
+        SetBadge(_moduleBadges.GetValueOrDefault("repair"), drv);
+        if (_subNavButtons.TryGetValue(typeof(SoftwareUpdatePage), out var b1)) SetBadge(b1.Tag as Border, sw);
+        if (_subNavButtons.TryGetValue(typeof(DriverPage), out var b2)) SetBadge(b2.Tag as Border, drv);
+    }
+
+    private static void SetBadge(Border? badge, int n)
+    {
+        if (badge == null) return;
+        badge.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (badge.Child is TextBlock t) t.Text = n > 99 ? "99+" : n.ToString();
+    }
+
+    // ───────────────────────── 菜单与状态栏 ─────────────────────────
+
+    private void OnMenuClick(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = MenuButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        void Add(string header, string glyph, Action a)
+        {
+            var mi = new MenuItem { Header = header, Icon = UiKit.Icon(glyph) };
+            mi.Click += (_, _) => a();
+            menu.Items.Add(mi);
+        }
+        Add("设置", Glyphs.Settings, () => NavigateTo(typeof(SettingsPage), null));
+        Add("操作历史（撤销修改）", Glyphs.History, () => NavigateTo(typeof(HistoryPage), null));
+        Add("创建系统还原点", Glyphs.UpdateRestore, () => _ = Shell.CreateRestorePointAsync());
+        Add("检查更新", Glyphs.Sync, () => OnCheckUpdateClick(this, new RoutedEventArgs()));
+        menu.Items.Add(new Separator());
+        Add("项目主页（开源）", Glyphs.OpenInNewWindow, () => ProcessRunner.ShellOpen(AppInfo.RepoUrl));
+        Add("反馈问题", Glyphs.Megaphone, () => ProcessRunner.ShellOpen(AppInfo.IssuesUrl));
+        Add("打开日志文件夹", Glyphs.FolderOpen, () => ProcessRunner.ShellOpen(AppInfo.LogDir));
+        menu.Items.Add(new Separator());
+        Add("退出程序", Glyphs.PowerButton, App.ExitApp);
+        menu.IsOpen = true;
+    }
+
     private async void OnRestorePointClick(object sender, RoutedEventArgs e) => await Shell.CreateRestorePointAsync();
+
+    private void OnHistoryClick(object sender, RoutedEventArgs e) => NavigateTo(typeof(HistoryPage), null);
+
+    private async void OnCheckUpdateClick(object sender, RoutedEventArgs e)
+    {
+        CheckUpdateLink.IsEnabled = false;
+        CheckUpdateLink.Content = "正在检查…";
+        try
+        {
+            var r = await UpdateService.CheckAsync();
+            if (r.IsNewer) await UpdateService.PromptAsync(r);
+            else Shell.Toast.Success("检查更新", $"已是最新版本（{AppInfo.VersionText}）。");
+        }
+        catch (Exception ex)
+        {
+            Shell.ShowError("检查更新", ex);
+        }
+        finally
+        {
+            CheckUpdateLink.IsEnabled = true;
+            CheckUpdateLink.Content = "检查更新";
+        }
+    }
 
     public void ApplyBackdrop()
     {
@@ -105,19 +343,7 @@ public partial class MainWindow : FluentWindow
         if (AppSettings.Current.Theme == "system") SystemThemeWatcher.Watch(this, App.Backdrop, !AppSettings.Current.UseBrandAccent);
     }
 
-    public void NavigateTo(Type pageType, string? highlightId)
-    {
-        RootNavigation.Navigate(pageType);
-        if (highlightId == null) return;
-        // 等待页面加载与过渡动画完成后再高亮
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(380) };
-        timer.Tick += (_, _) =>
-        {
-            timer.Stop();
-            if (_pages.Get(pageType) is IHighlightable h) h.Highlight(highlightId);
-        };
-        timer.Start();
-    }
+    // ───────────────────────── 搜索 ─────────────────────────
 
     private void OnSearchTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
     {
@@ -151,22 +377,14 @@ public partial class MainWindow : FluentWindow
             Shell.ShowError(item.Title, e);
         }
     }
+}
 
-    /// <summary>页面实例缓存：导航时复用同一个页面对象，便于搜索跳转后高亮。</summary>
-    private sealed class PageProvider : INavigationViewPageProvider
-    {
-        private readonly Dictionary<Type, object> _cache = new();
+/// <summary>模块按钮 / 二级导航按钮的「选中」附加属性，样式里据此高亮。</summary>
+public static class ModuleTab
+{
+    public static readonly DependencyProperty IsSelectedProperty = DependencyProperty.RegisterAttached(
+        "IsSelected", typeof(bool), typeof(ModuleTab), new FrameworkPropertyMetadata(false));
 
-        public object? GetPage(Type pageType)
-        {
-            if (!_cache.TryGetValue(pageType, out var page))
-            {
-                page = Activator.CreateInstance(pageType)!;
-                _cache[pageType] = page;
-            }
-            return page;
-        }
-
-        public object? Get(Type t) => _cache.GetValueOrDefault(t);
-    }
+    public static bool GetIsSelected(DependencyObject d) => (bool)d.GetValue(IsSelectedProperty);
+    public static void SetIsSelected(DependencyObject d, bool v) => d.SetValue(IsSelectedProperty, v);
 }

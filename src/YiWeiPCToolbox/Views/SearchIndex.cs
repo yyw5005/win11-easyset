@@ -55,6 +55,9 @@ public static class SearchIndex
         (string Title, string Glyph, Type Page, string Extra)[] pages =
         {
             ("首页", Glyphs.Home, typeof(DashboardPage), "系统概览 仪表盘 cpu 内存 显卡 激活"),
+            ("功能大全", Glyphs.AllApps, typeof(AllToolsPage), "全部功能 所有工具 功能列表"),
+            ("工具中心", Glyphs.Repair, typeof(ToolCenterPage), "快速修复 一键修复 网络修复 打印机 热点 定时关机 运行库 蓝屏分析 主机信息 序列号"),
+            ("图标修复", Glyphs.Personalize, typeof(IconRepairPage), "白图标 图标缓存 快捷方式 小箭头 桌面图标 此电脑 回收站 图标间距 iconcache"),
             ("一键体检", Glyphs.Health, typeof(HealthCheckPage), "体检 评分 一键修复 健康 安全检查"),
             ("软件更新", Glyphs.Sync, typeof(SoftwareUpdatePage), "软件 升级 新版本 winget upgrade 更新检测 版本"),
             ("驱动检测与更新", Glyphs.Devices, typeof(DriverPage), "驱动 驱动更新 设备管理器 问题设备 黄色感叹号 显卡驱动 网卡驱动 声卡"),
@@ -96,6 +99,9 @@ public static class SearchIndex
         };
         foreach (var p in pages)
             list.Add(new SearchItem { Title = p.Title, Subtitle = "页面", Glyph = p.Glyph, Extra = p.Extra, Execute = () => Shell.Navigate(p.Page) });
+
+        foreach (var t in QuickToolCatalog.All)
+            list.Add(new SearchItem { Title = t.Title, Subtitle = $"工具中心 · {t.Desc}", Glyph = Glyphs.Repair, Extra = t.Category + " " + t.Id, Execute = () => Shell.Navigate(typeof(ToolCenterPage), t.Id) });
 
         foreach (var tool in ToolboxService.SystemTools.Concat(ToolboxService.SpecialFolders))
             list.Add(new SearchItem { Title = tool.Title, Subtitle = $"{tool.Group} · {tool.Description}", Glyph = tool.Glyph, Extra = tool.Description, Execute = tool.Open });
