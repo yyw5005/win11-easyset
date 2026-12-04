@@ -37,6 +37,9 @@ public sealed partial class InstalledProgram : ObservableObject
     public bool IsBroken { get; set; }
 
     public string Initial => Name.Length > 0 ? Name[..1].ToUpperInvariant() : "?";
+    private IconSource? _iconSrc;
+    /// <summary>真实图标来源：DisplayIcon → 卸载程序所在 exe → 安装目录主程序 → 应用商店包 Logo。</summary>
+    public IconSource IconSrc => _iconSrc ??= new IconSource(DisplayIcon, null, InstallLocation, Appx?.InstallLocation, null, Name);
     public string SizeText => SizeBytes > 0 ? SystemInfoService.FormatBytes(SizeBytes) : "—";
     public string DateText => InstallDate?.ToString("yyyy-MM-dd") ?? "—";
     public string KindText => IsStoreApp ? "应用商店" : IsUserScope ? "当前用户" : Is32Bit ? "32 位" : "64 位";

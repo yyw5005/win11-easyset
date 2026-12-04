@@ -104,21 +104,38 @@ public sealed class SoftwareUpdatePage : ToolPage
         }
     }
 
+    /// <summary>把 winget 的结果与本机卸载信息对应起来（用于补全名称和读取真实图标）。</summary>
+    private InstalledProgram? MatchInstalled(SoftwareUpdateItem u)
+    {
+        // winget 对没有清单的软件给出 ARP\Machine\X64\{注册表键名} 形式的 ID，可以直接对上注册表项
+        if (u.Id.StartsWith("ARP\\", StringComparison.OrdinalIgnoreCase))
+        {
+            var keyName = u.Id[(u.Id.LastIndexOf('\\') + 1)..];
+            var byKey = _installed.FirstOrDefault(p => p.RegistryKey.EndsWith("\\" + keyName, StringComparison.OrdinalIgnoreCase));
+            if (byKey != null) return byKey;
+        }
+        var name = u.Name.TrimEnd('…').Trim();
+        if (name.Length == 0) return null;
+        return _installed.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+               ?? _installed.FirstOrDefault(p => p.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase))
+               ?? (name.Length >= 4 ? _installed.FirstOrDefault(p => name.StartsWith(p.Name, StringComparison.OrdinalIgnoreCase) && p.Name.Length >= 4) : null);
+    }
+
     /// <summary>winget 在窄表格中会截断软件名（以「…」结尾），用注册表中的完整名称补全显示。</summary>
     private void FixTruncatedNames()
     {
         for (var i = 0; i < _updates.Count; i++)
         {
             var u = _updates[i];
-            var match = _installed.FirstOrDefault(p => u.Name.EndsWith('…') && p.Name.StartsWith(u.Name.TrimEnd('…'), StringComparison.OrdinalIgnoreCase))
-                        ?? _installed.FirstOrDefault(p => p.Name.Equals(u.Name, StringComparison.OrdinalIgnoreCase));
+            var match = MatchInstalled(u);
             if (match == null) continue;
             u.Publisher = match.Publisher;
+            u.IconSrc = match.IconSrc;
             if (!u.Name.EndsWith('…')) continue;
             _updates[i] = new SoftwareUpdateItem
             {
                 Name = match.Name, Id = u.Id, InstalledVersion = u.InstalledVersion, AvailableVersion = u.AvailableVersion, Source = u.Source,
-                Publisher = match.Publisher, IsIgnored = u.IsIgnored, IsChecked = u.IsChecked,
+                Publisher = match.Publisher, IsIgnored = u.IsIgnored, IsChecked = u.IsChecked, IconSrc = match.IconSrc,
             };
         }
     }
@@ -170,7 +187,7 @@ public sealed class SoftwareUpdatePage : ToolPage
         var cb = new CheckBox { IsChecked = u.IsChecked, IsEnabled = !u.IsIgnored && u.CanUpgrade, VerticalAlignment = VerticalAlignment.Center, MinWidth = 0 };
         cb.Click += (_, _) => u.IsChecked = cb.IsChecked == true;
         g.Children.Add(cb);
-        var tile = LetterTile(u.Name, 34);
+        var tile = new AppIcon { Source = u.IconSrc, Text = u.Name, Size = 34 };
         tile.Margin = new Thickness(4, 0, 0, 0);
         Grid.SetColumn(tile, 1);
         g.Children.Add(tile);
@@ -294,7 +311,7 @@ public sealed class SoftwareUpdatePage : ToolPage
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            g.Children.Add(LetterTile(p.Name, 30));
+            g.Children.Add(new AppIcon { Source = p.IconSrc, Text = p.Name, Size = 30 });
             var title = Row(Text(p.Name, 13, true, wrap: false));
             var up = byName.FirstOrDefault(u => u.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase));
             if (up != null) title.Children.Add(MakePill("可更新到 " + up.AvailableVersion, PillTone.Accent));

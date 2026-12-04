@@ -17,6 +17,8 @@ public sealed partial class SoftwareUpdateItem : ObservableObject
     public string AvailableVersion { get; init; } = "";
     public string Source { get; init; } = "";
     public string Publisher { get; set; } = "";
+    /// <summary>真实图标来源（与本机已安装程序按名称匹配后填入）。</summary>
+    public IconSource? IconSrc { get; set; }
 
     [ObservableProperty] private bool _isChecked = true;
     [ObservableProperty] private bool _isIgnored;

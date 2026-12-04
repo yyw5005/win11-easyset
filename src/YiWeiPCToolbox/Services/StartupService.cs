@@ -40,6 +40,10 @@ public sealed partial class StartupItem : ObservableObject
     };
 
     public string Scope => IsMachine ? "所有用户" : "当前用户";
+
+    private IconSource? _iconSrc;
+    /// <summary>真实图标：启动命令里的程序（启动文件夹里的快捷方式由系统解析图标）。</summary>
+    public IconSource IconSrc => _iconSrc ??= new IconSource(ExeHint: Kind == StartupKind.Folder ? null : Command, DisplayIcon: Kind == StartupKind.Folder ? "\"" + Command + "\"" : null, Name: Name);
 }
 
 /// <summary>

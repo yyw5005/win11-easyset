@@ -45,7 +45,6 @@ public partial class UninstallPage : Page
             StoreCount.Text = store.Count.ToString();
             TotalSize.Text = SystemInfoService.FormatBytes(win32.Sum(p => p.SizeBytes));
             BrokenCount.Text = win32.Count(p => p.IsBroken).ToString();
-            UninstallService.LoadIcons(win32);
             ApplyFilter();
             if (_all.Count == 0)
             {

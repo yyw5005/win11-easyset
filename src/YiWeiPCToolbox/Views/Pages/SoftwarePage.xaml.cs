@@ -15,14 +15,49 @@ public partial class SoftwarePage : Page, IRefreshable, IHighlightable
         CategoryBox.Items.Add("全部分类");
         foreach (var c in WingetService.Catalog.Select(s => s.Category).Distinct()) CategoryBox.Items.Add(c);
         CategoryBox.SelectedIndex = 0;
+        foreach (var s in WingetService.Catalog)
+            s.IconSrc ??= s.IconUrl.Length > 0 ? new IconSource(Url: s.IconUrl, Name: s.Name) : null;
         ApplyFilter();
         StatusText.Text = $"共 {WingetService.Catalog.Count} 款，其中开源 {WingetService.Catalog.Count(s => s.IsOpenSource)} 款。点击「检测安装与更新」读取本机状态。";
         Loaded += async (_, _) =>
         {
             if (_loaded) return;
             _loaded = true;
+            _ = MatchLocalIconsAsync();
             await RefreshAsync();
         };
+    }
+
+    /// <summary>已安装的软件改用本机图标：按名称与卸载信息匹配（匹配不上就继续用官方在线图标）。</summary>
+    private static async Task MatchLocalIconsAsync()
+    {
+        try
+        {
+            var installed = await UninstallService.LoadWin32Async();
+            foreach (var s in WingetService.Catalog)
+            {
+                var key = NameKey(s.Name);
+                if (key.Length < 2) continue;
+                var rx = new System.Text.RegularExpressions.Regex((key.Length >= 5 ? @"(^|[\s(])" : "^") + System.Text.RegularExpressions.Regex.Escape(key) + @"($|[\s(\-_,.0-9])",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                var p = installed.FirstOrDefault(x => x.Name.Equals(key, StringComparison.OrdinalIgnoreCase)) ?? installed.FirstOrDefault(x => rx.IsMatch(x.Name));
+                if (p == null) continue;
+                s.IconSrc = new IconSource(p.DisplayIcon, null, p.InstallLocation, null, s.IconUrl.Length > 0 ? s.IconUrl : null, s.Name);
+            }
+        }
+        catch (Exception e)
+        {
+            Logger.Warn("匹配本机软件图标失败：" + e.Message);
+        }
+    }
+
+    /// <summary>名称里用于匹配的部分：中文说明之前的英文名（如「Firefox 火狐浏览器」→ Firefox），纯中文名用全名。</summary>
+    private static string NameKey(string name)
+    {
+        var i = 0;
+        while (i < name.Length && name[i] < 0x2E80 && name[i] != '（') i++;
+        var k = name[..i].Trim();
+        return k.Length >= 2 ? k : name.Trim();
     }
 
     private void ApplyFilter()

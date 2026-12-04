@@ -11,6 +11,10 @@ public sealed partial class AppxItem : ObservableObject
     public string DisplayName { get; init; } = "";
     public string Publisher { get; init; } = "";
     public string Version { get; init; } = "";
+    /// <summary>包安装目录（读取 AppxManifest.xml 里的 Logo 作为图标）。</summary>
+    public string InstallLocation { get; init; } = "";
+    private YiWeiPCToolbox.Core.IconSource? _iconSrc;
+    public YiWeiPCToolbox.Core.IconSource IconSrc => _iconSrc ??= new YiWeiPCToolbox.Core.IconSource(AppxLocation: InstallLocation, Name: Title);
     /// <summary>系统关键包：界面上置灰，禁止勾选。</summary>
     public bool IsProtected { get; init; }
     public string ProtectReason { get; init; } = "";
@@ -120,6 +124,7 @@ public static class AppxService
         public string? PackageFullName { get; set; }
         public string? Publisher { get; set; }
         public string? Version { get; set; }
+        public string? InstallLocation { get; set; }
         public bool NonRemovable { get; set; }
         public int SignatureKind { get; set; }
         public bool IsFramework { get; set; }
@@ -130,7 +135,7 @@ public static class AppxService
         const string script = """
             $p = Get-AppxPackage | Where-Object { -not $_.IsFramework -and -not $_.IsResourcePackage } |
               ForEach-Object { [pscustomobject]@{ Name=$_.Name; PackageFullName=$_.PackageFullName; Publisher=$_.Publisher;
-                Version=[string]$_.Version; NonRemovable=[bool]$_.NonRemovable; SignatureKind=[int]$_.SignatureKind; IsFramework=[bool]$_.IsFramework } }
+                Version=[string]$_.Version; InstallLocation=[string]$_.InstallLocation; NonRemovable=[bool]$_.NonRemovable; SignatureKind=[int]$_.SignatureKind; IsFramework=[bool]$_.IsFramework } }
             if ($p) { @($p) | ConvertTo-Json -Compress } else { '[]' }
             """;
         var r = await ProcessRunner.PowerShellAsync(script, 120_000);
@@ -158,6 +163,7 @@ public static class AppxService
                     IsCommonBloat = k.Bloat,
                     Publisher = PublisherName(d.Publisher),
                     Version = d.Version ?? "",
+                    InstallLocation = d.InstallLocation ?? "",
                     IsProtected = prot,
                     ProtectReason = d.NonRemovable ? "系统标记为不可移除" : critical ? "系统关键组件" : isSystem ? "系统组件" : "",
                 };

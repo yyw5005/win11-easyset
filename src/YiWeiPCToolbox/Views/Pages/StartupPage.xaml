@@ -60,9 +60,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Border Width="36" Height="36" VerticalAlignment="Top" Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="8">
-                                <TextBlock FontSize="16" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Style="{StaticResource IconText}" Text="{Binding Glyph}" />
-                            </Border>
+                            <c:AppIcon VerticalAlignment="Top" Size="36" Source="{Binding IconSrc}" Text="{Binding Name}" />
                             <StackPanel Grid.Column="1" Margin="16,0,16,0" VerticalAlignment="Center">
                                 <WrapPanel>
                                     <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding Name}" />
