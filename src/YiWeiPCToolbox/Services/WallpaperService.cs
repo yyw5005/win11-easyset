@@ -11,7 +11,7 @@ using YiWeiPCToolbox.Core;
 namespace YiWeiPCToolbox.Services;
 
 /// <summary>壁纸来源。</summary>
-public enum WallpaperSource { Bing, Wallhaven, Picsum, Generated }
+public enum WallpaperSource { Bing, Wallhaven, Picsum, Generated, Spotlight }
 
 /// <summary>可保存到收藏 / 历史的壁纸记录（只保存链接与署名，不保存图片本身）。</summary>
 public sealed class WallpaperRecord
@@ -38,6 +38,7 @@ public sealed partial class WallpaperItem : ObservableObject
     [ObservableProperty] private bool _isFavorite;
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private bool _thumbFailed;
+    public string ThumbError { get; set; } = "";
 
     public string Title => Record.Title;
     public string Credit => Record.Credit;
@@ -46,12 +47,16 @@ public sealed partial class WallpaperItem : ObservableObject
         WallpaperSource.Bing => "必应每日一图",
         WallpaperSource.Wallhaven => "Wallhaven",
         WallpaperSource.Picsum => "Unsplash（经 Picsum）",
+        WallpaperSource.Spotlight => "Windows 聚焦",
         _ => "本机生成 · 原创",
     };
     public string ResolutionText => Record.Width > 0 ? $"{Record.Width}×{Record.Height}" : "";
     public bool Is4K => Record.Width >= 3840 && Record.Height >= 2160 || Record.Height >= 3840 && Record.Width >= 2160;
     public string BadgeText => Record.Width >= 5120 ? "5K+" : Is4K ? "4K" : Record.Width > 0 ? "高清" : "";
 }
+
+/// <summary>一次获取的结果：Source 写明实际使用的来源；Notice 不为空时表示主来源失败、已自动换成备用来源（含原因）。</summary>
+public sealed record WallpaperFetchResult(List<WallpaperRecord> Items, bool HasMore, string Source, string? Notice = null);
 
 /// <summary>壁纸分类：在界面中按顺序显示。</summary>
 public sealed record WallpaperCategory(string Key, string Title, string Hint);
@@ -84,9 +89,18 @@ public static class WallpaperService
 
     private static readonly HttpClient Http = CreateHttp();
 
+    /// <summary>列表接口超时：12 秒。中国大陆网络下 Wallhaven / Picsum 可能很慢或无法访问，超时后自动换备用来源。</summary>
+    private static readonly TimeSpan ApiTimeout = TimeSpan.FromSeconds(12);
+    /// <summary>单张缩略图超时：15 秒，超时只影响这一张（显示占位），不影响整页。</summary>
+    private static readonly TimeSpan ThumbTimeout = TimeSpan.FromSeconds(15);
+    /// <summary>下载原图时，连续 30 秒收不到数据视为卡住。</summary>
+    private static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(30);
+
     private static HttpClient CreateHttp()
     {
-        var h = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        // 每个请求自己控制超时（见上面三个常量）；连接阶段最多等 8 秒
+        var handler = new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(8), AutomaticDecompression = System.Net.DecompressionMethods.All };
+        var h = new HttpClient(handler) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
         h.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("YiWeiPCToolbox", AppInfo.VersionText.TrimStart('v')));
         return h;
     }
@@ -105,44 +119,89 @@ public static class WallpaperService
 
     // ───────────────────────── 获取列表 ─────────────────────────
 
-    /// <summary>获取某个分类的一页壁纸。返回 (列表, 是否还有下一页)。</summary>
-    public static async Task<(List<WallpaperRecord> Items, bool HasMore)> FetchAsync(string category, int page, CancellationToken ct)
+    /// <summary>
+    /// 获取某个分类的一页壁纸。主来源失败（超时、无法连接、服务器错误）时自动降级到国内可访问的来源（必应 cn.bing.com / Windows 聚焦），
+    /// 并在结果里写明实际来源和失败原因。不会无限等待。
+    /// </summary>
+    public static async Task<WallpaperFetchResult> FetchAsync(string category, int page, CancellationToken ct)
     {
         switch (category)
         {
             case "bing":
-                return (await FetchBingAsync(ct), false);
+                return new(await FetchBingAsync(ct), false, "必应每日一图（" + BingHostUsed + "）");
             case "mac":
-                return (GeneratedList(), false);
-            case "photo":
-                return await FetchPicsumAsync(page, ct);
+                return new(GeneratedList(), false, "本机生成");
             case "fav":
-                return (Store.Favorites.ToList(), false);
+                return new(Store.Favorites.ToList(), false, "我的收藏");
             case "history":
-                return (Store.History.ToList(), false);
+                return new(Store.History.ToList(), false, "历史记录");
+            case "photo":
+                try
+                {
+                    var (items, more) = await FetchPicsumAsync(page, ct);
+                    return new(items, more, "Unsplash（经 Picsum）");
+                }
+                catch (FriendlyException e) when (!ct.IsCancellationRequested)
+                {
+                    if (page > 1) throw;
+                    return await FallbackAsync("Picsum（Unsplash）", e.Message, ct);
+                }
             default:
-                return await FetchWallhavenAsync(category, page, ct);
+                try
+                {
+                    var (items, more) = await FetchWallhavenAsync(category, page, ct);
+                    return new(items, more, "Wallhaven");
+                }
+                catch (FriendlyException e) when (!ct.IsCancellationRequested)
+                {
+                    if (page > 1) throw;
+                    return await FallbackAsync("Wallhaven", e.Message, ct);
+                }
         }
+    }
+
+    /// <summary>备用来源：Windows 聚焦（微软 CDN）+ 必应每日一图，两者在中国大陆通常都能访问。备用来源不区分分类。</summary>
+    private static async Task<WallpaperFetchResult> FallbackAsync(string primary, string reason, CancellationToken ct)
+    {
+        Logger.Warn($"壁纸来源 {primary} 不可用（{reason}），改用备用来源");
+        var list = new List<WallpaperRecord>();
+        var errors = new List<string>();
+        try { list.AddRange(await FetchSpotlightAsync(ct)); } catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested) { errors.Add("Windows 聚焦：" + e.Message); }
+        try { list.AddRange(await FetchBingAsync(ct)); } catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested) { errors.Add("必应：" + e.Message); }
+        if (list.Count == 0)
+            throw new FriendlyException($"{primary} 无法访问（{reason}），备用来源也失败了：{string.Join("；", errors)}");
+        return new(list, false, "Windows 聚焦 + 必应（备用）",
+            $"{primary} 暂时无法访问（{reason}），已自动改用国内可访问的备用来源：Windows 聚焦与必应每日一图（备用来源不区分分类）。");
     }
 
     private static async Task<string> GetStringAsync(string url, CancellationToken ct)
     {
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(ApiTimeout);
         try
         {
-            using var resp = await Http.GetAsync(url, ct);
+            using var resp = await Http.GetAsync(url, cts.Token);
             if ((int)resp.StatusCode == 429) throw new FriendlyException("请求太频繁（该网站限制每分钟 45 次），请稍等一分钟再试。");
-            if (!resp.IsSuccessStatusCode) throw new FriendlyException($"服务器返回错误 {(int)resp.StatusCode}，请稍后再试。");
-            return await resp.Content.ReadAsStringAsync(ct);
+            if (!resp.IsSuccessStatusCode) throw new FriendlyException($"服务器返回错误 {(int)resp.StatusCode}");
+            return await resp.Content.ReadAsStringAsync(cts.Token);
         }
-        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new FriendlyException("连接超时，请检查网络。");
+            throw new FriendlyException($"连接超时（超过 {ApiTimeout.TotalSeconds:0} 秒）");
         }
         catch (HttpRequestException e)
         {
-            throw new FriendlyException("无法连接壁纸服务器：" + e.Message);
+            throw new FriendlyException("无法连接：" + (e.InnerException?.Message ?? e.Message));
+        }
+        catch (JsonException)
+        {
+            throw new FriendlyException("服务器返回的数据格式不对");
         }
     }
+
+    private static string _bingHost = "cn.bing.com";
+    /// <summary>必应接口实际使用的域名：先试 cn.bing.com（国内），失败再试 www.bing.com。</summary>
+    public static string BingHostUsed => _bingHost;
 
     public static async Task<List<WallpaperRecord>> FetchBingAsync(CancellationToken ct, int count = 15)
     {
@@ -151,7 +210,13 @@ public static class WallpaperService
         foreach (var idx in new[] { 0, 7 })
         {
             if (list.Count >= count) break;
-            var json = await GetStringAsync($"https://www.bing.com/HPImageArchive.aspx?format=js&idx={idx}&n=8&mkt=zh-CN", ct);
+            string json;
+            try { json = await GetStringAsync($"https://{_bingHost}/HPImageArchive.aspx?format=js&idx={idx}&n=8&mkt=zh-CN", ct); }
+            catch (FriendlyException) when (list.Count == 0)
+            {
+                _bingHost = _bingHost == "cn.bing.com" ? "www.bing.com" : "cn.bing.com";
+                json = await GetStringAsync($"https://{_bingHost}/HPImageArchive.aspx?format=js&idx={idx}&n=8&mkt=zh-CN", ct);
+            }
             using var doc = JsonDocument.Parse(json);
             foreach (var e in doc.RootElement.GetProperty("images").EnumerateArray())
             {
@@ -161,7 +226,7 @@ public static class WallpaperService
                 var title = e.TryGetProperty("title", out var tt) ? tt.GetString() ?? "" : "";
                 var copyright = e.TryGetProperty("copyright", out var cr) ? cr.GetString() ?? "" : "";
                 var link = e.TryGetProperty("copyrightlink", out var cl) ? cl.GetString() ?? "" : "";
-                var full = "https://www.bing.com" + urlbase + "_UHD.jpg";
+                var full = $"https://{_bingHost}" + urlbase + "_UHD.jpg";
                 list.Add(new WallpaperRecord
                 {
                     Key = "bing:" + urlbase, Source = WallpaperSource.Bing,
@@ -170,6 +235,38 @@ public static class WallpaperService
                     PageUrl = link.StartsWith("http") ? link : "https://cn.bing.com/", Width = 3840, Height = 2160,
                 });
                 if (list.Count >= count) break;
+            }
+        }
+        return list;
+    }
+
+    /// <summary>Windows 聚焦（锁屏图片）公开接口：每次返回几张 3840×2160 横图，含标题与版权署名。</summary>
+    public static async Task<List<WallpaperRecord>> FetchSpotlightAsync(CancellationToken ct)
+    {
+        var list = new List<WallpaperRecord>();
+        var seen = new HashSet<string>();
+        for (var round = 0; round < 3 && list.Count < 10; round++)
+        {
+            var json = await GetStringAsync("https://fd.api.iris.microsoft.com/v4/api/selection?placement=88000820&bcnt=4&country=CN&locale=zh-CN&fmt=json", ct);
+            using var doc = JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("batchrsp", out var br) || !br.TryGetProperty("items", out var items)) break;
+            foreach (var it in items.EnumerateArray())
+            {
+                var inner = it.TryGetProperty("item", out var s0) ? s0.GetString() : null;
+                if (string.IsNullOrEmpty(inner)) continue;
+                using var idoc = JsonDocument.Parse(inner);
+                if (!idoc.RootElement.TryGetProperty("ad", out var ad)) continue;
+                var url = ad.TryGetProperty("landscapeImage", out var li) && li.TryGetProperty("asset", out var la) ? la.GetString() ?? "" : "";
+                if (url.Length == 0 || !seen.Add(url)) continue;
+                var title = ad.TryGetProperty("title", out var t) ? t.GetString() ?? "" : "";
+                var credit = ad.TryGetProperty("iconHoverText", out var ih) ? (ih.GetString() ?? "").Replace("\r\n", "\n").Split('\n').Skip(1).FirstOrDefault() ?? "" : "";
+                var link = ad.TryGetProperty("ctaUri", out var cu) ? cu.GetString() ?? "" : "";
+                list.Add(new WallpaperRecord
+                {
+                    Key = "spot:" + Hash(url), Source = WallpaperSource.Spotlight, Title = title.Length > 0 ? title : "Windows 聚焦",
+                    Credit = credit.Length > 0 ? credit : "Windows 聚焦（版权归原作者）", FullUrl = url, ThumbUrl = url,
+                    PageUrl = link.StartsWith("http") ? link : "", Width = 3840, Height = 2160,
+                });
             }
         }
         return list;
@@ -284,14 +381,26 @@ public static class WallpaperService
             var file = Path.Combine(ThumbDir, Hash(item.Record.ThumbUrl) + ".jpg");
             if (!File.Exists(file))
             {
-                var bytes = await Http.GetByteArrayAsync(item.Record.ThumbUrl, ct);
-                await File.WriteAllBytesAsync(file, bytes, ct);
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                cts.CancelAfter(ThumbTimeout);
+                byte[] bytes;
+                try { bytes = await Http.GetByteArrayAsync(item.Record.ThumbUrl, cts.Token); }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new TimeoutException($"缩略图超过 {ThumbTimeout.TotalSeconds:0} 秒未加载"); }
+                if (bytes.Length < 100) throw new InvalidDataException("缩略图数据为空");
+                await File.WriteAllBytesAsync(file + ".part", bytes, ct);
+                File.Move(file + ".part", file, true);
             }
-            item.Thumb = await Task.Run(() => LoadBitmap(file, 480), ct);
+            try { item.Thumb = await Task.Run(() => LoadBitmap(file, 480), ct); }
+            catch (Exception) when (!ct.IsCancellationRequested)
+            {
+                try { File.Delete(file); } catch { } // 缓存文件损坏：删掉，下次重新下载
+                throw;
+            }
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception e)
         {
+            item.ThumbError = e.Message;
             item.ThumbFailed = true;
             Logger.Warn("壁纸缩略图加载失败：" + e.Message);
         }
@@ -326,6 +435,7 @@ public static class WallpaperService
             WallpaperSource.Bing => "必应_" + SafeName(r.Key.Split("OHR.").LastOrDefault() ?? Hash(r.Key)),
             WallpaperSource.Wallhaven => "Wallhaven_" + r.Key[3..],
             WallpaperSource.Picsum => "Unsplash_" + r.Key[7..],
+            WallpaperSource.Spotlight => "聚焦_" + SafeName(Path.GetFileNameWithoutExtension(new Uri(r.FullUrl).AbsolutePath).Split('_').Reverse().Skip(1).FirstOrDefault() ?? r.Key[5..]),
             _ => $"Mac风格_{GradientWallpaperGenerator.Palettes[r.Palette].Name}_{GradientWallpaperGenerator.Styles[r.Style]}_{r.Width}x{r.Height}",
         };
         var ext = r.Source == WallpaperSource.Generated ? ".png" : Path.GetExtension(new Uri(r.FullUrl).AbsolutePath) is { Length: > 1 and < 6 } x && r.Source == WallpaperSource.Wallhaven ? x : ".jpg";
@@ -350,17 +460,20 @@ public static class WallpaperService
         var tmp = file + ".part";
         try
         {
-            using var resp = await Http.GetAsync(r.FullUrl, HttpCompletionOption.ResponseHeadersRead, ct);
+            using var stall = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            stall.CancelAfter(StallTimeout);
+            using var resp = await Http.GetAsync(r.FullUrl, HttpCompletionOption.ResponseHeadersRead, stall.Token);
             if (!resp.IsSuccessStatusCode) throw new FriendlyException($"下载失败：服务器返回 {(int)resp.StatusCode}");
             var total = resp.Content.Headers.ContentLength ?? 0;
-            await using (var src = await resp.Content.ReadAsStreamAsync(ct))
+            await using (var src = await resp.Content.ReadAsStreamAsync(stall.Token))
             await using (var dst = File.Create(tmp))
             {
                 var buf = new byte[1 << 16];
                 long done = 0;
                 int n;
-                while ((n = await src.ReadAsync(buf, ct)) > 0)
+                while ((n = await src.ReadAsync(buf, stall.Token)) > 0)
                 {
+                    stall.CancelAfter(StallTimeout); // 收到数据就重新计时
                     await dst.WriteAsync(buf.AsMemory(0, n), ct);
                     done += n;
                     if (total > 0) progress?.Report(done * 100.0 / total);
@@ -369,9 +482,13 @@ public static class WallpaperService
             File.Move(tmp, file, true);
             return file;
         }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new FriendlyException($"下载超时：连续 {StallTimeout.TotalSeconds:0} 秒没有收到数据，请检查网络后重试。");
+        }
         catch (HttpRequestException e)
         {
-            throw new FriendlyException("下载失败：" + e.Message);
+            throw new FriendlyException("下载失败：" + (e.InnerException?.Message ?? e.Message));
         }
         finally
         {

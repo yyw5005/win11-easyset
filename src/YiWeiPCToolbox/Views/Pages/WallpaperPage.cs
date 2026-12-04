@@ -20,7 +20,10 @@ namespace YiWeiPCToolbox.Views.Pages;
 public sealed class WallpaperPage : ToolPage
 {
     private readonly WrapPanel _grid = new() { Margin = new Thickness(-6, 0, -6, 0) };
-    private readonly StackPanel _chips = new() { Orientation = Orientation.Horizontal };
+    // 分类标签自动换行，不再使用会压住文字的横向滚动条
+    private readonly WrapPanel _chips = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+    private readonly TextBlock _source = Caption("");
+    private readonly InfoBar _notice = new() { IsClosable = true, IsOpen = false, Severity = InfoBarSeverity.Warning, Title = "已自动切换来源", Margin = new Thickness(0, 0, 0, 12) };
     private readonly TextBlock _hint = Caption("");
     private readonly ContentControl _status = Host();
     private readonly Button _more;
@@ -41,14 +44,13 @@ public sealed class WallpaperPage : ToolPage
         Header.Accent = Palette.Gradient(Palette.Personal);
 
         // 分类
-        var chipScroll = new ScrollViewer { Content = _chips, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Margin = new Thickness(0, 0, 0, 12), PanningMode = PanningMode.HorizontalOnly };
         foreach (var c in WallpaperService.Categories)
         {
             var b = new Button { Content = c.Title, Icon = new SymbolIcon { Symbol = ChipSymbol(c.Key), FontSize = 15 }, Margin = new Thickness(0, 0, 8, 4), Padding = new Thickness(12, 6, 12, 6), Tag = c.Key };
             b.Click += async (_, _) => await SwitchAsync(c.Key);
             _chips.Children.Add(b);
         }
-        Add(chipScroll);
+        Add(_chips);
 
         // 设置条
         foreach (var (key, text) in WallpaperService.FitModes) _fit.Items.Add(new ComboBoxItem { Content = text, Tag = key });
@@ -88,8 +90,12 @@ public sealed class WallpaperPage : ToolPage
         bar.Children.Add(daily);
         Add(Card(bar, padding: new Thickness(16, 10, 16, 10)));
 
-        _hint.Margin = new Thickness(2, 4, 0, 12);
+        _hint.Margin = new Thickness(2, 4, 0, 0);
         Add(_hint);
+        _source.Margin = new Thickness(2, 2, 0, 12);
+        _source.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorTertiaryBrush");
+        Add(_source);
+        Add(_notice);
         Add(_status);
         Add(_grid);
         _more = Btn("加载更多", Glyphs.More, LoadMoreAsync);
@@ -168,6 +174,8 @@ public sealed class WallpaperPage : ToolPage
         foreach (Button b in _chips.Children) b.Appearance = (string)b.Tag == key ? ControlAppearance.Primary : ControlAppearance.Secondary;
         var cat = WallpaperService.Categories.First(c => c.Key == key);
         _hint.Text = cat.Hint;
+        _source.Text = "";
+        _notice.IsOpen = false;
         _cts?.Cancel();
         _cts = new CancellationTokenSource();
         _grid.Children.Clear();
@@ -187,13 +195,16 @@ public sealed class WallpaperPage : ToolPage
     private async Task LoadPageAsync(CancellationToken ct)
     {
         _loading = true;
-        if (_grid.Children.Count == 0) _status.Content = Skeleton.CardList(2, 120);
+        if (_grid.Children.Count == 0) _status.Content = Stack(Skeleton.CardList(2, 120), Caption("正在连接壁纸来源…（最多等待 12 秒，连不上会自动换成备用来源）"));
         try
         {
-            var (items, more) = await WallpaperService.FetchAsync(_category, _page, ct);
+            var r = await WallpaperService.FetchAsync(_category, _page, ct);
             if (ct.IsCancellationRequested) return;
-            _hasMore = more;
+            var items = r.Items;
+            _hasMore = r.HasMore;
             _status.Content = null;
+            _source.Text = "当前来源：" + r.Source;
+            if (r.Notice != null) { _notice.Message = r.Notice; _notice.IsOpen = true; }
             if (items.Count == 0 && _grid.Children.Count == 0)
             {
                 _status.Content = new EmptyState
@@ -203,10 +214,10 @@ public sealed class WallpaperPage : ToolPage
                     Description = _category switch { "fav" => "点击壁纸右下角的心形按钮即可收藏。", "history" => "设置或下载过的壁纸会出现在这里。", _ => "换个分类试试，或稍后再来。" },
                 };
             }
-            foreach (var r in items)
+            foreach (var rec in items)
             {
-                var item = new WallpaperItem { Record = r, IsFavorite = WallpaperService.Store.IsFavorite(r.Key) };
-                var card = BuildCard(item);
+                var item = new WallpaperItem { Record = rec, IsFavorite = WallpaperService.Store.IsFavorite(rec.Key) };
+                var card = BuildCard(item, ct);
                 _grid.Children.Add(card);
                 FadeIn(card, 260);
                 _ = WallpaperService.LoadThumbAsync(item, ct);
@@ -219,35 +230,70 @@ public sealed class WallpaperPage : ToolPage
                 });
             _more.Visibility = _hasMore ? Visibility.Visible : Visibility.Collapsed;
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception e)
         {
+            if (ct.IsCancellationRequested) return;
+            Logger.Warn($"壁纸加载失败（{_category} 第 {_page} 页）：{e.Message}");
+            var failedPage = _page;
             if (_page > 1) _page--;
-            _status.Content = new EmptyState { Glyph = Glyphs.Error, Title = "加载失败", Description = e.Message };
+            var retry = Btn("重试", Glyphs.Refresh, async () =>
+            {
+                if (failedPage > 1) { _page = failedPage - 1; _status.Content = null; await LoadMoreAsync(); }
+                else await SwitchAsync(_category);
+            }, primary: true);
+            retry.HorizontalAlignment = HorizontalAlignment.Center;
+            retry.Margin = new Thickness(0, 8, 0, 0);
+            var bing = Btn("改看必应每日一图", Glyphs.Personalize, () => SwitchAsync("bing"));
+            bing.HorizontalAlignment = HorizontalAlignment.Center;
+            bing.Margin = new Thickness(0, 8, 0, 0);
+            _status.Content = Stack(
+                new EmptyState { Glyph = Glyphs.Error, Title = "加载失败", Description = e.Message + "\n可能是网络较慢或该网站在当前网络下无法访问。" },
+                Row(retry, _category == "bing" ? new FrameworkElement() : bing));
+            ((StackPanel)((StackPanel)_status.Content).Children[1]).HorizontalAlignment = HorizontalAlignment.Center;
         }
         finally
         {
-            _loading = false;
+            if (!ct.IsCancellationRequested) _loading = false;
         }
     }
 
     // ───────────────────────── 壁纸卡片 ─────────────────────────
 
-    private FrameworkElement BuildCard(WallpaperItem item)
+    private FrameworkElement BuildCard(WallpaperItem item, CancellationToken ct)
     {
         var img = new System.Windows.Controls.Image { Stretch = Stretch.UniformToFill, Width = CardW, Height = ThumbH };
         RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
         var placeholder = new Skeleton { Width = CardW, Height = ThumbH };
+        // 单张缩略图失败：显示占位（可点击重试），不影响其它卡片
+        var failText = Stack(Glyph(Glyphs.Error, 22, "TextFillColorTertiaryBrush"), Caption("缩略图加载失败，点击重试", false));
+        failText.HorizontalAlignment = HorizontalAlignment.Center;
+        failText.VerticalAlignment = VerticalAlignment.Center;
+        foreach (var c in failText.Children.OfType<FrameworkElement>()) c.HorizontalAlignment = HorizontalAlignment.Center;
+        var failBox = new Border { Width = CardW, Height = ThumbH, Visibility = Visibility.Collapsed, Child = failText, Cursor = Cursors.Hand };
+        failBox.SetResourceReference(Border.BackgroundProperty, "SubtleFillColorSecondaryBrush");
+        failBox.MouseLeftButtonUp += (_, e) =>
+        {
+            e.Handled = true;
+            item.ThumbFailed = false;
+            _ = WallpaperService.LoadThumbAsync(item, ct);
+        };
         item.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(WallpaperItem.Thumb))
                 Shell.RunOnUi(() => { img.Source = item.Thumb; placeholder.Visibility = Visibility.Collapsed; FadeIn(img, 300); });
-            else if (e.PropertyName == nameof(WallpaperItem.ThumbFailed) && item.ThumbFailed)
-                Shell.RunOnUi(() => placeholder.Visibility = Visibility.Collapsed);
+            else if (e.PropertyName == nameof(WallpaperItem.ThumbFailed))
+                Shell.RunOnUi(() =>
+                {
+                    placeholder.Visibility = item.ThumbFailed ? Visibility.Collapsed : Visibility.Visible;
+                    failBox.Visibility = item.ThumbFailed ? Visibility.Visible : Visibility.Collapsed;
+                    failBox.ToolTip = "缩略图加载失败：" + item.ThumbError + "\n点击重试";
+                });
         };
         var imgHost = new Grid { Width = CardW, Height = ThumbH, ClipToBounds = true, Cursor = Cursors.Hand };
         imgHost.Clip = new RectangleGeometry(new Rect(0, 0, CardW, ThumbH), 8, 8);
         imgHost.Children.Add(placeholder);
+        imgHost.Children.Add(failBox);
         imgHost.Children.Add(img);
 
         // 左上角：4K 标签
