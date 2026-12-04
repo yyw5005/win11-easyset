@@ -104,6 +104,19 @@ public static class Motion
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TextBlock, CountHost> Hosts = new();
 
+    /// <summary>停止数字滚动（之后直接设置的文字不会被动画覆盖）。</summary>
+    public static void StopCountUp(TextBlock t)
+    {
+        if (Hosts.TryGetValue(t, out var h)) { h.Target = null; h.BeginAnimation(CountHost.ValueProperty, null); }
+    }
+
+    /// <summary>字节数滚动显示（按最终大小选择 MB / GB 单位）。</summary>
+    public static void CountUpBytes(TextBlock t, long bytes, int ms = 900)
+    {
+        if (bytes >= 1L << 30) CountUp(t, 0, bytes / (double)(1L << 30), "{0:0.00} GB", ms);
+        else CountUp(t, 0, bytes / (double)(1L << 20), "{0:0.0} MB", ms);
+    }
+
     private sealed class CountHost : Animatable
     {
         public static readonly DependencyProperty ValueProperty = DependencyProperty.Register("Value", typeof(double), typeof(CountHost),

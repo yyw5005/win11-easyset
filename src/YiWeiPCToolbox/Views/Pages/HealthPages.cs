@@ -14,13 +14,10 @@ namespace YiWeiPCToolbox.Views.Pages;
 /// <summary>一键体检：评分来自实际检测结果，扣分明细逐项可见。</summary>
 public sealed class HealthCheckPage : ToolPage, IHighlightable
 {
-    private readonly RingGauge _ring = new()
-    {
-        Width = 132, Height = 132, Thickness = 12, IsScore = true, StartColor = Colors.White, EndColor = Color.FromRgb(0xDB, 0xEA, 0xFE),
-        LabelBrush = Brushes.White, TrackBrush = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)),
-    };
-    private readonly TextBlock _title = new() { FontSize = 26, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Text = "还没有体检" };
-    private readonly TextBlock _sub = new() { FontSize = 13, Foreground = Brushes.White, Opacity = 0.85, TextWrapping = TextWrapping.Wrap, Text = "点击「立即体检」，读取本机的真实状态并打分。" };
+    /// <summary>体检徽章：扫描中有旋转光束和波纹，结束后分数从 0 滚动到实际得分（系统关闭动画效果时直接显示）。</summary>
+    private readonly ScanBadge _badge = new(156);
+    private readonly TextBlock _title = Text("还没有体检", 26, true);
+    private readonly TextBlock _sub = Caption("点击「立即体检」，读取本机的真实状态并打分。");
     private readonly Wpf.Ui.Controls.Button _start, _fixAll;
     private readonly StackPanel _list = new();
     private readonly TextBlock _formula = Caption("");
@@ -30,18 +27,18 @@ public sealed class HealthCheckPage : ToolPage, IHighlightable
 
     public HealthCheckPage() : base("一键体检", Glyphs.Health, "从清理、速度、硬件、安全、体验、更新六个方面检查电脑状态，所有数据均为实时读取")
     {
-        _start = new Wpf.Ui.Controls.Button { Content = "立即体检", Appearance = ControlAppearance.Light, FontWeight = FontWeights.SemiBold, Icon = Icon(Glyphs.Play), Margin = new Thickness(0, 0, 8, 0) };
+        _start = new Wpf.Ui.Controls.Button { Content = "立即体检", Appearance = ControlAppearance.Primary, FontWeight = FontWeights.SemiBold, Icon = Icon(Glyphs.Play), Margin = new Thickness(0, 0, 8, 0) };
         _start.Click += async (_, _) => await RunAsync();
-        _fixAll = new Wpf.Ui.Controls.Button { Content = "一键修复", Appearance = ControlAppearance.Light, Icon = Icon(Glyphs.Repair), IsEnabled = false };
+        _fixAll = new Wpf.Ui.Controls.Button { Content = "一键修复", Appearance = ControlAppearance.Secondary, Icon = Icon(Glyphs.Repair), IsEnabled = false };
         _fixAll.Click += async (_, _) => await FixAllAsync();
-        _ring.Label = "—";
+        _badge.SetScore(null, "尚未体检");
 
         var hero = new Border { Padding = new Thickness(32, 24, 32, 24), CornerRadius = new CornerRadius(12), Margin = new Thickness(0, 0, 0, 16) };
-        hero.SetResourceReference(Border.BackgroundProperty, "HeroGradient");
+        hero.SetResourceReference(Border.BackgroundProperty, "HeroSurfaceBrush");
         var g = new Grid();
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        g.Children.Add(_ring);
+        g.Children.Add(_badge);
         var right = Stack(_title, _sub, Row(_start, _fixAll));
         right.Margin = new Thickness(32, 0, 0, 0);
         right.VerticalAlignment = VerticalAlignment.Center;
@@ -80,7 +77,11 @@ public sealed class HealthCheckPage : ToolPage, IHighlightable
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        g.Children.Add(IconTile(i.Glyph));
+        // 逐项状态：等待（灰点）→ 检测中（转圈）→ 完成打勾 / 警告 / 失败 / 无法读取
+        var mark = new StepMark(30) { VerticalAlignment = VerticalAlignment.Center };
+        var lead = Row(mark, IconTile(i.Glyph));
+        mark.Margin = new Thickness(0, 0, 12, 0);
+        g.Children.Add(lead);
 
         var title = Text(i.Title, 14, true);
         var pill = new Pill { Margin = new Thickness(8, 0, 0, 0) };
@@ -107,6 +108,8 @@ public sealed class HealthCheckPage : ToolPage, IHighlightable
 
         void Sync()
         {
+            mark.SetState(!i.IsDone ? (_running ? StepState.Running : StepState.Waiting)
+                : i.Status switch { CheckStatus.Good => StepState.Done, CheckStatus.Warn => StepState.Warn, CheckStatus.Bad => StepState.Fail, _ => StepState.Unknown });
             pill.Tone = i.Status switch { CheckStatus.Good => PillTone.Success, CheckStatus.Warn => PillTone.Caution, CheckStatus.Bad => PillTone.Critical, _ => PillTone.Neutral };
             fix.Content = i.FixText;
             fix.Appearance = i.CanAutoFix ? ControlAppearance.Primary : ControlAppearance.Secondary;
@@ -128,8 +131,8 @@ public sealed class HealthCheckPage : ToolPage, IHighlightable
         _fixAll.IsEnabled = false;
         _title.Text = "正在体检…";
         _sub.Text = "正在读取系统状态。查询 Windows 更新可能需要 1~2 分钟（需要联网）。";
-        _ring.Label = "…";
-        _ring.Value = 0;
+        _badge.SetProgress(0, "体检中");
+        _badge.StartScan();
         foreach (var i in _items) i.PropertyChanged += (_, _) => UpdateScore(live: true);
         try
         {
@@ -138,6 +141,8 @@ public sealed class HealthCheckPage : ToolPage, IHighlightable
         finally
         {
             _running = false;
+            _badge.StopScan();
+            if (_items.Any(i => !i.IsDone)) Render(); // 中途停止：没跑完的项目回到「等待」状态
             _start.Content = "重新体检";
             UpdateScore(live: false);
             var final = HealthCheckService.Score(_items);
@@ -157,14 +162,14 @@ public sealed class HealthCheckPage : ToolPage, IHighlightable
     {
         var done = _items.Count(i => i.IsDone);
         var score = HealthCheckService.Score(_items);
-        _ring.Value = score;
-        _ring.Label = score.ToString();
         var deducted = _items.Where(i => i.Deduction > 0).ToList();
         if (live && done < _items.Count)
         {
+            _badge.SetProgress(done * 100.0 / Math.Max(1, _items.Count), $"已完成 {done}/{_items.Count}");
             _sub.Text = $"已完成 {done} / {_items.Count} 项…";
             return;
         }
+        _badge.SetScore(score, done < _items.Count ? "体检已停止" : "体检得分");
         _title.Text = score >= 90 ? "电脑状态很好" : score >= 70 ? "有几项可以优化" : "建议尽快处理";
         _sub.Text = deducted.Count == 0
             ? $"得分 {score}：所有可读取的项目都正常。"

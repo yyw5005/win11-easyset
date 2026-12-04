@@ -166,7 +166,10 @@ public sealed class NetMonitorPage : ToolPage
 /// <summary>网络测速与 IP 检测。所有查询只在点击按钮后进行。</summary>
 public sealed class NetTestPage : ToolPage
 {
-    private readonly RingGauge _gauge = new() { Width = 150, Height = 150, Thickness = 12 };
+    /// <summary>指针式仪表盘（对数刻度 0~1000 Mbps）+ 实时速率曲线。</summary>
+    private readonly Speedometer _gauge = new() { Width = 240, Height = 200 };
+    private readonly List<double> _curve = new();
+    private readonly Sparkline _spark = new() { Height = 56, Maximum = 0, StrokeColor = Palette.Brand, Margin = new Thickness(0, 10, 0, 0) };
     private readonly TextBlock _phase = Text("准备就绪", 16, true);
     private readonly TextBlock _detail = Caption("点击「开始测速」，依次测量延迟、下载、上传。");
     private readonly StackPanel _pingList = new();
@@ -190,15 +193,16 @@ public sealed class NetTestPage : ToolPage
         var hero = new Grid();
         hero.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         hero.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        _gauge.Label = "—";
         hero.Children.Add(_gauge);
-        var right = Stack(_phase, _detail, Wrap(_source, Btn("开始测速", Glyphs.Play, RunSpeedAsync, primary: true), Btn("停止", Glyphs.Stop, () => _cts?.Cancel())));
+        var right = Stack(_phase, _detail, _spark, Wrap(_source, Btn("开始测速", Glyphs.Play, RunSpeedAsync, primary: true), Btn("停止", Glyphs.Stop, () => _cts?.Cancel())));
         right.Margin = new Thickness(24, 0, 0, 0);
         right.VerticalAlignment = VerticalAlignment.Center;
-        ((FrameworkElement)right.Children[2]).Margin = new Thickness(0, 12, 0, 0);
+        ((FrameworkElement)right.Children[3]).Margin = new Thickness(0, 12, 0, 0);
         System.Windows.Controls.Grid.SetColumn(right, 1);
         hero.Children.Add(right);
-        Add(Card(hero, padding: new Thickness(24, 20, 24, 20)));
+        var heroCard = Card(hero, padding: new Thickness(24, 20, 24, 20));
+        heroCard.SetResourceReference(Border.BackgroundProperty, "HeroSurfaceBrush");
+        Add(heroCard);
         Add(Caption("仪表盘数值为实时速率（Mbps，兆比特每秒）；最终结果为整个测量过程的平均值。下载最多 10 秒，上传 10 MB 随机数据。"));
         Add(Section("延迟与抖动"));
         Add(_pingList);
@@ -255,7 +259,17 @@ public sealed class NetTestPage : ToolPage
 
             // 2) 下载
             _phase.Text = "正在测量下载速度…";
-            var progress = new Progress<double>(v => { _gauge.Value = Math.Min(100, v / 10); _gauge.Label = $"{v:0}"; _detail.Text = $"实时 {v:0.0} Mbps（仪表满刻度 1000 Mbps）"; });
+            _curve.Clear();
+            var progress = new Progress<double>(v =>
+            {
+                _gauge.Value = v;
+                _gauge.DisplayText = null;
+                _detail.Text = $"实时 {v:0.0} Mbps";
+                _curve.Add(v);
+                if (_curve.Count > 120) _curve.RemoveAt(0);
+                _spark.Values = _curve.ToList();
+                _spark.Refresh();
+            });
             var candidates = _source.SelectedIndex <= 0 ? NetToolsService.DownloadSources.ToList() : new() { NetToolsService.DownloadSources[_source.SelectedIndex - 1] };
             foreach (var (name, resolve) in candidates)
             {
@@ -280,13 +294,14 @@ public sealed class NetTestPage : ToolPage
             // 3) 上传
             _phase.Text = "正在测量上传速度…";
             _gauge.Value = 0;
+            _curve.Clear();
             try { up = await NetToolsService.MeasureUploadAsync(10, progress, ct); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch (Exception e) { notes.Add("上传测速（Cloudflare）不可用：" + e.Message); }
 
             _phase.Text = $"下载 {Fmt(down)} · 上传 {Fmt(up)}";
-            _gauge.Value = down is { } dv ? Math.Min(100, dv / 10) : 0;
-            _gauge.Label = down is { } dd ? $"{dd:0}" : "—";
+            _gauge.Value = down ?? 0;
+            _gauge.DisplayText = down is { } dd ? $"{dd:0}" : "—";
             _detail.Text = (source.Length > 0 ? $"下载来源：{source}；上传来源：Cloudflare 测速服务。" : "") + (notes.Count > 0 ? "\n" + string.Join("\n", notes) : "");
             NetToolsService.SaveRecord(new SpeedRecord(DateTime.Now, down, up, ping, source.Length > 0 ? source : "无", string.Join("；", notes)));
             Logger.Info($"网络测速：下载 {Fmt(down)}，上传 {Fmt(up)}，最低延迟 {(ping is { } pp ? $"{pp:0} ms" : "未测得")}");
