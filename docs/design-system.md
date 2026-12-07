@@ -280,3 +280,79 @@ WPF 栈指南（`--stack wpf`）采用的条目：
 
 ### 任务栏透明页（v1.8.0 重做后的版式）
 运行状态卡（图标 + 一句话 + 「恢复系统默认」）→ 只在有问题时出现的兼容提示 → 6 个效果卡片（自适应 3 列，带小预览条，选中 = 2px 品牌蓝边框）→ 颜色色板（圆形，选中 = 品牌蓝外圈，可键盘操作）+ 不透明度滑块 + 真实预览（示意桌面 + 模糊副本 + 实际颜色与透明度）→ 分状态规则（最大化 / 开始菜单）→ 保持频率与开机自启 → 系统透明效果开关。
+
+
+## v1.9.0 液态玻璃（Liquid Glass）
+
+用户要求「参考 Liquid Glass 设计系统，使用真实的玻璃折射、背景模糊、动态高光与细腻的交互动效，打造具有 Apple 原生美学、空间层次感和高级质感的现代 UI」。只借鉴公开 Liquid Glass 组件库（liquidglass.onemorethink.dev，React + WebGL2，MIT）的**视觉与交互理念**（玻璃材质、边缘折射、弹簧、选中项像透镜移动、开关旋钮鼓成玻璃、滑块拇指变宽透镜、对话框升起背景变暗、按钮组一体玻璃、静止不渲染），**没有使用它的代码、着色器或常量**，全部在 WPF 中原创实现。v1.8.0 的令牌（字号 12/13/14/16/20/28/36、4/8 间距、圆角 6/10/12/14、按钮四级）全部保留。
+
+### 原则
+1. **玻璃是材质，不是装饰**：大块玻璃只用在「需要层次」的地方——顶部模块透镜、二级导航透镜、首页主视觉、浮层（Toast、对话框、搜索结果）、分段按钮。普通卡片和列表行用轻量的「磨砂玻璃」画刷（两层），不放着色器。
+2. **文字永远清晰**：文字不放进任何带 Effect 的元素（玻璃层与文字是兄弟元素，`GlassSurface` 先放玻璃层再放内容）；正文所在的玻璃底不透明度下限：浅色 78%、深色 72%；内容区氛围层底色约 94% 不透明。
+3. **静止零开销**：没有常驻动画；弹簧停稳即退订帧事件；玻璃只在布局变化时重新对齐；氛围层快照只在尺寸 / 主题变化时重渲。
+4. **能退就退**：不支持就退回，不崩溃、不黑屏（见「退回规则」）。
+
+### 层次（从下到上）
+| 层 | 内容 | 实现 |
+|---|---|---|
+| 系统背景 | Win11 云母 / 亚克力；Win10 亚克力模糊 | `Core/GlassBackdrop.cs` |
+| 氛围层 | 顶部品牌蓝色带 + 内容区底色 + 3 块同色系大色斑 | `MainWindow.xaml` 的 `Ambience`，画刷 `Ambience*` |
+| 卡片（磨砂玻璃） | `GlassCardFill` + `GlassCardStroke`（1px 渐变描边） | `CardBorder` 样式、`ToolTileButton` |
+| 玻璃表面 | 外阴影 → 折射（着色器）或 XAML 多层 → 指针高光 → 1px 渐变描边 → 内容 | `Controls/Glass/GlassSurface.cs` |
+| 浮层 | Toast、对话框、搜索结果：高不透明度磨砂（92–96%）+ 浮层阴影 | `GlassFlyoutFill`、`ContentDialogBackground` |
+
+### 玻璃种类（`GlassKind`）
+| 种类 | 底色（浅 / 深） | 用途 |
+|---|---|---|
+| `Clear` 清透 | 白 35% / 白 16% | 透镜、分段按钮、叠在磨砂上的小卡 |
+| `Frosted` 磨砂 | 白 79% / #1A2232 74% | 放正文的大块：首页主视觉、Toast |
+| `OnBrand` 品牌色上的白玻璃 | 白 18% | 顶部色带里的模块透镜 |
+
+### 新增令牌（`Themes/Glass.xaml`，运行时由 `GlassFx.Apply()` 按深浅色整体替换）
+- 圆角：`GlassRadiusControl` 6、`GlassRadiusCard` 12、`GlassRadiusFloating` 16、`GlassRadiusHero` 20（与 v1.8 体系一致，只是给玻璃起了名字）。
+- 文字底线：`GlassTextFloorLight` 0.78、`GlassTextFloorDark` 0.72。
+- 画刷：`GlassCardFill`、`GlassCardStroke`、`GlassTintClear / Frosted / OnBrand`、`GlassSheenBrush`（顶部光泽，上半部白 45% → 0）、`GlassRimBrush`（1px 描边：左上白 100% → 中间 40% → 右下 65%）、`GlassEdgeBrush`（XAML 方案的边缘「透镜」带）、`GlassFlyoutFill`、`GlassControlFill / Stroke`、`GlassTrackOff`、`GlassKnobBrush / Rim`、`GlassLensFill`、`GlassCapBrush`、`GlassSidebarFill`、`AmbienceContentBase / Header / Blob1–3`。
+- 阴影：`GlassShadowColor`（浅色 #1E3A8A、深色黑）、`GlassShadowOpacity`（0.16 / 0.42）；卡片级 18px 模糊 4px 下移，浮层级 36px 模糊 10px 下移。阴影是单独一块被挖空中间的底板，透过半透明玻璃看不到。
+- 简洁模式下：`GlassCardFill / Stroke` 指回 WPF-UI 卡片画刷，`GlassCapBrush` 透明，透镜隐藏，开关 / 复选框 / 滑块回到 WPF-UI 默认样式。
+
+### 折射着色器（`Effects/GlassRefraction.fx`，ps_3_0）
+- 输入：一张对齐到玻璃位置的「氛围层快照」（半分辨率位图，`GlassFx.Snapshot`），不是实时 VisualBrush。
+- 计算：圆角矩形有符号距离场 → 边缘带（宽度随尺寸 6–22）里沿法线向内取样（边缘位移折射）+ 中心放大（磨砂 1.5%、清透 5%）+ 边缘色散（R/B 通道错开约 1.4px）→ 叠玻璃底色（边缘处变薄 55%，「中间磨砂、边缘清透」）→ 朝光（左上）一侧边缘亮、对侧弱反光 → 顶部光泽 → 1px 抗锯齿裁形。
+- 编译：CI 在 Windows 构建机上用 Windows SDK 的 `fxc /T ps_3_0 /E main /O3`，产物 `GlassRefraction.ps` 作为资源嵌入（不入库，构建时校验已嵌入）。本地非 Windows 构建没有 .ps，运行时自动走 XAML 方案。
+- 运行时：`ShaderRenderMode.HardwareOnly`；`RenderCapability.Tier < 2`、不支持 ps_3_0、远程桌面、`InvalidPixelShaderEncountered` 时全部改用 XAML 方案。
+
+### 动效（`Controls/Glass/Spring.cs`、`GlassInteraction.cs`、`GlassControls.cs`、`GlassLens.cs`）
+| 交互 | 动效 | 参数 |
+|---|---|---|
+| 按下按钮 / 模块 / 导航项 / 格子 | 弹簧缩小到 1 − 5/高度（0.94–0.985），松开回弹 | ζ 0.5，周期 0.28s |
+| 可点击卡片悬停 | 上移 2px | ζ 0.6，周期 0.3s |
+| 选中项切换 | 玻璃透镜滑到新位置；前进边周期 0.26s、后随边 0.42s，移动中拉长 | ζ 0.62 |
+| 开关 | 旋钮横穿时变宽 1.42×、高 1.14×、实心底透明到 18%（透镜），到位回收 | 位置 ζ 0.52 / 0.34s；鼓起 ζ 0.48 / 0.26s |
+| 复选框 | 对勾 0.4 → 1 弹出；按下方框 0.86 再回弹 | ζ 0.45 / 0.42 |
+| 滑块 | 拇指按住时宽 1.75×、高 1.3×、实心底透明到 15% | ζ 0.5 |
+| 对话框 | 从下 32px、0.92 倍升起，略超过再停稳；背后压暗（浅色 #590F172A、深色 #8C000000） | `SpringEase` ζ 0.6，600ms |
+| Toast | 窗口底部居中，从下 40px、0.9 倍弹起；落下 24px 淡出 | ζ 0.58，600ms；落下 220ms |
+| 页面切换 | 淡入 + 上移 12px + 0.985 → 1 | ζ 0.86，420ms |
+| 指针高光 | 鼠标处径向渐变（浅色白 40%、深色白 18% → 0），半径约为元素尺寸一半（48–220） | 进入 160ms 淡入，离开 260ms 淡出 |
+- 一屏最多一个「主动画」的规则不变；动效只回应操作。
+- 系统「动画效果」关闭 → `GlassFx.MotionOn = false`：所有弹簧直接到终点，没有指针高光，玻璃为静态。
+
+### 退回规则
+| 条件 | 窗口背景 | 折射 | 动效 |
+|---|---|---|---|
+| 设置 → 界面效果 = 简洁 | 与 v1.8 相同 | 无 | 无 |
+| 高对比度 | 不透明 | 无（简洁外观） | 无 |
+| 系统「透明效果」关闭 / 节能模式 / 远程桌面 / 软件渲染 / 背景材质选「无」 | 不透明（氛围层铺满） | 远程 / 软件渲染时 XAML；其他情况着色器照常 | 照常 |
+| 显卡不支持 ps_3_0 / 着色器出错 | 照常 | XAML 方案 | 照常 |
+| 系统「动画效果」关闭 | 照常 | 照常 | 静态 |
+设置页「界面效果」下面一行会如实显示当前的窗口背景和折射方式。
+
+### 组件
+- `GlassSurface`：玻璃表面（Kind / CornerRadius / Elevation / PointerGlow / Refraction）。
+- `GlassLens`：选中透镜（四条边各一个弹簧）。
+- `GlassSegmented`：一体玻璃分段选择器 / 操作按钮组（选择模式透镜跟随选中项，操作模式透镜跟随鼠标）。
+- 玻璃开关（`GlassToggleSwitch`）、玻璃复选框（`GlassCheckBox`）、玻璃滑块（`GlassSlider`，只做了横向）：液态玻璃模式下注册为隐式样式，全程序生效。
+- WPF-UI 按钮：在原样式基础上加按压弹簧；次要按钮底色换成半透明玻璃（`ButtonBackground*`）；主要 / 危险按钮保持实底（白字对比度）。
+
+### 未在真机验证
+开发环境没有 Windows，以上全部来自代码与编译（本地 0 错 0 警，CI 上 fxc 编译着色器通过）。示意图 `v190-preview-light/dark.png` 是 HTML/CSS 模拟，不是真机截图。
