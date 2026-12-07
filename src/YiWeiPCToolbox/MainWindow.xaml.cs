@@ -58,6 +58,7 @@ public partial class MainWindow : FluentWindow
     public MainWindow()
     {
         InitializeComponent();
+        FitToWorkArea(Width, Height, center: true);
         Shell.Window = this;
         Shell.Toast.Attach(ToastHost);
         Shell.Dialogs.Attach(DialogHost);
@@ -453,11 +454,40 @@ public partial class MainWindow : FluentWindow
             case "size":
                 var wh = arg.Split('x');
                 WindowState = WindowState.Normal;
-                Width = double.Parse(wh[0]); Height = double.Parse(wh[1]);
+                FitToWorkArea(double.Parse(wh[0]), double.Parse(wh[1]), center: false);
                 break;
             case "exit":
                 App.ExitApp();
                 break;
+        }
+    }
+
+    /// <summary>
+    /// v1.11.0：窗口不超出屏幕工作区。默认 1200×800 在 1366×768 的笔记本（工作区约 1366×728）上比屏幕还高，
+    /// 居中后标题栏跑到屏幕上方、拖不动——冒烟测试在 1024×768 的构建机上截图时发现。按主屏工作区（DIP）收窄尺寸与最小尺寸。
+    /// center=false 时放到工作区左上角（冒烟测试改尺寸用）。
+    /// </summary>
+    private void FitToWorkArea(double w, double h, bool center)
+    {
+        var wa = SystemParameters.WorkArea;
+        if (wa.Width < 200 || wa.Height < 200) { Width = w; Height = h; return; }
+        MinWidth = Math.Min(MinWidth, wa.Width);
+        MinHeight = Math.Min(MinHeight, wa.Height);
+        Width = Math.Min(w, wa.Width);
+        Height = Math.Min(h, wa.Height);
+        if (center)
+        {
+            if (w > wa.Width || h > wa.Height)
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual;
+                Left = wa.Left + (wa.Width - Width) / 2;
+                Top = wa.Top + (wa.Height - Height) / 2;
+            }
+        }
+        else
+        {
+            Left = wa.Left;
+            Top = wa.Top;
         }
     }
 

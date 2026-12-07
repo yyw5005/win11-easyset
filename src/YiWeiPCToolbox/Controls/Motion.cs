@@ -16,6 +16,22 @@ namespace YiWeiPCToolbox.Controls;
 /// </summary>
 public static class Motion
 {
+    /// <summary>
+    /// v1.11.0：透明度过渡到 to，结束后不保留动画时钟（FillBehavior.Stop + 先写入最终值）。
+    /// 用于模板里的元素（开关轨道、悬停光斑）：保留着的「只有 To」动画在模板被替换（深浅色 / 界面效果切换后回到缓存页面）时，
+    /// WPF 会拿空的基准值去算动画并抛 ArgumentNullException(defaultDestinationValue)——冒烟测试第一轮抓到的就是这个。
+    /// </summary>
+    public static void FadeTo(UIElement e, double to, int ms, Action? done = null)
+    {
+        var from = e.Opacity;
+        e.BeginAnimation(UIElement.OpacityProperty, null);
+        e.Opacity = to;
+        if (ms <= 0 || Math.Abs(from - to) < 0.001) { done?.Invoke(); return; }
+        var a = new System.Windows.Media.Animation.DoubleAnimation(from, to, TimeSpan.FromMilliseconds(ms)) { FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop };
+        if (done != null) a.Completed += (_, _) => done();
+        e.BeginAnimation(UIElement.OpacityProperty, a);
+    }
+
     public static bool Enabled
     {
         get

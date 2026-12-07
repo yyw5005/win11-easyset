@@ -59,6 +59,11 @@ public sealed partial class StartupItem : ObservableObject
 
     public string Scope => IsMachine ? "所有用户" : "当前用户";
 
+    /// <summary>v1.11.0「系统已锁定」记录用的键（同一启动项每次读取都相同）。</summary>
+    public string LockKey => "startup:" + Kind + ":" + Location + ":" + Name;
+    /// <summary>v1.11.0：系统拒绝修改时显示「系统已锁定」（空 = 没有被锁定）。</summary>
+    [ObservableProperty] private string _lockText = "";
+
     private IconSource? _iconSrc;
     /// <summary>真实图标：启动命令里的程序（启动文件夹里的快捷方式由系统解析图标）。</summary>
     public IconSource IconSrc => _iconSrc ??= new IconSource(ExeHint: Kind == StartupKind.Folder ? null : Command, DisplayIcon: Kind == StartupKind.Folder ? "\"" + Command + "\"" : null, Name: Name);

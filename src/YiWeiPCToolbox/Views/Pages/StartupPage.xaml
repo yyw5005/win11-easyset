@@ -39,15 +39,25 @@
             </Border>
         </UniformGrid>
 
+        <Grid Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
         <ui:TextBox
             x:Name="FilterBox"
-            Margin="0,0,0,12"
             PlaceholderText="筛选名称、命令或发布者…"
             TextChanged="OnFilterChanged">
             <ui:TextBox.Icon>
                 <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE71C;" />
             </ui:TextBox.Icon>
         </ui:TextBox>
+            <ComboBox x:Name="StateFilter" Grid.Column="1" MinWidth="120" Margin="12,0,0,0" VerticalAlignment="Center" SelectedIndex="0" SelectionChanged="OnStateFilterChanged" ToolTip="只看已启用时，禁用的项会从列表里移走（可在提示里撤销）">
+                <ComboBoxItem Content="全部" />
+                <ComboBoxItem Content="只看已启用" />
+                <ComboBoxItem Content="只看已禁用" />
+            </ComboBox>
+        </Grid>
 
         <ContentControl x:Name="Host" />
 
@@ -68,6 +78,7 @@
                                     <c:Pill Margin="0,2,4,2" Text="{Binding KindText}" Tone="Info" />
                                     <c:Pill Margin="0,2,4,2" Text="{Binding Scope}" Tone="Neutral" />
                                     <c:Pill Margin="0,2,4,2" Text="{Binding Publisher}" Tone="Neutral" Visibility="{Binding Publisher, Converter={StaticResource EmptyToVis}}" />
+                                    <c:Pill Margin="0,2,4,2" Text="{Binding LockText}" Tone="Caution" Visibility="{Binding LockText, Converter={StaticResource EmptyToVis}}" ToolTip="Windows 不允许第三方程序修改这一项（受保护的注册表、组策略或权限），本工具不会强行绕过。可以在任务管理器或系统设置里手动更改。" />
                                     <c:Pill Margin="0,2,4,2" Text="{Binding SignText}" Tone="{Binding SignTone}" Visibility="{Binding SignText, Converter={StaticResource EmptyToVis}}" ToolTip="数字签名：由系统检查程序文件的签名是否有效、签名者是谁" />
                                 </WrapPanel>
                                 <TextBlock Margin="0,4,0,0" Style="{StaticResource CaptionText}" Text="{Binding Command}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Command}" />

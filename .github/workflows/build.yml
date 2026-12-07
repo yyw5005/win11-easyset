@@ -172,6 +172,15 @@ jobs:
           name: ${{ needs.build.outputs.name }}
           path: app
 
+      # 构建机默认 1024×768：先尝试调到 1920×1080（失败不影响，程序会把窗口收进屏幕工作区）
+      - name: Screen resolution
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop; Write-Host "已设为 1920×1080" } catch { Write-Host ("无法修改分辨率：" + $_.Exception.Message) }
+          Add-Type -AssemblyName System.Windows.Forms
+          Write-Host ("当前屏幕：" + [System.Windows.Forms.Screen]::PrimaryScreen.Bounds)
+
       - name: Build smoke tester
         run: dotnet build tests/SmokeTest/SmokeTest.csproj -c Release -o smoketool
 

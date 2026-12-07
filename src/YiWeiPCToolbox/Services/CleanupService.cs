@@ -17,6 +17,8 @@ public sealed partial class CleanupItem : ObservableObject
     [ObservableProperty] private int _fileCount;
     [ObservableProperty] private bool _isScanning;
     [ObservableProperty] private string _result = "";
+    /// <summary>v1.11.0：结果是失败 / 系统已锁定（红色显示，项目保留在列表里）。</summary>
+    [ObservableProperty] private bool _isError;
 
     public string SizeText => Size < 0 ? "未扫描" : SystemInfoService.FormatBytes(Size);
     partial void OnSizeChanged(long value) => OnPropertyChanged(nameof(SizeText));

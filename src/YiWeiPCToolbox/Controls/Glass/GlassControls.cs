@@ -127,7 +127,7 @@ public static class GlassControls
         var on = t.IsChecked == true;
         s.X.To(on ? travel : 0, animate);
         if (animate)
-            s.TrackOn.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(on ? 1 : 0, TimeSpan.FromMilliseconds(180)));
+            Motion.FadeTo(s.TrackOn, on ? 1 : 0, 180);
         else
         {
             s.TrackOn.BeginAnimation(UIElement.OpacityProperty, null);

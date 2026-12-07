@@ -91,11 +91,16 @@ public sealed class SlimPage : ToolPage
     }
 }
 
-/// <summary>隐私痕迹清理：先列出每类记录的数量（预览），勾选后清理；注册表类记录可撤销。</summary>
+/// <summary>
+/// 隐私痕迹清理：先列出每类记录的数量（预览），勾选后清理；注册表类记录可撤销。
+/// v1.11.0：清理成功的项淡出移除（修好即移除），全部清完显示空状态；系统拒绝的项标注「系统已锁定」不再默认勾选；失败的项留下并写明原因。
+/// </summary>
 public sealed class PrivacyCleanPage : ToolPage
 {
     private readonly StackPanel _list = new();
     private readonly Dictionary<string, CheckBox> _checks = new();
+    private readonly Dictionary<string, Border> _rows = new();
+    private readonly Dictionary<string, TextBlock> _descs = new();
 
     public PrivacyCleanPage() : base("隐私痕迹清理", Glyphs.Lock, "清除最近打开的文件、运行记录、搜索记录、剪贴板历史等使用痕迹（不删除你的文件本身）")
     {
@@ -110,12 +115,32 @@ public sealed class PrivacyCleanPage : ToolPage
     {
         _list.Children.Clear();
         _checks.Clear();
+        _rows.Clear();
+        _descs.Clear();
+        var any = false;
         foreach (var it in SystemExtras.ScanPrivacy())
         {
-            var cb = new CheckBox { IsChecked = it.Count is null or > 0, Content = it.Count is { } c ? $"{c} 条" : "条数无法统计", MinWidth = 110 };
+            // 已经是空的项不再列出（没有可清理的东西），剪贴板历史条数系统不提供，始终列出
+            if (it.Count == 0) continue;
+            any = true;
+            var locked = LockedSettings.IsLocked("privacy:" + it.Id);
+            var cb = new CheckBox { IsChecked = !locked, Content = it.Count is { } c ? $"{c} 条" : "条数无法统计", MinWidth = 110 };
             _checks[it.Id] = cb;
-            _list.Children.Add(SettingRow(Glyphs.Lock, it.Title, it.Desc + (it.Undoable ? "（可在操作历史撤销）" : "（删除后不可恢复）"), cb));
+            var desc = it.Desc + (it.Undoable ? "（可在操作历史撤销）" : "（删除后不可恢复）");
+            if (locked) desc = LockedSettings.ShortText + "。" + desc;
+            var right = locked ? (UIElement)Row(MakePill("系统已锁定", PillTone.Caution), cb) : cb;
+            var row = SettingRow(locked ? Glyphs.Lock : Glyphs.Lock, it.Title, desc, right, out var descBlock);
+            _rows[it.Id] = row;
+            _descs[it.Id] = descBlock;
+            _list.Children.Add(row);
         }
+        if (!any) ShowClean();
+    }
+
+    private void ShowClean()
+    {
+        _list.Children.Clear();
+        _list.Children.Add(new EmptyState { Glyph = Glyphs.Lock, Title = "没有可清理的使用痕迹", Description = "最近使用、运行记录、搜索记录等都是空的。以后可以随时回来重新扫描。" });
     }
 
     private async Task CleanAsync()
@@ -123,9 +148,22 @@ public sealed class PrivacyCleanPage : ToolPage
         var ids = _checks.Where(k => k.Value.IsChecked == true).Select(k => k.Key).ToList();
         if (ids.Count == 0) { Shell.Toast.Info("隐私痕迹清理", "请先勾选要清理的项目。"); return; }
         if (!await Shell.Dialogs.ConfirmAsync("隐私痕迹清理", "将清理所选的使用记录。文件类记录（最近使用、跳转列表、缩略图、剪贴板）清除后不可恢复；注册表类记录可在操作历史撤销。继续吗？", "清理")) return;
-        var msg = await SystemExtras.CleanPrivacyAsync(ids);
-        Shell.Toast.Success("隐私痕迹清理", msg);
-        Scan();
+        var r = await SystemExtras.CleanPrivacyEachAsync(ids);
+        foreach (var id in r.Cleaned)
+        {
+            if (!_rows.TryGetValue(id, out var row)) continue;
+            _rows.Remove(id); _checks.Remove(id); _descs.Remove(id);
+            RemoveAnimated(row, () => { if (_rows.Count == 0) ShowClean(); });
+        }
+        foreach (var id in r.Locked)
+        {
+            if (_checks.TryGetValue(id, out var cb)) cb.IsChecked = false;
+            if (_descs.TryGetValue(id, out var d) && !d.Text.StartsWith(LockedSettings.ShortText)) d.Text = LockedSettings.ShortText + "。" + LockedSettings.Explain;
+        }
+        foreach (var (id, err) in r.Failed)
+            if (_descs.TryGetValue(id, out var d)) d.Text = "清理失败：" + err + "。可以点「清理所选」重试。";
+        if (r.Locked.Count + r.Failed.Count == 0) Shell.Toast.Success("隐私痕迹清理", r.Message);
+        else Shell.Toast.Warning("隐私痕迹清理", r.Message);
     }
 }
 

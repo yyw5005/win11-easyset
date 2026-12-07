@@ -18,6 +18,8 @@ public sealed class SoftwareUpdatePage : ToolPage
     private readonly ContentControl _updateHost = Host();
     private readonly ContentControl _installedHost = Host();
     private List<SoftwareUpdateItem> _updates = new();
+    /// <summary>v1.11.0：每个可更新软件对应的行，更新成功后淡出移除（修好即移除）。</summary>
+    private readonly Dictionary<SoftwareUpdateItem, Border> _rowOf = new();
     private List<InstalledProgram> _installed = new();
     private string _filter = "";
     private int _limit = 120;
@@ -188,6 +190,7 @@ public sealed class SoftwareUpdatePage : ToolPage
             return;
         }
         var panel = new StackPanel();
+        _rowOf.Clear();
         var shownIgnoredHeader = false;
         foreach (var u in _updates.OrderBy(x => x.IsIgnored).ThenBy(x => x.Name, StringComparer.CurrentCulture))
         {
@@ -199,7 +202,9 @@ public sealed class SoftwareUpdatePage : ToolPage
                 h.Margin = new Thickness(4, 12, 0, 6);
                 panel.Children.Add(h);
             }
-            panel.Children.Add(UpdateRow(u));
+            var row = UpdateRow(u);
+            _rowOf[u] = row;
+            panel.Children.Add(row);
         }
         var unknownIds = _updates.Count(u => !u.CanUpgrade);
         if (unknownIds > 0)
@@ -226,9 +231,18 @@ public sealed class SoftwareUpdatePage : ToolPage
         g.Children.Add(tile);
         var title = Row(Text(u.Name, Fs.Body, true, wrap: false));
         title.Children.Add(MakePill("来源：" + u.SourceText, u.Source == "msstore" ? PillTone.Info : PillTone.Neutral));
-        var status = Caption("");
-        status.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
-        u.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(SoftwareUpdateItem.Status)) status.Text = u.Status; };
+        var status = Caption(u.Status);
+        void Tint() => status.SetResourceReference(TextBlock.ForegroundProperty,
+            u.Status.StartsWith("更新失败") || u.Status.StartsWith(LockedSettings.ShortText) ? "SystemFillColorCriticalBrush" : "AccentTextFillColorPrimaryBrush");
+        Tint();
+        status.Visibility = u.Status.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        u.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(SoftwareUpdateItem.Status)) return;
+            status.Text = u.Status;
+            status.Visibility = u.Status.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            Tint();
+        };
         var mid = Stack(title, Caption($"{u.VersionText}{(u.Id.Length > 0 ? "  ·  " + u.Id : "")}{(u.Publisher.Length > 0 ? "  ·  " + u.Publisher : "")}"), status);
         mid.Margin = new Thickness(16, 0, 12, 0);
         Grid.SetColumn(mid, 2);
@@ -271,7 +285,7 @@ public sealed class SoftwareUpdatePage : ToolPage
         }
         catch (Exception e)
         {
-            u.Status = "更新失败";
+            u.Status = FailText(e);
             _console.End(false, e.Message);
         }
     }
@@ -303,7 +317,7 @@ public sealed class SoftwareUpdatePage : ToolPage
             }
             catch (Exception e)
             {
-                u.Status = "更新失败";
+                u.Status = FailText(e);
                 fails.Add(e.Message);
                 _console.Append(e.Message);
             }
@@ -312,6 +326,10 @@ public sealed class SoftwareUpdatePage : ToolPage
         AfterUpgrade(ok);
     }
 
+    /// <summary>失败原因写在该行下面（红色），「更新」按钮保留即可重试；权限 / 组策略拒绝标注「系统已锁定」。</summary>
+    private static string FailText(Exception e) =>
+        LockedSettings.IsLockError(e) ? LockedSettings.ShortText + "（权限或组策略不允许更新这个软件）" : "更新失败：" + e.Message + "。可以再点「更新」重试。";
+
     private void AfterUpgrade(IEnumerable<SoftwareUpdateItem> done)
     {
         var set = done.ToHashSet();
@@ -319,6 +337,15 @@ public sealed class SoftwareUpdatePage : ToolPage
         var remain = _updates.Count(u => !u.IsIgnored && !set.Contains(u) && !u.Status.StartsWith("已更新"));
         SoftwareUpdateService.SetCount(remain);
         _stUpdates.Text = remain.ToString();
+        Shell.RaiseBadgesChanged();
+        // 修好即移除：更新成功的软件淡出，全部更新完显示「都是最新版本」
+        foreach (var u in set)
+        {
+            _updates.Remove(u);
+            if (_rowOf.Remove(u, out var row)) RemoveAnimated(row, () => { if (_updates.Count == 0) RenderUpdates(); });
+        }
+        if (_updates.Count == 0 && _rowOf.Count == 0) RenderUpdates();
+        RenderInstalled();
     }
 
     private async Task ClearIgnoredAsync()

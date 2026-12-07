@@ -325,7 +325,7 @@ public static class UiKit
     /// </summary>
     public static void RemoveAnimated(FrameworkElement e, Action? done = null)
     {
-        void Remove()
+        CollapseThen(e, () =>
         {
             switch (VisualTreeHelper.GetParent(e) ?? e.Parent)
             {
@@ -334,8 +334,16 @@ public static class UiKit
                 case ContentControl c: c.Content = null; break;
             }
             done?.Invoke();
-        }
-        if (!MotionEnabled || !e.IsLoaded || e.ActualHeight <= 0) { Remove(); return; }
+        });
+    }
+
+    /// <summary>
+    /// v1.11.0：只做「淡出 + 收起高度」动画，结束后回调，不动父容器。用于数据绑定的列表（ItemsControl）：
+    /// 动画结束后由回调从数据集合里删掉这一项（直接改生成的容器会和绑定冲突）。系统关闭动画时立即回调。
+    /// </summary>
+    public static void CollapseThen(FrameworkElement e, Action done)
+    {
+        if (!MotionEnabled || !e.IsLoaded || e.ActualHeight <= 0) { done(); return; }
         e.IsHitTestVisible = false;
         var h = e.ActualHeight;
         var m = e.Margin;
@@ -343,10 +351,14 @@ public static class UiKit
         var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
         e.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(160)));
         var collapse = new DoubleAnimation(h, 0, dur) { BeginTime = TimeSpan.FromMilliseconds(120), EasingFunction = ease };
-        collapse.Completed += (_, _) => Remove();
+        var fired = false;
+        collapse.Completed += (_, _) => { if (fired) return; fired = true; done(); };
         e.BeginAnimation(FrameworkElement.MaxHeightProperty, collapse);
         e.BeginAnimation(FrameworkElement.MarginProperty, new ThicknessAnimation(m, new Thickness(m.Left, 0, m.Right, 0), dur) { BeginTime = TimeSpan.FromMilliseconds(120), EasingFunction = ease });
     }
+
+    /// <summary>ItemsControl 里某个数据项对应的容器（找不到返回 null）。</summary>
+    public static FrameworkElement? ContainerOf(ItemsControl list, object item) => list.ItemContainerGenerator.ContainerFromItem(item) as FrameworkElement;
 
     public static string Bytes(double b) => Services.SystemInfoService.FormatBytes(b);
 

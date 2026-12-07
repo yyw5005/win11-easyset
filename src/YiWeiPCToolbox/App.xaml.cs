@@ -188,6 +188,16 @@ public partial class App : Application
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         e.Handled = true;
+        // v1.11.0：模板被替换（深浅色 / 界面效果切换后回到缓存页面）时，WPF 用空基准值计算模板元素上残留的动画，
+        // 抛 ArgumentNullException(defaultDestinationValue)。只影响即将丢弃的旧模板，界面下一次布局即恢复；
+        // 本程序自己的动画已改为结束不保留（Motion.FadeTo），这里兜底只写日志、不弹「意外错误」（冒烟测试单独列出，不判失败）。
+        if (e.Exception is ArgumentNullException { ParamName: "defaultDestinationValue" or "defaultOriginValue" } &&
+            e.Exception.StackTrace?.Contains("System.Windows.Media.Animation") == true)
+        {
+            Logger.Warn("模板替换时的动画残留（已忽略）：" + e.Exception.Message);
+            Smoke.Write("WPFANIM", e.Exception.StackTrace?.Split('\n').FirstOrDefault(l => l.Contains("YiWeiPCToolbox")) ?? "（无本程序栈帧）");
+            return;
+        }
         // 同一个错误在布局 / 定时器里反复出现时，10 秒内最多提示 3 次，其余只写日志，避免满屏提示
         var now = DateTime.Now;
         while (RecentErrors.Count > 0 && now - RecentErrors.Peek() > TimeSpan.FromSeconds(10)) RecentErrors.Dequeue();

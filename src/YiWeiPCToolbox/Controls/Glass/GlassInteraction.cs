@@ -123,7 +123,7 @@ public static class GlassInteraction
         b.RadiusX = b.RadiusY = r;
         var p = e.GetPosition(layer);
         b.Center = b.GradientOrigin = p;
-        layer.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(160)));
+        Motion.FadeTo(layer, 1, 160);
     }
 
     private static void GlowMove(FrameworkElement fe, MouseEventArgs e)
@@ -137,7 +137,7 @@ public static class GlassInteraction
     {
         if (GlowLayer(fe) is not { } layer) return;
         if (!GlassFx.MotionOn) { layer.BeginAnimation(UIElement.OpacityProperty, null); layer.Opacity = 0; return; }
-        layer.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(260)));
+        Motion.FadeTo(layer, 0, 260);
     }
 
     // ───────────────────────── 升起 / 落下 / 页面过渡 ─────────────────────────

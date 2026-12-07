@@ -41,6 +41,7 @@ public partial class StartupPage : Page, IRefreshable
             Shell.ShowError("读取启动项", e);
             _all = new();
         }
+        foreach (var i in _all) i.LockText = LockedSettings.IsLocked(i.LockKey) ? "系统已锁定" : "";
         Apply();
         _ = CheckSignaturesAsync(_all);
     }
@@ -120,9 +121,11 @@ public partial class StartupPage : Page, IRefreshable
     private void Apply()
     {
         var q = FilterBox.Text?.Trim() ?? "";
+        var state = StateFilter?.SelectedIndex ?? 0;
+        var pool = state switch { 1 => _all.Where(i => i.Enabled).ToList(), 2 => _all.Where(i => !i.Enabled).ToList(), _ => _all };
         var items = string.IsNullOrEmpty(q)
-            ? _all
-            : _all.Where(i => i.Name.Contains(q, StringComparison.OrdinalIgnoreCase) || i.Command.Contains(q, StringComparison.OrdinalIgnoreCase)
+            ? pool
+            : pool.Where(i => i.Name.Contains(q, StringComparison.OrdinalIgnoreCase) || i.Command.Contains(q, StringComparison.OrdinalIgnoreCase)
                               || i.Publisher.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
         EnabledCount.Text = _all.Count(i => i.Enabled).ToString();
         DisabledCount.Text = _all.Count(i => !i.Enabled).ToString();
@@ -140,19 +143,44 @@ public partial class StartupPage : Page, IRefreshable
 
     private void OnFilterChanged(object sender, TextChangedEventArgs e) => Apply();
 
+    private void OnStateFilterChanged(object sender, SelectionChangedEventArgs e) { if (IsLoaded) Apply(); }
+
     private async void OnRefreshClick(object sender, RoutedEventArgs e) => await RefreshAsync();
 
     private async void OnToggle(object sender, RoutedEventArgs e)
     {
         if (sender is not ToggleButton ts || ts.DataContext is not StartupItem item) return;
-        var desired = ts.IsChecked == true;
+        await SetAsync(item, ts.IsChecked == true, ts);
+    }
+
+    /// <summary>
+    /// v1.11.0：启用 / 禁用。成功后 Toast 带「撤销」；在「只看已启用 / 只看已禁用」里，状态变了的项淡出移走（修好即移除）。
+    /// 系统拒绝（受保护的键 / 组策略 / 权限）时标注「系统已锁定」，不再弹错误框。
+    /// </summary>
+    private async Task SetAsync(StartupItem item, bool desired, ToggleButton? ts = null)
+    {
         item.IsBusy = true;
         try
         {
             await StartupService.SetEnabledAsync(item, desired);
-            Shell.Toast.Success("启动项", $"已{(desired ? "启用" : "禁用")}「{item.Name}」");
+            LockedSettings.Clear(item.LockKey);
+            item.LockText = "";
+            Shell.Toast.Success("启动项", $"已{(desired ? "启用" : "禁用")}「{item.Name}」", "撤销", () => SetAsync(item, !desired));
             EnabledCount.Text = _all.Count(i => i.Enabled).ToString();
             DisabledCount.Text = _all.Count(i => !i.Enabled).ToString();
+            var state = StateFilter.SelectedIndex;
+            if ((state == 1 && !item.Enabled) || (state == 2 && item.Enabled))
+            {
+                var c = UiKit.ContainerOf(List, item);
+                if (c != null) UiKit.CollapseThen(c, Apply); else Apply();
+            }
+            else if (state != 0) Apply();
+        }
+        catch (Exception ex) when (LockedSettings.IsLockError(ex))
+        {
+            LockedSettings.Mark(item.LockKey);
+            item.LockText = "系统已锁定";
+            Shell.Toast.Warning("启动项", $"「{item.Name}」{LockedSettings.ShortText}。可以在任务管理器的「启动应用」里手动更改。");
         }
         catch (Exception ex)
         {
@@ -161,7 +189,7 @@ public partial class StartupPage : Page, IRefreshable
         finally
         {
             item.IsBusy = false;
-            ts.SetCurrentValue(ToggleButton.IsCheckedProperty, item.Enabled);
+            ts?.SetCurrentValue(ToggleButton.IsCheckedProperty, item.Enabled);
         }
     }
 

@@ -307,10 +307,12 @@ internal static class Program
         var sb = new StringBuilder();
         sb.AppendLine($"# 冒烟测试报告（{(fail ? "失败" : "通过")}）");
         sb.AppendLine($"- 截图：{_shot} 张");
+        try { var wa = System.Windows.Forms.Screen.PrimaryScreen?.WorkingArea; sb.AppendLine($"- 屏幕工作区：{wa?.Width}×{wa?.Height}"); } catch { }
         sb.AppendLine($"- 系统：{Environment.OSVersion}（{RuntimeInformation.OSDescription}）");
         sb.AppendLine($"- 程序日志问题：{appIssues.Count}；崩溃记录：{crashes.Count}；布局问题：{layout.Count}；测试错误：{Errors.Count}");
         sb.AppendLine("\n## 测试错误"); foreach (var e in Errors) sb.AppendLine("- " + e);
         sb.AppendLine("\n## 程序日志问题（异常 / 绑定错误 / 切页超过 5 秒 / 卡顿）"); foreach (var l in appIssues) sb.AppendLine("- " + l.Trim());
+        sb.AppendLine("\n## 已知 WPF 模板动画残留（只记录，不判失败）"); foreach (var l in lines.Where(l => l.Contains("\tWPFANIM\t"))) sb.AppendLine("- " + l.Trim());
         sb.AppendLine("\n## 崩溃记录"); foreach (var c in crashes) sb.AppendLine("- " + c + "\n```\n" + SafeRead(c) + "\n```");
         sb.AppendLine("\n## 布局问题（UIA 粗检）"); foreach (var l in layout) sb.AppendLine("- " + l);
         sb.AppendLine("\n## 页面耗时"); foreach (var l in lines.Where(l => l.Contains("\tPAGE\t") || l.Contains("\tDATA\t"))) sb.AppendLine("- " + l.Trim());

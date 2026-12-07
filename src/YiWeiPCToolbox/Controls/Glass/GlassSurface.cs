@@ -244,7 +244,7 @@ public class GlassSurface : Grid
         _glowBrush.RadiusX = _glowBrush.RadiusY = Math.Clamp(Math.Max(ActualWidth, ActualHeight) * 0.5, 48, 220);
         _glowBrush.Center = _glowBrush.GradientOrigin = e.GetPosition(this);
         _glow.Background = _glowBrush;
-        _glow.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(180)));
+        Motion.FadeTo(_glow, 1, 180);
     }
 
     private void OnMouseMove(object sender, MouseEventArgs e)
@@ -256,8 +256,6 @@ public class GlassSurface : Grid
     private void OnMouseLeave(object sender, MouseEventArgs e)
     {
         if (_glowBrush == null) return;
-        var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(280));
-        fade.Completed += (_, _) => { if (!IsMouseOver) { _glow.Background = null; _glowBrush = null; } };
-        _glow.BeginAnimation(OpacityProperty, fade);
+        Motion.FadeTo(_glow, 0, 280, () => { if (!IsMouseOver) { _glow.Background = null; _glowBrush = null; } });
     }
 }

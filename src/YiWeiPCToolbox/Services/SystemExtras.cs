@@ -97,6 +97,7 @@ public sealed record NetStep(string Title, Controls.StepState State, string Deta
 public sealed record SlimItem(string Id, string Title, string Desc, long? Size, string Status, string? ActionLabel, bool Danger = false);
 
 public sealed record PrivacyItem(string Id, string Title, string Desc, int? Count, bool Undoable);
+public sealed record PrivacyCleanResult(string Message, List<string> Cleaned, List<string> Locked, Dictionary<string, string> Failed);
 
 public sealed record KnownFolder(string Name, Guid Id, string DefaultName, string Current);
 
@@ -469,30 +470,66 @@ public static partial class SystemExtras
 
     private static int? Safe(Func<int> f) { try { return f(); } catch { return null; } }
 
-    public static async Task<string> CleanPrivacyAsync(IReadOnlyCollection<string> ids)
+    /// <summary>
+    /// v1.11.0：逐项清理，返回每项结果——成功的项可以从列表里移除；系统拒绝（权限 / 组策略 / 剪贴板历史被策略关闭）的项
+    /// 记为「系统已锁定」（键 privacy:{id}），以后不再默认勾选、也不再弹错误；其它失败写明原因留在列表里。
+    /// </summary>
+    public static async Task<PrivacyCleanResult> CleanPrivacyEachAsync(IReadOnlyCollection<string> ids)
     {
         var done = new List<string>();
-        int Del(IEnumerable<string> files) { var n = 0; foreach (var f in files) { try { File.Delete(f); n++; } catch { } } return n; }
-        if (ids.Contains("recent")) done.Add($"最近使用的文件 {Del(RecentFiles())} 条");
-        if (ids.Contains("jump")) done.Add($"跳转列表 {Del(JumpLists())} 个");
-        if (ids.Contains("thumb")) done.Add($"缩略图缓存 {Del(ThumbCache())} 个");
+        var ok = new List<string>();
+        var locked = new List<string>();
+        var failed = new Dictionary<string, string>();
+        int Del(IEnumerable<string> files, out int denied)
+        {
+            var n = 0; var d = 0;
+            foreach (var f in files) { try { File.Delete(f); n++; } catch (UnauthorizedAccessException) { d++; } catch { } }
+            denied = d; return n;
+        }
+        foreach (var (id, label, unit, list) in new (string, string, string, Func<string[]>)[] { ("recent", "最近使用的文件", "条", RecentFiles), ("jump", "跳转列表", "个", JumpLists), ("thumb", "缩略图缓存", "个", ThumbCache) })
+        {
+            if (!ids.Contains(id)) continue;
+            try
+            {
+                var files = list();
+                var n = Del(files, out var denied);
+                done.Add($"{label} {n} {unit}");
+                if (files.Length > 0 && n == 0 && denied == files.Length) { locked.Add(id); LockedSettings.Mark("privacy:" + id); }
+                else { ok.Add(id); LockedSettings.Clear("privacy:" + id); }
+            }
+            catch (Exception e) { failed[id] = e.Message; }
+        }
         foreach (var (id, sub, label) in new[] { ("run", "RunMRU", "运行历史"), ("typed", "TypedPaths", "地址栏历史"), ("search", "WordWheelQuery", "搜索记录") })
         {
             if (!ids.Contains(id)) continue;
             var key = ExplorerCU + "\\" + sub;
-            if (!RegistryHelper.KeyExists(key)) continue;
-            await TweakEngine.RecordRegistryChangeAsync("清除" + label, "有记录", "已清除", new[] { RegTarget.Tree(key) },
-                () => { RegistryHelper.DeleteKeyTree(key); return Task.CompletedTask; });
-            done.Add(label + "（可撤销）");
+            if (!RegistryHelper.KeyExists(key)) { ok.Add(id); continue; }
+            try
+            {
+                await TweakEngine.RecordRegistryChangeAsync("清除" + label, "有记录", "已清除", new[] { RegTarget.Tree(key) },
+                    () => { RegistryHelper.DeleteKeyTree(key); return Task.CompletedTask; });
+                done.Add(label + "（可撤销）");
+                ok.Add(id);
+                LockedSettings.Clear("privacy:" + id);
+            }
+            catch (Exception e) when (LockedSettings.IsLockError(e)) { locked.Add(id); LockedSettings.Mark("privacy:" + id); }
+            catch (Exception e) { failed[id] = e.Message; }
         }
         if (ids.Contains("clip"))
         {
-            try { done.Add(Windows.ApplicationModel.DataTransfer.Clipboard.ClearHistory() ? "剪贴板历史" : "剪贴板历史（系统拒绝清除）"); }
-            catch (Exception e) { done.Add("剪贴板历史清除失败：" + e.Message); }
+            try
+            {
+                if (Windows.ApplicationModel.DataTransfer.Clipboard.ClearHistory()) { done.Add("剪贴板历史"); ok.Add("clip"); LockedSettings.Clear("privacy:clip"); }
+                else { locked.Add("clip"); LockedSettings.Mark("privacy:clip"); }
+            }
+            catch (Exception e) { failed["clip"] = e.Message; }
         }
-        var fileParts = new[] { "recent", "jump", "thumb", "clip" }.Where(ids.Contains).ToList();
+        var fileParts = new[] { "recent", "jump", "thumb", "clip" }.Where(ok.Contains).ToList();
         if (fileParts.Count > 0) OneWay("隐私痕迹清理", string.Join("、", done.Where(d => !d.Contains("可撤销"))) + "（不可撤销）");
-        return "已清理：" + string.Join("、", done) + "。";
+        var msg = done.Count > 0 ? "已清理：" + string.Join("、", done) + "。" : "";
+        if (locked.Count > 0) msg += $"{locked.Count} 项{LockedSettings.ShortText}。";
+        if (failed.Count > 0) msg += $"{failed.Count} 项失败，原因写在该项下面。";
+        return new PrivacyCleanResult(msg.Length > 0 ? msg : "没有需要清理的内容。", ok, locked, failed);
     }
 
     // ───────────────────────── 用户文件夹位置 ─────────────────────────
