@@ -1,0 +1,72 @@
+  Determining projects to restore...
+  Restored D:\a\win11-easyset\win11-easyset\tests\UnitTests\UnitTests.csproj (in 3.74 sec).
+  1 of 2 projects are up-to-date for restore.
+  YiWeiPCToolbox -> D:\a\win11-easyset\win11-easyset\src\YiWeiPCToolbox\bin\Release\net8.0-windows10.0.19041.0\win-x64\YiWeiPCToolbox.dll
+  UnitTests -> D:\a\win11-easyset\win11-easyset\tests\UnitTests\bin\Release\net8.0-windows10.0.19041.0\win-x64\UnitTests.dll
+Test run for D:\a\win11-easyset\win11-easyset\tests\UnitTests\bin\Release\net8.0-windows10.0.19041.0\win-x64\UnitTests.dll (.NETCoreApp,Version=v8.0)
+VSTest version 17.11.2 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 8.0.34)
+[xUnit.net 00:00:00.09]   Discovering: UnitTests
+[xUnit.net 00:00:00.14]   Discovered:  UnitTests
+[xUnit.net 00:00:00.15]   Starting:    UnitTests
+  Passed YiWeiPCToolbox.Tests.GithubReleasesTests.Non_json_response_gives_friendly_error [76 ms]
+  Passed YiWeiPCToolbox.Tests.DriverTests.Pci_vendor_advice [75 ms]
+  Passed YiWeiPCToolbox.Tests.GithubReleasesTests.Unknown_size_is_not_shown_as_1kb [3 ms]
+  Passed YiWeiPCToolbox.Tests.DriverPackageNameTests.Only_oem_inf_can_be_deleted(inf: "oem1.inf /force", ok: False) [86 ms]
+  Passed YiWeiPCToolbox.Tests.DriverPackageNameTests.Only_oem_inf_can_be_deleted(inf: "OEM3.INF", ok: True) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.DriverPackageNameTests.Only_oem_inf_can_be_deleted(inf: "usbstor.inf", ok: False) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.DriverPackageNameTests.Only_oem_inf_can_be_deleted(inf: "", ok: False) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.DriverPackageNameTests.Only_oem_inf_can_be_deleted(inf: "oem12.inf", ok: True) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.TranslucentTbTests.Appinstaller_dependencies_filtered_by_arch_and_official_repo [4 ms]
+  Passed YiWeiPCToolbox.Tests.LockedTests.Lock_errors_are_recognised [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Package_ids_must_be_safe(id: "Git.Git", ok: True) [3 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Package_ids_must_be_safe(id: "a $(calc)", ok: False) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Package_ids_must_be_safe(id: "extras/vscode", ok: True) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Package_ids_must_be_safe(id: "-rf", ok: False) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Package_ids_must_be_safe(id: "9NKSQGP7F2NH", ok: True) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Package_ids_must_be_safe(id: "", ok: False) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Package_ids_must_be_safe(id: "vscode; Remove-Item C:\\ -Recurse", ok: False) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.LockedTests.Locked_health_item_never_deducts [6 ms]
+  Passed YiWeiPCToolbox.Tests.LockedTests.Mark_and_clear [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.WingetTests.Version_text(s: "程序无法运行", ok: False) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.WingetTests.Version_text(s: "'winget' is not recognized", ok: False) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.WingetTests.Version_text(s: "1.9.25200", ok: True) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.WingetTests.Version_text(s: "v1.29.380", ok: True) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.WingetTests.Version_text(s: "v1.10.0-preview", ok: True) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.WingetTests.Version_text(s: "", ok: False) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.WingetTests.Candidates_include_path_current_and_interactive_user_alias [3 ms]
+  Passed YiWeiPCToolbox.Tests.SleepDiagSummaryTests.Real_entries_are_kept [3 ms]
+  Passed YiWeiPCToolbox.Tests.SleepDiagSummaryTests.Empty_results_become_chinese_sentences [16 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Manifest_rejects_http_and_missing_hosts [59 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Embedded_manifest_loads [4 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Publisher_match(signer: "Tencent Technology (Shenzhen) Company Limited", expected: "Tencent", ok: True) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Publisher_match(signer: "NetEase (Hangzhou) Network Co., Ltd", expected: "NetEase (Hangzhou) Network Co.,Ltd", ok: True) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Publisher_match(signer: "Evil Corp", expected: "Tencent Technology (Shenzhen) Company Limited", ok: False) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Publisher_match(signer: "", expected: "Microsoft Corporation", ok: False) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Publisher_match(signer: "Microsoft Corporation Fake", expected: "Microsoft Corp", ok: False) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Publisher_match(signer: "Tencent Technology (Shenzhen) Company Limited", expected: "Tencent Technology (Shenzhen) Company Limited", ok: True) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Github_release_digest_parsed [1 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Page_regex_group_and_escaped_slashes [1 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Host_allow_list_is_suffix_on_label_boundary(url: "https://qq.com/a.exe", host: "qq.com", ok: True) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Host_allow_list_is_suffix_on_label_boundary(url: "ftp://qq.com/a.exe", host: "qq.com", ok: False) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Host_allow_list_is_suffix_on_label_boundary(url: "https://qq.com.evil.cn/a.exe", host: "qq.com", ok: False) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Host_allow_list_is_suffix_on_label_boundary(url: "https://evilqq.com/a.exe", host: "qq.com", ok: False) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Host_allow_list_is_suffix_on_label_boundary(url: "https://dldir1v6.qq.com/weixin/a.exe", host: "qq.com", ok: True) [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Page_pick_max_version [2 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Verification_prefers_sha256_then_publisher_else_refuse [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Source_order_respects_settings_and_disabled [50 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Manifest_ids_are_all_safe [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Repo_manifest_is_valid_and_every_regex_compiles [2 ms]
+  Passed YiWeiPCToolbox.Tests.MultiSourceTests.Json_path [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.DriverTests.Badge_is_problems_plus_updates [982 ms]
+[xUnit.net 00:00:01.26]   Finished:    UnitTests
+  Passed YiWeiPCToolbox.Tests.DriverTests.Problem_codes_and_soft_states [< 1 ms]
+  Passed YiWeiPCToolbox.Tests.DriverTests.Ti_usb_pd_controller_gets_specific_harmless_advice [< 1 ms]
+
+Test Run Successful.
+Total tests: 52
+     Passed: 52
+ Total time: 1.8256 Seconds
