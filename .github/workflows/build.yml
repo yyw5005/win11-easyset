@@ -86,7 +86,37 @@ jobs:
 
       # v1.11.0：单元测试（多源下载校验、winget 检测、驱动问题代码、修复后计数、锁定项判定），不打进 exe
       - name: Unit tests
-        run: dotnet test tests/UnitTests/UnitTests.csproj -c Release --logger "console;verbosity=normal"
+        id: ut
+        shell: pwsh
+        run: |
+          dotnet test tests/UnitTests/UnitTests.csproj -c Release --logger "console;verbosity=normal" *>&1 | Tee-Object -FilePath unit-tests.log
+          $code = $LASTEXITCODE
+          "code=$code" >> $env:GITHUB_OUTPUT
+          exit 0
+
+      - name: Push unit test log to ci-logs branch（无需登录即可查看）
+        if: always()
+        shell: pwsh
+        run: |
+          if (-not (Test-Path unit-tests.log)) { exit 0 }
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          $tmp = Join-Path $env:RUNNER_TEMP "ut.log"
+          Copy-Item unit-tests.log $tmp
+          git stash -u -q 2>$null
+          git checkout --orphan ci-logs-tmp
+          git rm -rf . -q
+          Get-ChildItem -Force | Where-Object { $_.Name -ne '.git' } | Remove-Item -Recurse -Force
+          Copy-Item $tmp unit-tests.log
+          "${{ github.sha }} run ${{ github.run_number }} code ${{ steps.ut.outputs.code }}" | Set-Content RUN.txt
+          git add -A
+          git commit -q -m "unit test log ${{ github.run_number }}"
+          git push -f origin HEAD:refs/heads/ci-logs
+          git checkout -q -f ${{ github.sha }}
+
+      - name: Fail if unit tests failed
+        if: steps.ut.outputs.code != '0'
+        run: exit 1
 
       - name: Publish (single-file, self-contained)
         run: >
