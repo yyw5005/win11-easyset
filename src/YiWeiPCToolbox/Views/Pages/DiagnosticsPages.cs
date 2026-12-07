@@ -183,16 +183,22 @@ public sealed class EmptyFoldersPage : ToolPage
     private readonly TextBlock _status = Caption("");
     private readonly List<(string Path, CheckBox Box)> _rows = new();
     private CancellationTokenSource? _cts;
+    private readonly Button _delete;
+
+    /// <summary>v1.11.0：没有结果或没有勾选时「删除所选」不可点。</summary>
+    private void UpdateDeleteState() => _delete.IsEnabled = _rows.Any(r => r.Box.IsChecked == true);
 
     public EmptyFoldersPage() : base("空文件夹清理", Glyphs.Folder, "找出不含任何文件的空文件夹，确认后移入回收站（可以从回收站还原）")
     {
         _path.Text = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         System.Windows.Automation.AutomationProperties.SetName(_path, "要扫描的文件夹");
+        _delete = Btn("删除所选", Glyphs.Delete, DeleteAsync, danger: true);
+        _delete.IsEnabled = false;
         Add(Card(Wrap(_path,
             Btn("选择文件夹…", Glyphs.FolderOpen, Pick),
             Btn("开始扫描", Glyphs.Search, ScanAsync, primary: true),
             Btn("停止", Glyphs.Stop, () => _cts?.Cancel()),
-            Btn("删除所选", Glyphs.Delete, DeleteAsync, danger: true)), padding: new Thickness(16, 12, 16, 12)));
+            _delete), padding: new Thickness(16, 12, 16, 12)));
         Add(_status);
         Add(_host);
         _host.Content = new EmptyState { Glyph = Glyphs.Folder, Title = "选择文件夹后点「开始扫描」", Description = "会自动跳过 Windows、Program Files、ProgramData 等系统目录，以及链接文件夹和带系统属性的文件夹。" };
@@ -213,6 +219,7 @@ public sealed class EmptyFoldersPage : ToolPage
         _cts = new CancellationTokenSource();
         _host.Content = Skeleton.CardList(4, 44);
         _rows.Clear();
+        UpdateDeleteState();
         try
         {
             var list = await EmptyFolderService.FindAsync(root, new Progress<int>(n => _status.Text = $"已扫描 {n} 个文件夹…"), _cts.Token);
@@ -220,11 +227,13 @@ public sealed class EmptyFoldersPage : ToolPage
             if (list.Count == 0) { _host.Content = new EmptyState { Glyph = Glyphs.Completed, Title = "没有空文件夹" }; return; }
             var panel = new StackPanel();
             var all = new CheckBox { Content = "全选", IsChecked = true, Margin = new Thickness(4, 0, 0, 8) };
-            all.Click += (_, _) => { foreach (var r in _rows) r.Box.IsChecked = all.IsChecked; };
+            all.Click += (_, _) => { foreach (var r in _rows) r.Box.IsChecked = all.IsChecked; UpdateDeleteState(); };
             panel.Children.Add(all);
             foreach (var p in list.Take(2000))
             {
                 var box = new CheckBox { IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
+                box.Checked += (_, _) => UpdateDeleteState();
+                box.Unchecked += (_, _) => UpdateDeleteState();
                 var name = Text(p, Fs.BodySmall, wrap: false);
                 name.ToolTip = p;
                 var g = new Grid();
@@ -239,6 +248,7 @@ public sealed class EmptyFoldersPage : ToolPage
             }
             if (list.Count > 2000) panel.Children.Add(Caption($"只显示前 2000 个（共 {list.Count} 个）。"));
             _host.Content = panel;
+            UpdateDeleteState();
         }
         catch (OperationCanceledException) { _status.Text = "已停止扫描。"; _host.Content = new EmptyState { Glyph = Glyphs.Stop, Title = "已停止", Description = "可以重新点「开始扫描」。" }; }
         catch (Exception e) { _host.Content = new EmptyState { Glyph = Glyphs.Error, Title = "扫描失败", Description = e.Message }; }
@@ -256,6 +266,8 @@ public sealed class EmptyFoldersPage : ToolPage
         Shell.Toast.Success("空文件夹清理", $"已移入回收站 {done} 个" + (chosen.Count - done > 0 ? $"，{chosen.Count - done} 个已不为空或被占用，已跳过。" : "。"));
         Logger.Info($"空文件夹清理：移入回收站 {done} 个");
         await ScanAsync();
+        // 按钮点击结束时会被统一恢复为可用，所以在它之后再按勾选情况设置一次
+        _ = Dispatcher.BeginInvoke(new Action(UpdateDeleteState), System.Windows.Threading.DispatcherPriority.Background);
     }
 }
 

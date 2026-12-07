@@ -210,10 +210,30 @@ public static class SleepDiagService
         await Task.WhenAll(t1, t2, t3, t4);
         return new List<PowerSection>
         {
-            new("正在阻止睡眠的程序或设备", "下面列出的项目会让电脑无法自动睡眠或关闭屏幕；显示「无」表示没有。", t1.Result),
-            new("上一次是被什么唤醒的", "电脑从睡眠中醒来的原因（上一次）。", t2.Result),
-            new("已设置的唤醒定时器", "会在指定时间把电脑从睡眠中唤醒的任务。", t3.Result),
-            new("允许唤醒电脑的设备", "这些设备（如鼠标、键盘、网卡）可以把电脑从睡眠中唤醒；可在「设备管理器 → 电源管理」中关闭。", t4.Result),
+            new("正在阻止睡眠的程序或设备", "下面列出的项目会让电脑无法自动睡眠或关闭屏幕；显示「无」表示没有。", SummarizeRequests(t1.Result)),
+            new("上一次是被什么唤醒的", "电脑从睡眠中醒来的原因（上一次）。", SummarizeLastWake(t2.Result)),
+            new("已设置的唤醒定时器", "会在指定时间把电脑从睡眠中唤醒的任务。", SummarizeTimers(t3.Result)),
+            new("允许唤醒电脑的设备", "这些设备（如鼠标、键盘、网卡）可以把电脑从睡眠中唤醒；可在「设备管理器 → 电源管理」中关闭。", SummarizeDevices(t4.Result)),
         };
     }
+
+    // v1.11.0：英文系统上 powercfg 输出英文；「什么都没有」的结果换成一句中文结论，有内容时仍原样显示
+    private static bool IsNone(string l) => l.Trim().TrimEnd('.', '。') is "None" or "无" or "NONE";
+
+    public static List<string> SummarizeRequests(List<string> lines)
+    {
+        var body = lines.Where(l => !l.TrimEnd().EndsWith(':') && !l.TrimEnd().EndsWith('：')).ToList();
+        return body.Count > 0 && body.All(IsNone) ? new() { "没有程序或设备在阻止睡眠。" } : lines;
+    }
+
+    public static List<string> SummarizeLastWake(List<string> lines) =>
+        lines.Count > 0 && lines.All(l => System.Text.RegularExpressions.Regex.IsMatch(l, @"(Wake History Count|唤醒历史记录计数)\s*-\s*0"))
+            ? new() { "没有唤醒记录（自开机以来没有从睡眠中唤醒过）。" } : lines;
+
+    public static List<string> SummarizeTimers(List<string> lines) =>
+        lines.Count == 0 || lines.All(l => l.Contains("no active wake timers", StringComparison.OrdinalIgnoreCase) || l.Contains("没有活动的唤醒"))
+            ? new() { "没有已设置的唤醒定时器。" } : lines;
+
+    public static List<string> SummarizeDevices(List<string> lines) =>
+        lines.Count == 0 || lines.All(IsNone) ? new() { "没有设备被允许唤醒电脑。" } : lines;
 }

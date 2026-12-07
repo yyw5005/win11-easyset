@@ -15,8 +15,8 @@
                     <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE72C;" />
                 </ui:CardAction.Icon>
                 <StackPanel>
-                    <TextBlock FontWeight="SemiBold" Text="刷新 DNS 缓存" />
-                    <TextBlock Style="{StaticResource CaptionText}" Text="网页打不开、解析错误时" />
+                    <TextBlock FontWeight="SemiBold" Text="刷新 DNS 缓存" TextWrapping="Wrap" />
+                    <TextBlock Style="{StaticResource CaptionText}" Text="网页打不开、解析错误时" TextWrapping="Wrap" />
                 </StackPanel>
             </ui:CardAction>
             <ui:CardAction Margin="4" Click="OnRenewIp">
@@ -24,8 +24,8 @@
                     <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE895;" />
                 </ui:CardAction.Icon>
                 <StackPanel>
-                    <TextBlock FontWeight="SemiBold" Text="重新获取 IP" />
-                    <TextBlock Style="{StaticResource CaptionText}" Text="会短暂断网" />
+                    <TextBlock FontWeight="SemiBold" Text="重新获取 IP" TextWrapping="Wrap" />
+                    <TextBlock Style="{StaticResource CaptionText}" Text="会短暂断网" TextWrapping="Wrap" />
                 </StackPanel>
             </ui:CardAction>
             <ui:CardAction Margin="4" Click="OnResetWinsock">
@@ -33,8 +33,8 @@
                     <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE90F;" />
                 </ui:CardAction.Icon>
                 <StackPanel>
-                    <TextBlock FontWeight="SemiBold" Text="重置 Winsock（网络套接字）" />
-                    <TextBlock Style="{StaticResource CaptionText}" Text="修复 LSP 损坏，需重启" />
+                    <TextBlock FontWeight="SemiBold" Text="重置 Winsock" TextWrapping="Wrap" />
+                    <TextBlock Style="{StaticResource CaptionText}" Text="修复网络套接字（LSP）损坏，需重启" TextWrapping="Wrap" />
                 </StackPanel>
             </ui:CardAction>
             <ui:CardAction Margin="4" Click="OnResetTcp">
@@ -42,8 +42,8 @@
                     <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE839;" />
                 </ui:CardAction.Icon>
                 <StackPanel>
-                    <TextBlock FontWeight="SemiBold" Text="重置 TCP/IP 协议栈" />
-                    <TextBlock Style="{StaticResource CaptionText}" Text="恢复协议栈，需重启" />
+                    <TextBlock FontWeight="SemiBold" Text="重置 TCP/IP 协议栈" TextWrapping="Wrap" />
+                    <TextBlock Style="{StaticResource CaptionText}" Text="恢复协议栈，需重启" TextWrapping="Wrap" />
                 </StackPanel>
             </ui:CardAction>
         </UniformGrid>

@@ -198,7 +198,7 @@
                     <TextBlock Margin="0,12,0,0" Style="{StaticResource CaptionText}"
                                Text="免责声明：本工具修改的均为 Windows 公开的注册表键、组策略与系统命令。修改系统设置存在一定风险，请在操作前创建还原点。因使用本工具造成的任何损失，作者不承担责任。" />
                     <TextBlock Margin="0,8,0,0" Style="{StaticResource CaptionText}"
-                               Text="致谢：功能灵感来自开源笔记 lhj1618GitHub/win-set。本项目代码、图标与文案均为原创，未使用任何其它软件的代码或资源。壁纸在使用时从必应、Wallhaven、Picsum（Unsplash）获取，版权归原作者；「Mac 风格」壁纸由本程序原创生成，并非苹果官方壁纸。" />
+                               Text="致谢：功能灵感来自开源笔记 lhj1618GitHub/win-set。本项目代码、图标与文案均为原创，未使用任何其它软件的代码或资源。壁纸在使用时从必应、Wallhaven、Picsum（Unsplash）获取，版权归原作者；「原创渐变」壁纸由本程序在本机生成，与任何品牌的官方壁纸无关。" />
                 </StackPanel>
             </Grid>
         </Border>

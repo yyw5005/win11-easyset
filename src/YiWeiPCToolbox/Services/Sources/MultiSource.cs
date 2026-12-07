@@ -339,10 +339,10 @@ public static class MultiSource
             catch (Exception ex)
             {
                 // winget 的社区源失败后再试商店源（有应用商店、清单写了商店 ID 时）
-                if (k == SourceKind.Winget && !string.IsNullOrEmpty(e?.MsStore) && !SystemActions.IsLtsc && WingetService.FindWinget() is { } wg)
+                if (k == SourceKind.Winget && IsSafeId(e?.MsStore) && !SystemActions.IsLtsc && WingetService.FindWinget() is { } wg)
                 {
                     log("winget 社区源失败，改试微软商店源…");
-                    var r = await ProcessRunner.RunAsync(wg, $"install --id {e.MsStore} -e --source msstore --silent --accept-package-agreements --accept-source-agreements --disable-interactivity", 1_800_000, new UTF8Encoding(false), log, ct);
+                    var r = await ProcessRunner.RunAsync(wg, $"install --id {e!.MsStore} -e --source msstore --silent --accept-package-agreements --accept-source-agreements --disable-interactivity", 1_800_000, new UTF8Encoding(false), log, ct);
                     if (r.ExitCode == 0) return "winget（微软商店源）";
                 }
                 var why = $"{Label(k)}：{ex.Message}";
@@ -429,6 +429,7 @@ public static class MultiSource
     {
         var scoop = ExtraUpdateSources.ScoopPath() ?? throw new FriendlyException("没有安装 Scoop");
         var verb = update ? "update" : "install";
+        RequireSafeId(name, "Scoop 包名");
         log($"> scoop {verb} {name}");
         var r = await ProcessRunner.PowerShellAsync($"& '{scoop.Replace("'", "''")}' {verb} {name} 2>&1 | ForEach-Object {{ [string]$_ }}; 'EXIT=' + $LASTEXITCODE", 1_800_000, log, ct);
         if (!Regex.IsMatch(r.StdOut, @"EXIT=(0|)\s*$", RegexOptions.Multiline)) throw new FriendlyException("Scoop 执行失败：" + ProcessRunner.Shorten(r.StdOut));
@@ -444,4 +445,15 @@ public static class MultiSource
     }
 
     private static void TryDelete(string p) { try { if (File.Exists(p)) File.Delete(p); } catch { } }
+
+    /// <summary>
+    /// v1.11.0 检查：清单可从仓库在线刷新，包名 / 商店 ID 会拼进命令行（Scoop 走 PowerShell），只允许字母、数字和 . _ - / 这几种字符，
+    /// 防止清单内容被当成命令执行。
+    /// </summary>
+    public static bool IsSafeId(string? s) => !string.IsNullOrEmpty(s) && s.Length <= 128 && Regex.IsMatch(s, @"^[A-Za-z0-9][A-Za-z0-9._/\-]*$");
+
+    private static void RequireSafeId(string s, string what)
+    {
+        if (!IsSafeId(s)) throw new FriendlyException($"清单里的{what}「{s}」含有不允许的字符，已拒绝执行");
+    }
 }

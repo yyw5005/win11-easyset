@@ -38,7 +38,7 @@ public sealed class NetMonitorPage : ToolPage
             Stat("联网进程", out _procs, out _procsSub, Glyphs.AllApps)));
         _downSub.Text = "所有活动网卡合计（实测）";
         _upSub.Text = "所有活动网卡合计（实测）";
-        Add(Card(_spark, padding: new Thickness(16, 8, 16, 8)));
+        Add(Card(Stack(Caption("下载速率变化（每秒更新；没有流量时是一条平线）"), _spark), padding: new Thickness(16, 8, 16, 8)));
         Add(Caption("说明：Windows 没有为普通程序提供「按进程统计流量」的公开接口（需要 ETW 事件跟踪），因此这里按进程显示的是连接数，速率为全部网卡合计。"));
 
         Add(Section("按进程汇总"));
@@ -206,6 +206,7 @@ public sealed class NetTestPage : ToolPage
         Add(Caption("仪表盘数值为实时速率（Mbps，兆比特每秒）；最终结果为整个测量过程的平均值。下载最多 10 秒，上传 10 MB 随机数据。"));
         Add(Section("延迟与抖动"));
         Add(_pingList);
+        ShowPingPlaceholder("未测速。点上方「开始测速」后，这里显示到各公共 DNS 服务器的延迟、抖动和丢包。");
         Add(Section("测速记录"));
         Add(_history);
 
@@ -230,6 +231,23 @@ public sealed class NetTestPage : ToolPage
     }
 
     private static string Fmt(double? mbps) => mbps is { } v ? $"{v:0.0} Mbps" : "失败";
+
+    /// <summary>v1.11.0：测速前 / 取消后「延迟与抖动」不留空白。</summary>
+    private void ShowPingPlaceholder(string text)
+    {
+        _pingList.Children.Clear();
+        var g = new Grid();
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var icon = Icon(Glyphs.Clock, 16);
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        var cap = Gap(Caption(text));
+        cap.VerticalAlignment = VerticalAlignment.Center;
+        System.Windows.Controls.Grid.SetColumn(cap, 1);
+        g.Children.Add(icon);
+        g.Children.Add(cap);
+        _pingList.Children.Add(Card(g, new Thickness(0, 0, 0, 4), new Thickness(16, 12, 16, 12)));
+    }
 
     private async Task RunSpeedAsync()
     {
@@ -311,6 +329,7 @@ public sealed class NetTestPage : ToolPage
         {
             _phase.Text = "已停止";
             _detail.Text = "测速被取消，本次不保存记录。";
+            if (_pingList.Children.Count == 0) ShowPingPlaceholder("已停止，未测得延迟。点「开始测速」重新测量。");
         }
         finally
         {

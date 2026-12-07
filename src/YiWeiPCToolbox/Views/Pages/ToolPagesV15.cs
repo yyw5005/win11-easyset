@@ -51,6 +51,7 @@ public sealed class BootTimePage : ToolPage
     private readonly Sparkline _spark = new() { Height = 56, Maximum = 0, StrokeColor = Palette.Brand, Margin = new Thickness(0, 4, 0, 4) };
     private readonly StackPanel _boots = new();
     private readonly StackPanel _slow = new();
+    private Border _sparkCard = null!;
 
     public BootTimePage() : base("开机时间分析", Glyphs.Clock, "看看每次开机用了多久，找出拖慢开机的程序、驱动和服务")
     {
@@ -60,7 +61,8 @@ public sealed class BootTimePage : ToolPage
             Btn("管理启动项", Glyphs.Go, () => Shell.Navigate(typeof(StartupPage))),
             Btn("服务优化", Glyphs.Settings, () => Shell.Navigate(typeof(ServicesPage))))));
         Add(Section("最近的开机记录"));
-        Add(Card(_spark, new Thickness(0, 0, 0, 8)));
+        _sparkCard = Card(_spark, new Thickness(0, 0, 0, 8));
+        Add(_sparkCard);
         Add(_boots);
         Add(Section("拖慢开机的项目（系统记录）"));
         Add(_slow);
@@ -81,6 +83,9 @@ public sealed class BootTimePage : ToolPage
                 _title.Text = "无法读取";
                 _sub.Text = err ?? "系统没有记录开机用时（可能日志被清空或刚装好系统）。";
                 _badge.SetScore(null, "无法读取");
+                // v1.11.0：没有记录时不留一个空白曲线卡片（冒烟截图）
+                _sparkCard.Visibility = Visibility.Collapsed;
+                _boots.Children.Add(Caption("无法读取：" + (err ?? "系统没有开机用时记录。")));
             }
             else
             {
@@ -92,6 +97,7 @@ public sealed class BootTimePage : ToolPage
                             "「开机用时」从按下电源到桌面可用，包含登录后后台加载；系统更新后的首次开机通常会更慢。";
                 // 评分只用于直观展示：30 秒内 100 分，每多 1 秒扣 1 分，最低 0 分（规则公开）
                 _badge.SetScore(Math.Clamp(100 - (int)Math.Max(0, sec - 30), 0, 100), "开机得分");
+                _sparkCard.Visibility = Visibility.Visible;
                 _spark.Values = boots.AsEnumerable().Reverse().Select(b => b.BootMs / 1000.0).ToList();
                 _spark.Refresh();
                 var i = 0;

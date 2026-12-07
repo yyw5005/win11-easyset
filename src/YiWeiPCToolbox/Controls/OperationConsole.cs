@@ -131,7 +131,7 @@ public sealed partial class OperationConsole : Border
     }
 
     /// <summary>开始一个新操作。返回的令牌在用户点「取消」时触发（canCancel=false 时不显示取消按钮）。</summary>
-    public CancellationToken Begin(string title, bool canCancel = true)
+    public CancellationToken Begin(string title, bool canCancel = true, bool reveal = true)
     {
         lock (_gate)
         {
@@ -156,7 +156,8 @@ public sealed partial class OperationConsole : Border
         _flush.Start();
         _clock.Start();
         Flush();
-        BringIntoView();
+        // v1.11.0：页面打开时自动开始的后台检查不滚动页面（之前软件更新页一打开就跳到输出框，页头被滚走）
+        if (reveal) BringIntoView();
         return _cts.Token;
     }
 

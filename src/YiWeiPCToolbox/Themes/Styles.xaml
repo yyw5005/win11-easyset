@@ -227,14 +227,32 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <ComboBox
-                        MinWidth="168"
-                        Margin="8,0,0,0"
-                        DisplayMemberPath="Label"
-                        IsEnabled="{Binding CanEdit}"
-                        ItemsSource="{Binding Options}"
-                        SelectedItem="{Binding SelectedOption, Mode=TwoWay}"
-                        Visibility="{Binding IsChoice, Converter={StaticResource BoolToVis}}" />
+                    <Grid Margin="8,0,0,0" Visibility="{Binding IsChoice, Converter={StaticResource BoolToVis}}">
+                        <ComboBox
+                            MinWidth="168"
+                            DisplayMemberPath="Label"
+                            IsEnabled="{Binding CanEdit}"
+                            ItemsSource="{Binding Options}"
+                            SelectedItem="{Binding SelectedOption, Mode=TwoWay}" />
+                        <!--  v1.11.0：当前值不在选项里时下拉框是空白的（冒烟截图），显示「自定义值」占位  -->
+                        <TextBlock
+                            Margin="12,0,32,0"
+                            VerticalAlignment="Center"
+                            IsHitTestVisible="False"
+                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                            Text="自定义值">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedOption}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
                     <ui:ToggleSwitch
                         Margin="16,0,0,0"
                         IsChecked="{Binding IsOn, Mode=TwoWay}"

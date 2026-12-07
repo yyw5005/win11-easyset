@@ -40,8 +40,7 @@ public sealed class SoftwareUpdatePage : ToolPage
         _stUpdatesSub.Text = "不含已忽略的软件";
         _stIgnored.Text = s.IgnoredSoftwareUpdates.Count.ToString();
         _stIgnoredSub.Text = "忽略的软件不会提醒、不会被一键更新";
-        _stChecked.Text = s.SoftwareLastChecked?.ToString("MM-dd HH:mm") ?? "从未";
-        _stCheckedSub.Text = "数据来自 winget";
+        SetChecked();
 
         var startup = new Wpf.Ui.Controls.ToggleSwitch { IsChecked = s.CheckSoftwareUpdatesOnStartup };
         startup.Click += (_, _) =>
@@ -118,7 +117,7 @@ public sealed class SoftwareUpdatePage : ToolPage
     private async Task CheckAsync(bool quiet = false)
     {
         if (_console.IsRunning) { if (!quiet) Shell.Toast.Warning("请稍候", "上一个操作还在进行中。"); return; }
-        var ct = _console.Begin("检查软件更新");
+        var ct = _console.Begin("检查软件更新", reveal: !quiet);
         _updateHost.Content = Skeleton.CardList(3);
         try
         {
@@ -173,12 +172,20 @@ public sealed class SoftwareUpdatePage : ToolPage
         }
     }
 
+    /// <summary>「上次检查」：今天只显示时刻，其它日期只显示月日（卡片窄，「12-07 08:33」会被截断），完整时间放在小字里。</summary>
+    private void SetChecked()
+    {
+        var t = AppSettings.Current.SoftwareLastChecked;
+        _stChecked.Text = t is not { } v ? "从未" : v.Date == DateTime.Today ? v.ToString("HH:mm") : v.ToString("M月d日");
+        _stCheckedSub.Text = t is { } v2 ? $"{v2:yyyy-MM-dd HH:mm} · 多个来源" : "winget、软件官网、官方 GitHub 等";
+    }
+
     private void UpdateStats()
     {
         var n = _updates.Count(u => !u.IsIgnored);
         _stUpdates.Text = n.ToString();
         _stIgnored.Text = AppSettings.Current.IgnoredSoftwareUpdates.Count.ToString();
-        _stChecked.Text = AppSettings.Current.SoftwareLastChecked?.ToString("MM-dd HH:mm") ?? "从未";
+        SetChecked();
         Shell.RaiseBadgesChanged();
     }
 

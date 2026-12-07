@@ -31,7 +31,16 @@ public static class TranslucentTbService
     public static string Dir => Path.Combine(AppInfo.DataDir, "tools", "TranslucentTB");
     public static string ExePath => Path.Combine(Dir, "TranslucentTB.exe");
     public static bool IsInstalled => File.Exists(ExePath);
-    public static bool IsRunning => Process.GetProcessesByName("TranslucentTB").Length > 0;
+    public static bool IsRunning
+    {
+        get
+        {
+            // v1.11.0 检查：GetProcessesByName 返回的 Process 持有句柄，页面每秒查询时要释放
+            var ps = Process.GetProcessesByName("TranslucentTB");
+            foreach (var p in ps) p.Dispose();
+            return ps.Length > 0;
+        }
+    }
     public static bool AutoStart => RegistryHelper.GetValue(RunKey, RunName) is string;
     /// <summary>便携版只支持 Windows 11（官方说明）；本程序只在 22H2+（XAML 任务栏，自带引擎不可用）时提供。</summary>
     public static bool Applicable => TaskbarCompat.IsXamlTaskbar;

@@ -269,7 +269,7 @@ public static class UiKit
     /// <summary>统计块：小标题 + 大数字 + 说明。</summary>
     public static Border Stat(string caption, out TextBlock value, out TextBlock sub, string glyph = "")
     {
-        value = Text("—", Fs.Stat, true, wrap: false);
+        value = Text("未检测", Fs.Stat, true, wrap: false); // v1.11.0：不再用「—」占位（看不出是没读到还是没检测）
         value.Margin = new Thickness(0, Sp.S1, 0, 0);
         sub = Caption("");
         var head = Row(glyph.Length > 0 ? Glyph(glyph, 14) : new TextBlock(), Caption(caption, false));

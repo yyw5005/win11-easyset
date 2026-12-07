@@ -29,6 +29,26 @@ public class MultiSourceTests
     public void Host_allow_list_is_suffix_on_label_boundary(string url, string host, bool ok) =>
         Assert.Equal(ok, MultiSource.HostAllowed(url, new[] { host }));
 
+    // v1.11.0 检查：清单里的包名 / 商店 ID 会拼进命令行，只允许安全字符
+    [Theory]
+    [InlineData("extras/vscode", true)]
+    [InlineData("9NKSQGP7F2NH", true)]
+    [InlineData("Git.Git", true)]
+    [InlineData("vscode; Remove-Item C:\\ -Recurse", false)]
+    [InlineData("a $(calc)", false)]
+    [InlineData("", false)]
+    [InlineData("-rf", false)]
+    public void Package_ids_must_be_safe(string id, bool ok) => Assert.Equal(ok, MultiSource.IsSafeId(id));
+
+    [Fact]
+    public void Manifest_ids_are_all_safe()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "data", "software-sources.json");
+        if (!File.Exists(path)) return;
+        foreach (Match m in Regex.Matches(File.ReadAllText(path), "\"(scoop|choco|msStore)\"\\s*:\\s*\"([^\"]*)\"", RegexOptions.IgnoreCase))
+            Assert.True(MultiSource.IsSafeId(m.Groups[2].Value), m.Value);
+    }
+
     [Fact]
     public void Page_pick_max_version()
     {
@@ -245,5 +265,55 @@ public class TranslucentTbTests
         var d = TranslucentTbService.ParseAppInstallerDependencies(xml, "x64");
         Assert.Single(d);
         Assert.Equal("Microsoft.VCLibs.140.00", d[0].Name);
+    }
+}
+
+/// <summary>v1.11.0 检查：GitHub 发布接口返回非 JSON（被代理 / 认证页拦截）时给出可读的错误，大小显示不出现「1 KB」之类的假值。</summary>
+public class GithubReleasesTests
+{
+    [Fact]
+    public void Non_json_response_gives_friendly_error()
+    {
+        var e = Assert.ThrowsAny<Exception>(() => GithubReleases.Parse("a", "b", "<html>blocked</html>"));
+        Assert.Contains("GitHub", e.Message);
+    }
+
+    [Fact]
+    public void Unknown_size_is_not_shown_as_1kb()
+    {
+        Assert.Equal("未知大小", GithubReleases.Fmt(0));
+        Assert.Equal("2.0 MB", GithubReleases.Fmt(2 * 1048576));
+    }
+}
+
+/// <summary>v1.11.0 检查：驱动回滚 / 撤销只删除第三方驱动包（oemNN.inf）。</summary>
+public class DriverPackageNameTests
+{
+    [Theory]
+    [InlineData("oem12.inf", true)]
+    [InlineData("OEM3.INF", true)]
+    [InlineData("usbstor.inf", false)]
+    [InlineData("oem1.inf /force", false)]
+    [InlineData("", false)]
+    public void Only_oem_inf_can_be_deleted(string inf, bool ok) => Assert.Equal(ok, DeviceRepairService.IsOemInf(inf));
+}
+
+/// <summary>v1.11.0：powercfg 「什么都没有」的英文输出换成中文结论（冒烟截图发现英文原文）。</summary>
+public class SleepDiagSummaryTests
+{
+    [Fact]
+    public void Empty_results_become_chinese_sentences()
+    {
+        Assert.Equal("没有程序或设备在阻止睡眠。", Assert.Single(SleepDiagService.SummarizeRequests(new() { "DISPLAY:", "None.", "SYSTEM:", "None." })));
+        Assert.Contains("没有唤醒记录", Assert.Single(SleepDiagService.SummarizeLastWake(new() { "Wake History Count - 0" })));
+        Assert.Equal("没有已设置的唤醒定时器。", Assert.Single(SleepDiagService.SummarizeTimers(new() { "There are no active wake timers in the system." })));
+        Assert.Equal("没有设备被允许唤醒电脑。", Assert.Single(SleepDiagService.SummarizeDevices(new() { "NONE" })));
+    }
+
+    [Fact]
+    public void Real_entries_are_kept()
+    {
+        var l = new List<string> { "DISPLAY:", "[PROCESS] chrome.exe", "SYSTEM:", "None." };
+        Assert.Equal(l, SleepDiagService.SummarizeRequests(l));
     }
 }

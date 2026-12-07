@@ -48,6 +48,8 @@ public static class DeviceRepairService
             var errors = new List<string>();
             foreach (var inf in infs.Split(',', StringSplitOptions.RemoveEmptyEntries))
             {
+                // v1.11.0 检查：历史记录文件里的驱动包名只接受 oemNN.inf（第三方驱动包的系统命名），防止记录被改后删到别的包
+                if (!IsOemInf(inf)) { errors.Add($"{inf}：不是第三方驱动包名，已跳过"); continue; }
                 var r = await RunPnputilAsync($"/delete-driver {inf} /uninstall /force");
                 if (!r.Ok) errors.Add($"{inf}：{r.Message}");
             }
@@ -151,8 +153,11 @@ public static class DeviceRepairService
     }
 
     /// <summary>回滚驱动：导出当前驱动包备份 → 删除当前包（设备改用驱动库里的旧版本）→ 重新扫描。</summary>
+    public static bool IsOemInf(string? inf) => inf != null && System.Text.RegularExpressions.Regex.IsMatch(inf.Trim(), @"^oem\d{1,5}\.inf$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
     public static async Task<DeviceFixResult> RollbackAsync(string deviceName, string deviceId, string currentInf, StorePackage older)
     {
+        if (!IsOemInf(currentInf)) return new(false, false, $"当前驱动 {currentInf} 是 Windows 自带的驱动包，不能回滚删除。");
         var dir = Path.Combine(AppInfo.BackupDir, "driver-rollback", $"{DateTime.Now:yyyyMMdd-HHmmss}-{currentInf}");
         Directory.CreateDirectory(dir);
         var ex = await RunPnputilAsync($"/export-driver {currentInf} \"{dir}\"");

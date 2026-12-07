@@ -110,6 +110,8 @@ public sealed class DriverPage : ToolPage
         {
             _driverHost.Content = Skeleton.CardList(6);
             if (_problems.Count == 0) _problemHost.Content = Skeleton.CardList(1);
+            // v1.11.0：读取中不再显示「—」
+            if (_problems.Count == 0) { _stInstalled.Text = "读取中…"; _stProblem.Text = "读取中…"; }
         }
         try
         {

@@ -65,7 +65,10 @@ public static class GithubReleases
     /// <summary>解析 GitHub 发布接口的 JSON（单元测试直接调用）。</summary>
     public static Release Parse(string owner, string repo, string json)
     {
-        using var doc = JsonDocument.Parse(json);
+        JsonDocument doc;
+        try { doc = JsonDocument.Parse(json); }
+        catch (JsonException) { throw new FriendlyException($"GitHub 返回的不是发布信息（{owner}/{repo}），网络可能被代理或认证页拦截。"); }
+        using var _ = doc;
         var root = doc.RootElement;
         var assets = new List<Asset>();
         if (root.TryGetProperty("assets", out var arr))
@@ -176,6 +179,6 @@ public static class GithubReleases
         return Convert.ToHexString(await SHA256.HashDataAsync(fs, ct)).ToLowerInvariant();
     }
 
-    public static string Fmt(long b) => b >= 1 << 20 ? $"{b / 1048576.0:0.0} MB" : $"{Math.Max(1, b / 1024)} KB";
+    public static string Fmt(long b) => b <= 0 ? "未知大小" : b >= 1 << 20 ? $"{b / 1048576.0:0.0} MB" : $"{Math.Max(1, b / 1024)} KB";
     private static void TryDelete(string p) { try { if (File.Exists(p)) File.Delete(p); } catch { } }
 }

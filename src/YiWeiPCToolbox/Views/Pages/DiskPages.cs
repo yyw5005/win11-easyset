@@ -281,16 +281,22 @@ public sealed class DuplicatesPage : ToolPage
     private readonly TextBlock _folderText = Text("", Fs.BodySmall, true);
     private CancellationTokenSource? _cts;
     private List<(DuplicateGroup Group, List<(FileEntry File, System.Windows.Controls.CheckBox Box)> Items)> _rows = new();
+    private readonly Wpf.Ui.Controls.Button _delete;
+
+    /// <summary>v1.11.0：没有结果或没有勾选时「删除勾选的文件」不可点。</summary>
+    private void UpdateDeleteState() => _delete.IsEnabled = _rows.Any(r => r.Items.Any(i => i.Box.IsChecked == true));
 
     public DuplicatesPage() : base("重复文件", Glyphs.Copy, "按「大小 → 前 64KB 哈希 → 完整 SHA-256」三步比对，只有内容完全相同才算重复")
     {
         foreach (var s in new[] { "≥ 100 KB", "≥ 1 MB", "≥ 10 MB", "≥ 100 MB" }) _min.Items.Add(s);
         _min.SelectedIndex = 1;
         _folderText.Text = _folder;
+        _delete = Btn("删除勾选的文件", Glyphs.Delete, DeleteAsync, danger: true);
+        _delete.IsEnabled = false;
         Add(Card(Stack(
             Row(Caption("扫描位置："), _folderText),
             Wrap(Btn("选择文件夹…", Glyphs.FolderOpen, Pick), _min, Btn("开始查找", Glyphs.Search, ScanAsync, primary: true),
-                Btn("停止", Glyphs.Stop, () => _cts?.Cancel()), Btn("删除勾选的文件", Glyphs.Delete, DeleteAsync, danger: true))),
+                Btn("停止", Glyphs.Stop, () => _cts?.Cancel()), _delete)),
             padding: new Thickness(16, 12, 16, 12)));
         ((FrameworkElement)((StackPanel)((Border)Root.Children[1]).Child).Children[1]).Margin = new Thickness(0, 8, 0, 0);
         Add(_status);
@@ -311,6 +317,8 @@ public sealed class DuplicatesPage : ToolPage
         _cts?.Cancel();
         _cts = new CancellationTokenSource();
         _host.Content = Skeleton.CardList(4, 80);
+        _rows = new();
+        UpdateDeleteState();
         try
         {
             var groups = await DiskToolsService.FindDuplicatesAsync(_folder, MinSize(), new Progress<string>(s => _status.Text = s), _cts.Token);
@@ -330,6 +338,8 @@ public sealed class DuplicatesPage : ToolPage
                         IsChecked = i > 0, MinWidth = 0, Margin = new Thickness(0, 8, 0, 0),
                         Content = $"{f.Path}　（修改于 {f.Modified:yyyy-MM-dd}）",
                     };
+                    cb.Checked += (_, _) => UpdateDeleteState();
+                    cb.Unchecked += (_, _) => UpdateDeleteState();
                     items.Add((f, cb));
                     body.Children.Add(cb);
                 }
@@ -337,6 +347,7 @@ public sealed class DuplicatesPage : ToolPage
                 panel.Children.Add(Card(body, new Thickness(0, 4, 0, 4), new Thickness(16, 12, 16, 12)));
             }
             _host.Content = groups.Count == 0 ? new EmptyState { Glyph = Glyphs.Completed, Title = "没有发现重复文件" } : panel;
+            UpdateDeleteState();
         }
         catch (OperationCanceledException) { _status.Text = "已停止。"; _host.Content = new EmptyState { Glyph = Glyphs.Stop, Title = "已停止", Description = "可以重新开始。" }; }
         catch (Exception e) { _host.Content = new EmptyState { Glyph = Glyphs.Error, Title = "查找失败", Description = e.Message }; }
@@ -355,6 +366,8 @@ public sealed class DuplicatesPage : ToolPage
         Tweaks.HistoryService.Add(new Tweaks.HistoryEntry { Kind = "oneway", Title = $"删除重复文件 {chosen.Count - left} 个（已移入回收站）", FromLabel = "存在", ToLabel = "回收站" });
         Shell.Toast.Success("删除重复文件", $"已移入回收站 {chosen.Count - left} 个" + (left > 0 ? $"，{left} 个失败（可能正在使用）" : ""));
         await ScanAsync();
+        // 按钮点击结束时会被统一恢复为可用，所以在它之后再按勾选情况设置一次
+        _ = Dispatcher.BeginInvoke(new Action(UpdateDeleteState), System.Windows.Threading.DispatcherPriority.Background);
     }
 }
 
