@@ -99,20 +99,20 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path unit-tests.log)) { exit 0 }
-          git config user.name "github-actions"
-          git config user.email "github-actions@users.noreply.github.com"
-          $tmp = Join-Path $env:RUNNER_TEMP "ut.log"
-          Copy-Item unit-tests.log $tmp
-          git stash -u -q 2>$null
-          git checkout --orphan ci-logs-tmp
+          # 在单独的工作树里提交，不动当前构建目录（后面还要发布）
+          $wt = Join-Path $env:RUNNER_TEMP "ci-logs"
+          git config --global user.name "github-actions"
+          git config --global user.email "github-actions@users.noreply.github.com"
+          git worktree add --detach $wt HEAD
+          Push-Location $wt
+          git checkout -q --orphan ci-logs-tmp
           git rm -rf . -q
-          Get-ChildItem -Force | Where-Object { $_.Name -ne '.git' } | Remove-Item -Recurse -Force
-          Copy-Item $tmp unit-tests.log
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE unit-tests.log) unit-tests.log
           "${{ github.sha }} run ${{ github.run_number }} code ${{ steps.ut.outputs.code }}" | Set-Content RUN.txt
-          git add -A
+          git add unit-tests.log RUN.txt
           git commit -q -m "unit test log ${{ github.run_number }}"
           git push -f origin HEAD:refs/heads/ci-logs
-          git checkout -q -f ${{ github.sha }}
+          Pop-Location
 
       - name: Fail if unit tests failed
         if: steps.ut.outputs.code != '0'
