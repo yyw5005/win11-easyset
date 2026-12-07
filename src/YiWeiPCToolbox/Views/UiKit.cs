@@ -324,7 +324,7 @@ public static class UiKit
     {
         Motion.SetHoverLift(element, true);
         element.MouseEnter += (_, _) => { if (element is Border b) b.SetResourceReference(Border.BorderBrushProperty, "AccentFillColorDefaultBrush"); };
-        element.MouseLeave += (_, _) => { if (element is Border b && !b.IsKeyboardFocusWithin) b.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush"); };
+        element.MouseLeave += (_, _) => { if (element is Border b && !b.IsKeyboardFocusWithin) b.SetResourceReference(Border.BorderBrushProperty, "GlassCardStroke"); };
         return element;
     }
 

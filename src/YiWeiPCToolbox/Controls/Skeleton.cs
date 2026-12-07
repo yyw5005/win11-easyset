@@ -73,8 +73,8 @@ public sealed class Skeleton : Grid
                 Margin = new Thickness(0, 0, 0, 8),
                 BorderThickness = new Thickness(1),
             };
-            card.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
-            card.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
+            card.SetResourceReference(Border.BackgroundProperty, "GlassCardFill");
+            card.SetResourceReference(Border.BorderBrushProperty, "GlassCardStroke");
             var g = new Grid();
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
             g.ColumnDefinitions.Add(new ColumnDefinition());

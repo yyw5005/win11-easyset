@@ -15,7 +15,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
 
-    <Version>1.8.0</Version>
+    <Version>1.9.0</Version>
     <Product>一维PC工具箱</Product>
     <AssemblyTitle>一维PC工具箱</AssemblyTitle>
     <Company>yyw5005</Company>
@@ -56,6 +56,15 @@
     <Resource Include="Assets\Fonts\SmileySans-Oblique.ttf" />
     <Resource Include="Assets\Fonts\HarmonyOS-Sans-LICENSE.txt" />
     <Resource Include="Assets\Fonts\SmileySans-OFL.txt" />
+  </ItemGroup>
+
+  <!--
+    v1.9.0 液态玻璃折射着色器：源码 Effects/GlassRefraction.fx（HLSL，原创），字节码 .ps 由 CI 在 Windows 构建机上用
+    Windows SDK 的 fxc（/T ps_3_0）编译后放到 Effects/ 再构建。本地（非 Windows）构建没有 .ps，这一项为空，
+    程序运行时检测不到着色器会自动改用纯 XAML 的玻璃方案（见 Controls/Glass/GlassRefractionEffect.cs）。
+  -->
+  <ItemGroup>
+    <Resource Include="Effects\*.ps" />
   </ItemGroup>
 
 </Project>

@@ -12,6 +12,8 @@ public sealed class AppSettings
     public bool NavPaneOpen { get; set; } = true;
     /// <summary>v1.3：使用品牌蓝（#2563EB）作为强调色；关闭则跟随 Windows 强调色。</summary>
     public bool UseBrandAccent { get; set; } = true;
+    /// <summary>v1.9.0：界面效果。glass = 液态玻璃（默认：系统背景模糊、玻璃折射与高光、弹簧动效）；simple = 简洁（v1.8 外观，无特效）。</summary>
+    public string UiEffects { get; set; } = "glass";
     public Dictionary<string, string> PowerPlanGuids { get; set; } = new();
 
     // v1.1：任务栏效果

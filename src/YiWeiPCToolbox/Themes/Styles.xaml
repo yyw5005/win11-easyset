@@ -4,10 +4,13 @@
     xmlns:c="clr-namespace:YiWeiPCToolbox.Controls"
     xmlns:vm="clr-namespace:YiWeiPCToolbox.ViewModels"
     xmlns:app="clr-namespace:YiWeiPCToolbox"
+    xmlns:g="clr-namespace:YiWeiPCToolbox.Controls.Glass"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
 
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="pack://application:,,,/YiWeiPCToolbox;component/Themes/Tokens.xaml" />
+        <!--  v1.9.0 液态玻璃：玻璃令牌、玻璃开关 / 复选框 / 滑块 / 分段按钮样式  -->
+        <ResourceDictionary Source="pack://application:,,,/YiWeiPCToolbox;component/Themes/Glass.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
     <!--
@@ -53,9 +56,11 @@
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
     </Style>
 
+    <!--  v1.9.0：卡片是「磨砂玻璃」——半透明底（浅色 78% / 深色 72%，保证正文对比度）+ 1px 渐变描边（左上亮、右下暗）。
+          列表行也用它：每行只是两层画刷，不放着色器，长列表滚动不增加开销。简洁模式下 GlassCardFill / GlassCardStroke 指回 WPF-UI 的卡片画刷。  -->
     <Style x:Key="CardBorder" TargetType="Border">
-        <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="Background" Value="{DynamicResource GlassCardFill}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource GlassCardStroke}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
         <Setter Property="Padding" Value="{StaticResource CardPaddingUniform}" />
@@ -90,7 +95,11 @@
                             VerticalAlignment="Center"
                             Background="{StaticResource BrandTintBrush}"
                             CornerRadius="{StaticResource RadiusHeaderTile}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Content="{TemplateBinding IconElement}" />
+                            <Grid>
+                                <!--  v1.9.0：图标块上盖一层玻璃光泽 + 1px 渐变描边（简洁模式下这两层透明）  -->
+                                <Border Background="{DynamicResource GlassCapBrush}" BorderBrush="{DynamicResource GlassRimBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusHeaderTile}" />
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Content="{TemplateBinding IconElement}" />
+                            </Grid>
                         </Border>
                         <StackPanel
                             Grid.Column="1"
@@ -303,6 +312,7 @@
     <!--  顶部大模块按钮：白色图标 + 文字；悬停浅白底；选中时白色半透明底 + 底部白色指示条  -->
     <Style x:Key="ModuleTabButton" TargetType="Button">
         <Setter Property="Background" Value="Transparent" />
+        <Setter Property="g:GlassInteraction.Press" Value="True" />
         <Setter Property="Foreground" Value="White" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Padding" Value="12,8,12,8" />
@@ -315,7 +325,7 @@
                             <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <Border x:Name="Indicator" Width="24" Height="3" Margin="0,0,0,2" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                                Background="White" CornerRadius="1.5" Opacity="0" />
+                                Background="{DynamicResource ModuleIndicatorBrush}" CornerRadius="1.5" Opacity="0" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -325,7 +335,7 @@
                             <Setter TargetName="Bd" Property="Background" Value="#33FFFFFF" />
                         </Trigger>
                         <Trigger Property="app:ModuleTab.IsSelected" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="#1AFFFFFF" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ModuleSelectedFill}" />
                             <Setter TargetName="Indicator" Property="Opacity" Value="1" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
@@ -340,6 +350,7 @@
     <!--  模块内左侧二级导航：选中时品牌蓝浅底 + 左侧蓝色指示条 + 蓝色文字  -->
     <Style x:Key="SubNavButton" TargetType="Button">
         <Setter Property="Background" Value="Transparent" />
+        <Setter Property="g:GlassInteraction.Press" Value="True" />
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="Height" Value="40" />
@@ -354,7 +365,7 @@
                             <ContentPresenter Margin="12,0,10,0" HorizontalAlignment="Stretch" VerticalAlignment="Center" />
                         </Border>
                         <Border x:Name="Indicator" Width="3" Height="16" HorizontalAlignment="Left" VerticalAlignment="Center"
-                                Background="{StaticResource BrandBrush}" CornerRadius="1.5" Opacity="0" />
+                                Background="{DynamicResource SubNavIndicatorBrush}" CornerRadius="1.5" Opacity="0" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -364,7 +375,7 @@
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
                         </Trigger>
                         <Trigger Property="app:ModuleTab.IsSelected" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource BrandTintBrush}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubNavSelectedFill}" />
                             <Setter TargetName="Indicator" Property="Opacity" Value="1" />
                             <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                             <Setter Property="FontWeight" Value="SemiBold" />
@@ -388,36 +399,43 @@
         <Setter Property="Padding" Value="32,0" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource BrandFocusVisual}" />
+        <Setter Property="g:GlassInteraction.Press" Value="True" />
+        <Setter Property="g:GlassInteraction.Glow" Value="True" />
         <Setter Property="Template">
             <Setter.Value>
+                <!--  v1.9.0：品牌蓝「有色玻璃」胶囊。投影放在单独的底板上（不包住文字，避免 ClearType 被关掉发虚）；
+                      上半部光泽 + 1px 白色渐变描边 + 指针高光（Glow，悬停时跟随鼠标）。  -->
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Background="{StaticResource CapsuleBrush}" CornerRadius="27" RenderTransformOrigin="0.5,0.5">
-                        <Border.Effect>
-                            <DropShadowEffect BlurRadius="22" Direction="270" Opacity="0.35" ShadowDepth="6" Color="#2563EB" />
-                        </Border.Effect>
-                        <Grid>
-                            <!-- 顶部高光，让按钮有一点立体感 -->
-                            <Border Height="22" Margin="10,2,10,0" VerticalAlignment="Top" CornerRadius="20,20,8,8">
-                                <Border.Background>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                        <GradientStop Offset="0" Color="#40FFFFFF" />
-                                        <GradientStop Offset="1" Color="#00FFFFFF" />
-                                    </LinearGradientBrush>
-                                </Border.Background>
-                            </Border>
-                            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Grid>
-                    </Border>
+                    <Grid>
+                        <Border x:Name="Shadow" Margin="6,4,6,0" Background="#2563EB" CornerRadius="27" IsHitTestVisible="False">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="22" Direction="270" Opacity="0.35" RenderingBias="Performance" ShadowDepth="6" Color="#2563EB" />
+                            </Border.Effect>
+                        </Border>
+                        <Border x:Name="Bd" Background="{StaticResource CapsuleBrush}" CornerRadius="27" />
+                        <Border Height="26" Margin="12,2,12,0" VerticalAlignment="Top" CornerRadius="24,24,10,10" IsHitTestVisible="False">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Offset="0" Color="#59FFFFFF" />
+                                    <GradientStop Offset="1" Color="#00FFFFFF" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <Border x:Name="Glow" CornerRadius="27" IsHitTestVisible="False" Opacity="0" />
+                        <Border BorderThickness="1" CornerRadius="27" IsHitTestVisible="False">
+                            <Border.BorderBrush>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Offset="0" Color="#B3FFFFFF" />
+                                    <GradientStop Offset="0.5" Color="#26FFFFFF" />
+                                    <GradientStop Offset="1" Color="#4DFFFFFF" />
+                                </LinearGradientBrush>
+                            </Border.BorderBrush>
+                        </Border>
+                        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{StaticResource CapsuleHoverBrush}" />
-                        </Trigger>
-                        <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Bd" Property="RenderTransform">
-                                <Setter.Value>
-                                    <ScaleTransform ScaleX="0.97" ScaleY="0.97" />
-                                </Setter.Value>
-                            </Setter>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.55" />
@@ -437,12 +455,19 @@
         <Setter Property="Margin" Value="0,0,8,0" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource BrandFocusVisual}" />
+        <Setter Property="g:GlassInteraction.Press" Value="True" />
+        <Setter Property="g:GlassInteraction.Glow" Value="True" />
         <Setter Property="Template">
             <Setter.Value>
+                <!--  v1.9.0：清透玻璃小胶囊（品牌蓝浅底 + 玻璃光泽 + 1px 渐变描边 + 指针高光）  -->
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Background="{StaticResource BrandTintBrush}" CornerRadius="17">
+                    <Grid>
+                        <Border x:Name="Bd" Background="{StaticResource BrandTintBrush}" CornerRadius="17" />
+                        <Border Background="{DynamicResource GlassCapBrush}" CornerRadius="17" IsHitTestVisible="False" />
+                        <Border x:Name="Glow" CornerRadius="17" IsHitTestVisible="False" Opacity="0" />
+                        <Border BorderBrush="{DynamicResource GlassRimBrush}" BorderThickness="1" CornerRadius="17" IsHitTestVisible="False" />
                         <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="#332563EB" />
@@ -458,24 +483,29 @@
 
     <!--  功能大全 / 工具中心 的图标格子  -->
     <Style x:Key="ToolTileButton" TargetType="Button">
-        <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="Background" Value="{DynamicResource GlassCardFill}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource GlassCardStroke}" />
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="Margin" Value="4" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="c:Motion.HoverLift" Value="True" />
+        <Setter Property="g:GlassInteraction.Press" Value="True" />
+        <Setter Property="g:GlassInteraction.Glow" Value="True" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource BrandFocusVisual}" />
         <Setter Property="Template">
             <Setter.Value>
+                <!--  v1.9.0：磨砂玻璃格子；悬停时边框变品牌蓝 + 指针高光，按下弹簧缩小。没有 Effect，格子再多也不卡  -->
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Padding="16,12" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusCard}">
-                        <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
-                    </Border>
+                    <Grid>
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" />
+                        <Border x:Name="Glow" Margin="1" CornerRadius="{StaticResource RadiusCard}" IsHitTestVisible="False" Opacity="0" />
+                        <ContentPresenter Margin="16,12" HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardBackgroundFillColorSecondaryBrush}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardBackgroundPointerOver}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />

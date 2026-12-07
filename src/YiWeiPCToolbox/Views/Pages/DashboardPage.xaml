@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:c="clr-namespace:YiWeiPCToolbox.Controls"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:g="clr-namespace:YiWeiPCToolbox.Controls.Glass"
     Title="系统概览">
 
     <StackPanel Style="{StaticResource PageContent}">
@@ -13,21 +14,19 @@
             浅色通透底 + 大圆角；左侧多层光晕体检徽章（代码生成，见 ScanBadge），右侧大标题 + 副标题 + 胶囊形渐变大按钮，
             最右侧半透明浮层卡片显示本机概况；底部三个小入口带真实状态。结构参考常见电脑管家首页，图形、文案、配色均为原创。
         -->
-        <Border
+        <g:GlassSurface
             x:Name="HeroCard"
-            Padding="28,26,28,20"
-            Background="{StaticResource HeroSurfaceBrush}"
-            BorderBrush="#262563EB"
-            BorderThickness="1"
-            ClipToBounds="True"
-            CornerRadius="20">
-            <Grid>
+            CornerRadius="20"
+            Elevation="1"
+            Kind="Frosted"
+            PointerGlow="False">
+            <Grid Margin="28,26,28,20">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <!--  装饰：右上角柔和的品牌蓝光斑  -->
-                <Canvas Grid.RowSpan="2" IsHitTestVisible="False">
+                <Canvas Grid.RowSpan="2" Margin="-28,-26,-28,-20" ClipToBounds="True" IsHitTestVisible="False">
                     <Ellipse Canvas.Left="520" Canvas.Top="-160" Width="520" Height="420">
                         <Ellipse.Fill>
                             <RadialGradientBrush>
@@ -93,19 +92,15 @@
                     </StackPanel>
 
                     <!--  半透明浮层卡片：本机概况（真实读取）  -->
-                    <Border
+                    <!--  v1.9.0：清透玻璃小卡（叠在磨砂主视觉上），阴影在玻璃层里，文字不在任何 Effect 中  -->
+                    <g:GlassSurface
                         x:Name="GlassCard"
                         Grid.Column="2"
-                        Padding="18,16"
                         VerticalAlignment="Center"
-                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        CornerRadius="16">
-                        <Border.Effect>
-                            <DropShadowEffect BlurRadius="30" Direction="270" Opacity="0.12" ShadowDepth="8" Color="#1D4ED8" />
-                        </Border.Effect>
-                        <StackPanel>
+                        CornerRadius="16"
+                        Elevation="1"
+                        Kind="Clear">
+                        <StackPanel Margin="18,16">
                             <TextBlock FontSize="13" FontWeight="SemiBold" Text="本机概况" />
                             <Grid Margin="0,12,0,0">
                                 <Grid.ColumnDefinitions>
@@ -143,13 +138,13 @@
                                 <TextBlock x:Name="MachineText" Grid.Column="1" FontSize="13" Text="—" TextTrimming="CharacterEllipsis" />
                             </Grid>
                         </StackPanel>
-                    </Border>
+                    </g:GlassSurface>
                 </Grid>
 
                 <!--  底部小入口（代码生成：安全防护 / 陪伴天数 / 软件更新，全部真实读取）  -->
                 <UniformGrid x:Name="GuardRow" Grid.Row="1" Margin="0,18,0,0" Columns="3" />
             </Grid>
-        </Border>
+        </g:GlassSurface>
 
         <!--  ======== 快捷入口 + 待处理（代码生成，见 DashboardPage.Categories.cs） ========  -->
         <StackPanel x:Name="CategoryHost" Margin="0,8,0,0" />

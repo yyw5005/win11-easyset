@@ -60,8 +60,8 @@ public sealed partial class OperationConsole : Border
         BorderThickness = new Thickness(1);
         Padding = new Thickness(16, 12, 16, 12);
         Margin = new Thickness(0, 0, 0, 16);
-        SetResourceReference(BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
-        SetResourceReference(BorderBrushProperty, "CardStrokeColorDefaultBrush");
+        SetResourceReference(BackgroundProperty, "GlassCardFill");
+        SetResourceReference(BorderBrushProperty, "GlassCardStroke");
         _status.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         _text.SetResourceReference(TextBox.BackgroundProperty, "ControlFillColorSecondaryBrush");
         _text.SetResourceReference(TextBox.ForegroundProperty, "TextFillColorPrimaryBrush");

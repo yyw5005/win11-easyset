@@ -15,8 +15,43 @@ public sealed class DialogService
 
     public void Attach(ContentDialogHost host) => _host = host;
 
-    private ContentDialog Create() =>
-        _host != null ? new ContentDialog(_host) : new ContentDialog();
+    private ContentDialog Create()
+    {
+        var dlg = _host != null ? new ContentDialog(_host) : new ContentDialog();
+        // v1.9.0：对话框是一块从下方「升起」的磨砂玻璃（略超过原尺寸再停稳），背后整页压暗（ContentDialogSmokeFill 由 GlassFx 加深）
+        dlg.Loaded += (_, _) => RisePanel(dlg);
+        return dlg;
+    }
+
+    private static void RisePanel(ContentDialog dlg)
+    {
+        try
+        {
+            var panel = FindPanel(dlg, Application.Current.TryFindResource("ContentDialogBackground"), dlg.ActualWidth);
+            if (panel != null) YiWeiPCToolbox.Controls.Glass.GlassInteraction.Rise(panel, fromY: 32, fromScale: 0.92, ms: 600, damping: 0.6);
+        }
+        catch { }
+    }
+
+    /// <summary>在对话框模板里找到对话框本体（背景是 ContentDialogBackground 的那块，或者第一块比整个宿主小的圆角面板）。</summary>
+    private static FrameworkElement? FindPanel(DependencyObject root, object? bg, double hostWidth)
+    {
+        Border? fallback = null;
+        var queue = new Queue<DependencyObject>();
+        queue.Enqueue(root);
+        while (queue.Count > 0)
+        {
+            var d = queue.Dequeue();
+            if (d is Border b && !ReferenceEquals(b, root))
+            {
+                if (bg != null && ReferenceEquals(b.Background, bg)) return b;
+                if (fallback == null && b.CornerRadius.TopLeft >= 4 && b.ActualWidth > 0 && b.ActualWidth < hostWidth * 0.95) fallback = b;
+            }
+            var n = VisualTreeHelper.GetChildrenCount(d);
+            for (var i = 0; i < n; i++) queue.Enqueue(VisualTreeHelper.GetChild(d, i));
+        }
+        return fallback;
+    }
 
     public async Task<bool> ConfirmAsync(string title, string message, string primary = "确定", string close = "取消", bool danger = false)
     {
@@ -87,7 +122,7 @@ public sealed class DialogService
                 CornerRadius = new CornerRadius(6),
                 ToolTip = c.Details,
             };
-            row.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
+            row.SetResourceReference(Border.BackgroundProperty, "GlassCardFill");
             var g = new Grid();
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(32) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

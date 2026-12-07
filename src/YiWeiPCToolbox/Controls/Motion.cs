@@ -131,7 +131,9 @@ public static class Motion
     }
 
     /// <summary>
-    /// 悬停抬升：鼠标移入时上移 3px 并出现柔和的品牌蓝投影，移出恢复。系统关闭动画时只显示投影、不位移。
+    /// 悬停抬升（v1.9.0 改为弹簧）：鼠标移入时用阻尼弹簧上移 2px，移出回落。
+    /// 不再加 DropShadowEffect——可点击卡片里有文字，效果层会关闭 ClearType，125% / 150% 缩放下发虚；
+    /// 层次改由边框变品牌蓝（UiKit.HoverLift）和玻璃描边表现。系统关闭动画时不位移。
     /// 用法：XAML 中 c:Motion.HoverLift="True"，或代码 Motion.SetHoverLift(card, true)。
     /// </summary>
     public static readonly DependencyProperty HoverLiftProperty = DependencyProperty.RegisterAttached(
@@ -143,20 +145,16 @@ public static class Motion
     private static void OnHoverLiftChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is not FrameworkElement fe || e.NewValue is not true) return;
-        var tt = new TranslateTransform();
-        fe.RenderTransform = tt;
-        var shadow = new DropShadowEffect { Color = Brand, BlurRadius = 18, ShadowDepth = 4, Direction = 270, Opacity = 0 };
-        fe.MouseEnter += (_, _) =>
+        Glass.Spring? lift = null;
+        Glass.Spring Lift()
         {
-            fe.Effect = shadow;
-            Animate(shadow, DropShadowEffect.OpacityProperty, 0.16, 160);
-            if (Enabled) Animate(tt, TranslateTransform.YProperty, -3, 160);
-        };
-        fe.MouseLeave += (_, _) =>
-        {
-            Animate(shadow, DropShadowEffect.OpacityProperty, 0, 200);
-            if (Enabled) Animate(tt, TranslateTransform.YProperty, 0, 200);
-        };
+            if (lift != null) return lift;
+            var (_, tt) = Glass.GlassInteraction.EnsureTransforms(fe);
+            lift = new Glass.Spring(0, v => tt.Y = v, 0.6, 0.3) { Epsilon = 0.05 };
+            return lift;
+        }
+        fe.MouseEnter += (_, _) => { if (Enabled && Glass.GlassFx.Enabled) Lift().To(-2); };
+        fe.MouseLeave += (_, _) => { if (lift != null) lift.To(0); };
     }
 
     private static void Animate(Animatable target, DependencyProperty p, double to, int ms)
@@ -184,6 +182,8 @@ public sealed class ScanBadge : Grid
     private readonly TextBlock _glyph;
     private readonly Path _pulse;
     private RotateTransform? _beamSpin;
+    private ScaleTransform? _rippleScale;
+    private readonly List<Ellipse> _halos = new();
     private double _shown = double.NaN;
 
     public double Diameter { get; }
@@ -209,7 +209,8 @@ public sealed class ScanBadge : Grid
                 }),
             };
             Children.Add(halo);
-            Motion.Breathe(halo, 0.97, 1.03, 2.4 + scale);
+            // v1.9.0：光晕只在扫描时呼吸（以前首页一直在动，静止时也占用渲染）
+            _halos.Add(halo);
         }
 
         // 2) 扫描时的扩散波纹
@@ -309,7 +310,9 @@ public sealed class ScanBadge : Grid
         _beam.Opacity = 1;
         if (!Motion.Enabled) return;
         _beamSpin = Motion.Spin(_beam, 1.6, new Point(0.5, 0.5));
+        for (var i = 0; i < _halos.Count; i++) Motion.Breathe(_halos[i], 0.97, 1.03, 2.4 + i * 0.3);
         var st = new ScaleTransform(1, 1);
+        _rippleScale = st;
         _ripple.RenderTransform = st;
         var dur = TimeSpan.FromSeconds(1.8);
         st.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1, 1.55, dur) { RepeatBehavior = RepeatBehavior.Forever });
@@ -326,6 +329,15 @@ public sealed class ScanBadge : Grid
         if (!Motion.Enabled) _beam.Opacity = 0;
         _ripple.BeginAnimation(OpacityProperty, null);
         _ripple.Opacity = 0;
+        // v1.9.0：停止所有循环动画（波纹缩放、光晕呼吸），结束后静止零开销
+        _rippleScale?.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        _rippleScale?.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        foreach (var h in _halos)
+            if (h.RenderTransform is ScaleTransform hs)
+            {
+                hs.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+                hs.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+            }
     }
 }
 

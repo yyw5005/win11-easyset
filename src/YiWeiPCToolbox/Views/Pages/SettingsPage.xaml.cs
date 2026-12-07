@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
+using YiWeiPCToolbox.Controls.Glass;
 using YiWeiPCToolbox.Core;
 using YiWeiPCToolbox.Services;
 using YiWeiPCToolbox.Tweaks;
@@ -23,6 +24,14 @@ public partial class SettingsPage : Page
         ConfirmToggle.IsChecked = s.ConfirmEveryChange;
         BrandAccentToggle.IsChecked = s.UseBrandAccent;
         RestorePointToggle.IsChecked = s.RestorePointBeforeBatch;
+        var effects = new GlassSegmented(new[] { "液态玻璃", "简洁" }) { SelectedIndex = s.UiEffects == "simple" ? 1 : 0 };
+        System.Windows.Automation.AutomationProperties.SetName(effects, "界面效果");
+        effects.SelectionChanged += OnEffectsChanged;
+        EffectsHost.Content = effects;
+        UpdateEffectsStatus();
+        GlassFx.Changed += UpdateEffectsStatus;
+        Unloaded += (_, _) => GlassFx.Changed -= UpdateEffectsStatus;
+        Loaded += (_, _) => { GlassFx.Changed -= UpdateEffectsStatus; GlassFx.Changed += UpdateEffectsStatus; UpdateEffectsStatus(); };
         VersionText.Text = $"当前版本 {AppInfo.VersionText}";
         AboutVersion.Text = $"版本 {AppInfo.VersionText} · MIT 许可 · © 2026 {AppInfo.RepoOwner}";
         RepoLink.NavigateUri = AppInfo.RepoUrl;
@@ -57,6 +66,30 @@ public partial class SettingsPage : Page
         AppSettings.Current.Save();
         App.ApplyTheme(AppSettings.Current.Theme);
         Shell.Window?.ApplyBackdrop();
+    }
+
+    /// <summary>v1.9.0：切换「液态玻璃 / 简洁」，立即生效（窗口材质、玻璃资源、开关 / 复选框 / 滑块样式、透镜）。</summary>
+    private void OnEffectsChanged(int index)
+    {
+        AppSettings.Current.UiEffects = index == 1 ? "simple" : "glass";
+        AppSettings.Current.Save();
+        Shell.Window?.ApplyBackdrop();
+        GlassFx.Apply();
+        UpdateEffectsStatus();
+    }
+
+    /// <summary>如实显示当前用的是哪种窗口材质、折射是着色器还是 XAML 模拟（便于在真机上确认）。</summary>
+    private void UpdateEffectsStatus()
+    {
+        if (AppSettings.Current.UiEffects == "simple")
+        {
+            EffectsStatus.Text = "当前：简洁";
+            return;
+        }
+        var parts = new List<string> { "窗口背景：" + GlassBackdrop.StatusText };
+        parts.Add(GlassFx.ShaderOn ? "折射：着色器（GPU）" : "折射：XAML 多层渐变模拟（" + GlassRefractionEffect.Status + "）");
+        if (!YiWeiPCToolbox.Controls.Motion.Enabled) parts.Add("系统已关闭动画效果，玻璃为静态");
+        EffectsStatus.Text = "当前：" + string.Join("；", parts);
     }
 
     private void OnBrandAccentToggle(object sender, RoutedEventArgs e)

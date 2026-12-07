@@ -5,10 +5,15 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
 using System.Windows.Threading;
 using Wpf.Ui.Controls;
+using YiWeiPCToolbox.Controls.Glass;
 
 namespace YiWeiPCToolbox.Views;
 
-/// <summary>右上角的 Toast 通知（基于 WPF-UI InfoBar），带滑入 / 淡出动画，可附带一个操作按钮。</summary>
+/// <summary>
+/// Toast 通知（基于 WPF-UI InfoBar），可附带一个操作按钮。
+/// v1.9.0：放在窗口底部居中，装在一块磨砂玻璃里（<see cref="GlassSurface"/>，浮层阴影），从底部弹簧弹起、落下淡出；
+/// 最新的一条在最下面，最多同时 4 条。系统关闭动画 / 简洁模式时直接出现、直接消失。
+/// </summary>
 public sealed class ToastService
 {
     private Panel? _host;
@@ -50,17 +55,22 @@ public sealed class ToastService
             Margin = new Thickness(0),
         };
 
-        var container = new Border
+        // 磨砂玻璃外壳：文字（InfoBar）在玻璃层之上，不进任何 Effect；玻璃模式下 InfoBar 自身底色透明，露出玻璃
+        var container = new GlassSurface
         {
-            Width = 400,
-            CornerRadius = new CornerRadius(8),
-            Margin = new Thickness(0, 0, 0, 8),
-            Child = bar,
-            Opacity = 0,
-            RenderTransform = new TranslateTransform(48, 0),
-            Effect = new DropShadowEffect { BlurRadius = 24, ShadowDepth = 4, Opacity = 0.18, Direction = 270 },
+            Width = 420,
+            Kind = GlassKind.Frosted,
+            CornerRadius = 16,
+            Elevation = 2,
+            Margin = new Thickness(0, 8, 0, 0),
         };
-        container.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
+        if (GlassFx.Enabled)
+        {
+            bar.Background = Brushes.Transparent;
+            bar.BorderBrush = Brushes.Transparent;
+        }
+        bar.Margin = new Thickness(2);
+        container.Children.Add(bar);
 
         if (actionText != null && action != null)
         {
@@ -88,13 +98,9 @@ public sealed class ToastService
             if (!bar.IsOpen) Remove(container);
         });
 
-        _host.Children.Insert(0, container);
-        while (_host.Children.Count > 4) Remove((FrameworkElement)_host.Children[^1]);
-
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        container.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(220)));
-        ((TranslateTransform)container.RenderTransform).BeginAnimation(TranslateTransform.XProperty,
-            new DoubleAnimation(0, TimeSpan.FromMilliseconds(320)) { EasingFunction = ease });
+        _host.Children.Add(container);
+        while (_host.Children.Count > 4) Remove((FrameworkElement)_host.Children[0]);
+        GlassInteraction.Rise(container, fromY: 40, fromScale: 0.9, ms: 600, damping: 0.58);
 
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(durationMs) };
         timer.Tick += (_, _) =>
@@ -113,11 +119,9 @@ public sealed class ToastService
 
     private void Dismiss(FrameworkElement container)
     {
-        var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(200));
-        fade.Completed += (_, _) => Remove(container);
-        container.BeginAnimation(UIElement.OpacityProperty, fade);
-        if (container.RenderTransform is TranslateTransform tt)
-            tt.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(48, TimeSpan.FromMilliseconds(200)));
+        if (container.Tag is "closing") return;
+        container.Tag = "closing";
+        GlassInteraction.Sink(container, () => Remove(container), toY: 24, toScale: 0.94, ms: 220);
     }
 
     private void Remove(FrameworkElement container)

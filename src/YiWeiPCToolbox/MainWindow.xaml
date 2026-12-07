@@ -3,6 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:g="clr-namespace:YiWeiPCToolbox.Controls.Glass"
     Title="一维PC工具箱"
     Icon="pack://application:,,,/Assets/app.ico"
     Width="1200"
@@ -32,11 +33,34 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
+        <!--
+            ======== v1.9.0 氛围层（液态玻璃的「背景」） ========
+            整窗最底层：顶部品牌蓝色带 + 内容区柔和底色 + 三块大而柔的同色系色斑。窗口透出系统模糊时这一层半透明，
+            否则不透明。玻璃表面用它的快照做折射；它本身不参与点击、没有动画、没有 Effect（静止零开销）。简洁模式下隐藏。
+        -->
+        <Grid
+            x:Name="Ambience"
+            Grid.RowSpan="3"
+            IsHitTestVisible="False"
+            Visibility="{DynamicResource AmbienceVisibility}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="140" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Rectangle Grid.Row="0" Fill="{DynamicResource AmbienceHeader}" />
+            <Rectangle Grid.Row="1" Fill="{DynamicResource AmbienceContentBase}" />
+            <Canvas Grid.RowSpan="2" ClipToBounds="True">
+                <Ellipse Canvas.Right="-180" Canvas.Top="60" Width="760" Height="620" Fill="{DynamicResource AmbienceBlob1}" />
+                <Ellipse Canvas.Left="-200" Canvas.Top="220" Width="620" Height="560" Fill="{DynamicResource AmbienceBlob2}" />
+                <Ellipse Canvas.Right="120" Canvas.Bottom="-260" Width="680" Height="520" Fill="{DynamicResource AmbienceBlob3}" />
+            </Canvas>
+        </Grid>
+
         <!--  ======== 顶部品牌区（标题栏 + 模块入口） ========  -->
         <Border
             x:Name="HeaderBand"
             Grid.Row="0"
-            Background="{DynamicResource HeaderBrush}"
+            Background="{DynamicResource HeaderBandFill}"
             MouseLeftButtonDown="OnHeaderMouseDown">
             <Grid ClipToBounds="True">
                 <Grid.RowDefinitions>
@@ -138,8 +162,8 @@
                                     Width="{Binding ActualWidth, ElementName=SearchHost}"
                                     MaxHeight="420"
                                     Padding="4"
-                                    Background="{DynamicResource FlyoutBackground}"
-                                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                    Background="{DynamicResource GlassFlyoutFill}"
+                                    BorderBrush="{DynamicResource GlassRimBrush}"
                                     BorderThickness="1"
                                     CornerRadius="12">
                                     <ListBox
@@ -185,13 +209,11 @@
                     </ui:TitleBar.TrailingContent>
                 </ui:TitleBar>
 
-                <!--  模块入口：图标 + 文字，选中高亮（代码生成）  -->
-                <StackPanel
-                    x:Name="ModuleBar"
-                    Grid.Row="1"
-                    Margin="12,2,12,4"
-                    HorizontalAlignment="Center"
-                    Orientation="Horizontal" />
+                <!--  模块入口：图标 + 文字，选中高亮（代码生成）。v1.9.0：选中项下面是一块在模块之间滑动的玻璃透镜（ModuleLensLayer）  -->
+                <Grid Grid.Row="1" Margin="12,2,12,4" HorizontalAlignment="Center">
+                    <Canvas x:Name="ModuleLensLayer" IsHitTestVisible="False" />
+                    <StackPanel x:Name="ModuleBar" Orientation="Horizontal" />
+                </Grid>
             </Grid>
         </Border>
 
@@ -206,11 +228,16 @@
                 x:Name="SubNavHost"
                 Grid.Column="0"
                 Width="208"
+                Background="{DynamicResource GlassSidebarFill}"
                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                 BorderThickness="0,0,1,0">
                 <!--  v1.5.1：滚动区不可获得焦点，去掉点击后出现的黑色焦点框  -->
                 <ScrollViewer Focusable="False" FocusVisualStyle="{x:Null}" VerticalScrollBarVisibility="Auto">
-                    <StackPanel x:Name="SubNav" Margin="8,12,8,12" />
+                    <!--  v1.9.0：选中项下面是一块上下滑动的玻璃透镜（SubNavLensLayer），文字在透镜之上  -->
+                    <Grid Margin="8,12,8,12">
+                        <Canvas x:Name="SubNavLensLayer" IsHitTestVisible="False" />
+                        <StackPanel x:Name="SubNav" />
+                    </Grid>
                 </ScrollViewer>
             </Border>
 
@@ -237,6 +264,7 @@
                 </Border>
                 <ScrollViewer
                     x:Name="ContentScroller"
+                    RenderOptions.ClearTypeHint="Enabled"
                     Focusable="False"
                     FocusVisualStyle="{x:Null}"
                     Grid.Row="1"
@@ -273,13 +301,14 @@
             </Grid>
         </Border>
 
-        <!--  Toast 通知区（右上角）  -->
+        <!--  Toast 通知区（v1.9.0：底部居中，玻璃从底部弹起；最新的在最下面）  -->
         <StackPanel
             x:Name="ToastHost"
             Grid.Row="1"
-            Margin="0,16,24,0"
-            HorizontalAlignment="Right"
-            VerticalAlignment="Top"
+            Grid.RowSpan="2"
+            Margin="0,0,0,48"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Bottom"
             Panel.ZIndex="100" />
 
         <ui:ContentDialogHost

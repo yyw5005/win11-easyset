@@ -49,7 +49,7 @@ public partial class NetworkPage : Page, IHighlightable
         HostsCard.BorderThickness = new Thickness(2);
         _ = Task.Delay(2400).ContinueWith(_ => Dispatcher.BeginInvoke(() =>
         {
-            HostsCard.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
+            HostsCard.SetResourceReference(Border.BorderBrushProperty, "GlassCardStroke");
             HostsCard.BorderThickness = new Thickness(1);
         }));
     }

@@ -263,7 +263,7 @@ public sealed class TaskbarEffectPage : ToolPage
         };
 
         var frame = new Border { CornerRadius = new CornerRadius(10), ClipToBounds = true, Child = host, BorderThickness = new Thickness(1) };
-        frame.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
+        frame.SetResourceReference(Border.BorderBrushProperty, "GlassCardStroke");
         // 圆角裁剪
         host.SizeChanged += (_, e) => host.Clip = new RectangleGeometry(new Rect(e.NewSize), 9, 9);
         _previewLabel.Margin = new Thickness(0, Sp.S2, 0, 0);
@@ -371,8 +371,8 @@ public sealed class TaskbarEffectPage : ToolPage
             tile.BorderThickness = new Thickness(sel ? 2 : 1);
             tile.Padding = sel ? new Thickness(Sp.S3 - 1) : new Thickness(Sp.S3);
             if (sel) tile.SetResourceReference(Border.BorderBrushProperty, "AccentFillColorDefaultBrush");
-            else tile.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
-            tile.SetResourceReference(Border.BackgroundProperty, sel ? "CardBackgroundFillColorSecondaryBrush" : "CardBackgroundFillColorDefaultBrush");
+            else tile.SetResourceReference(Border.BorderBrushProperty, "GlassCardStroke");
+            tile.SetResourceReference(Border.BackgroundProperty, sel ? "CardBackgroundFillColorSecondaryBrush" : "GlassCardFill");
         }
         foreach (Border ring in _swatchPanel.Children)
         {

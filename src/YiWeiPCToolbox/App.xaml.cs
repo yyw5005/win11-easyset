@@ -1,6 +1,7 @@
 using System.Text;
 using System.Windows;
 using System.Windows.Threading;
+using YiWeiPCToolbox.Controls.Glass;
 using YiWeiPCToolbox.Core;
 using YiWeiPCToolbox.Services;
 using YiWeiPCToolbox.Tweaks;
@@ -37,6 +38,8 @@ public partial class App : Application
 
         base.OnStartup(e);
         AppFonts.Apply(this);
+        // v1.9.0 液态玻璃：监听系统动画 / 高对比度 / 窗口材质变化；玻璃资源在 ApplyTheme 里写入
+        GlassFx.Initialize();
 
         Logger.LoadToday();
         // v1.3：从旧名称 Win11EasySet 迁移注册表键（暂存的已禁用启动项）
@@ -50,7 +53,14 @@ public partial class App : Application
 
         ApplyTheme(AppSettings.Current.Theme);
         // 系统深浅色切换后重新套用品牌蓝（WPF-UI 会按新主题生成强调色变体）
-        ApplicationThemeManager.Changed += (_, _) => ApplyBrandAccent();
+        ApplicationThemeManager.Changed += (_, _) =>
+        {
+            ApplyBrandAccent();
+            // WPF-UI 换主题时会重设窗口背景：之后再按当前深浅色重新应用玻璃资源与窗口材质
+            if (_glassQueued) return;
+            _glassQueued = true;
+            Current?.Dispatcher.BeginInvoke(() => { _glassQueued = false; GlassBackdrop.Apply(); GlassFx.Apply(); }, DispatcherPriority.Background);
+        };
 
         if (!SystemActions.IsAdmin())
             Logger.Warn("当前未以管理员身份运行，修改系统级设置会失败。");
@@ -101,6 +111,8 @@ public partial class App : Application
         catch { }
     }
 
+    private static bool _glassQueued;
+
     /// <summary>以 --tray 参数启动（开机自启）：只显示托盘图标，不打开主窗口。</summary>
     public static bool StartInTray { get; private set; }
 
@@ -125,13 +137,8 @@ public partial class App : Application
         base.OnExit(e);
     }
 
-    public static WindowBackdropType Backdrop => AppSettings.Current.Backdrop switch
-    {
-        "acrylic" => WindowBackdropType.Acrylic,
-        "tabbed" => WindowBackdropType.Tabbed,
-        "none" => WindowBackdropType.None,
-        _ => WindowBackdropType.Mica,
-    };
+    /// <summary>交给 WPF-UI 的窗口背景材质（v1.9.0：由 GlassBackdrop 决定——Win10、透明效果关闭、节能、远程桌面等情况下为 None）。</summary>
+    public static WindowBackdropType Backdrop => GlassBackdrop.WpfUiBackdrop;
 
     public static void ApplyTheme(string theme)
     {
@@ -148,6 +155,8 @@ public partial class App : Application
                 break;
         }
         ApplyBrandAccent();
+        GlassFx.Apply();
+        GlassBackdrop.Apply();
     }
 
     /// <summary>品牌蓝：#2563EB。深色模式下 WPF-UI 会自动生成更亮的强调色变体，保证对比度。</summary>

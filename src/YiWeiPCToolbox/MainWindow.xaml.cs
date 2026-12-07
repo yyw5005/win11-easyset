@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using YiWeiPCToolbox.Controls.Glass;
 using YiWeiPCToolbox.Core;
 using YiWeiPCToolbox.Services;
 using YiWeiPCToolbox.Views;
@@ -50,6 +51,8 @@ public partial class MainWindow : FluentWindow
     }
     private AppModule? _currentModule;
     private Type? _currentPage;
+    private readonly GlassLens _moduleLens;
+    private readonly GlassLens _subNavLens;
 
     public MainWindow()
     {
@@ -58,9 +61,20 @@ public partial class MainWindow : FluentWindow
         Shell.Toast.Attach(ToastHost);
         Shell.Dialogs.Attach(DialogHost);
 
-        WindowBackdropType = App.Backdrop;
+        // v1.9.0 液态玻璃：窗口材质（Win11 DWM 系统背景 / Win10 亚克力 / 自动退回不透明）+ 氛围层 + 选中透镜
+        GlassBackdrop.Attach(this);
+        GlassFx.AttachAmbience(Ambience);
+        HeaderBand.SizeChanged += (_, e) =>
+        {
+            Ambience.RowDefinitions[0].Height = new GridLength(e.NewSize.Height);
+            GlassFx.ScheduleSnapshot();
+        };
+        _moduleLens = new GlassLens(ModuleLensLayer, GlassKind.OnBrand, 14) { Inset = new Thickness(2, 4, 2, 6) };
+        _subNavLens = new GlassLens(SubNavLensLayer, GlassKind.Clear, 10) { Inset = new Thickness(0, 0, 0, 2) };
+        GlassFx.Changed += SyncLenses;
+        WindowBackdropType = GlassBackdrop.WpfUiBackdrop;
         if (AppSettings.Current.Theme == "system")
-            SystemThemeWatcher.Watch(this, App.Backdrop, !AppSettings.Current.UseBrandAccent);
+            SystemThemeWatcher.Watch(this, GlassBackdrop.WpfUiBackdrop, !AppSettings.Current.UseBrandAccent);
 
         HeaderVersion.Text = AppInfo.VersionText;
         StatusVersion.Text = $"{AppInfo.AppName} {AppInfo.VersionText}";
@@ -182,6 +196,7 @@ public partial class MainWindow : FluentWindow
         SelectModuleTile(module.Key);
         foreach (var (type, btn) in _subNavButtons)
             btn.SetValue(ModuleTab.IsSelectedProperty, type == pageType);
+        MoveLenses(animate: true);
 
         // 没有二级导航的模块：不是模块首页时显示「返回」条
         var showBack = !module.SubNav && module.Pages[0].Page != pageType;
@@ -219,8 +234,33 @@ public partial class MainWindow : FluentWindow
 
     public object? CachedPage(Type t) => _pageCache.GetValueOrDefault(t);
 
+    /// <summary>v1.9.0：顶部模块与二级导航的玻璃透镜滑到当前选中项（简洁模式隐藏透镜，用原来的底色与指示条）。</summary>
+    private void MoveLenses(bool animate)
+    {
+        if (!GlassFx.Enabled)
+        {
+            _moduleLens.MoveTo(null);
+            _subNavLens.MoveTo(null);
+            return;
+        }
+        var module = _currentModule != null ? _moduleButtons.GetValueOrDefault(_currentModule.Key) : null;
+        _moduleLens.MoveTo(module, animate);
+        var sub = _currentPage != null ? _subNavButtons.GetValueOrDefault(_currentPage) : null;
+        _subNavLens.MoveTo(sub, animate && !_subNavRebuilt);
+        _subNavRebuilt = false;
+    }
+
+    private bool _subNavRebuilt;
+
+    private void SyncLenses() => MoveLenses(animate: false);
+
     private void PlayEnter()
     {
+        if (GlassFx.Enabled)
+        {
+            GlassInteraction.PageEnter(ContentFrame);
+            return;
+        }
         if (!UiKit.MotionEnabled) return;
         var tt = new TranslateTransform(0, 10);
         ContentFrame.RenderTransform = tt;
@@ -235,6 +275,7 @@ public partial class MainWindow : FluentWindow
     {
         SubNav.Children.Clear();
         _subNavButtons.Clear();
+        _subNavRebuilt = true;
         SubNavHost.Visibility = m.SubNav ? Visibility.Visible : Visibility.Collapsed;
         if (!m.SubNav) return;
         var header = new TextBlock { Text = m.Title, FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(12, 4, 0, 8) };
@@ -369,9 +410,9 @@ public partial class MainWindow : FluentWindow
 
     public void ApplyBackdrop()
     {
-        WindowBackdropType = App.Backdrop;
         SystemThemeWatcher.UnWatch(this);
-        if (AppSettings.Current.Theme == "system") SystemThemeWatcher.Watch(this, App.Backdrop, !AppSettings.Current.UseBrandAccent);
+        GlassBackdrop.Apply();
+        if (AppSettings.Current.Theme == "system") SystemThemeWatcher.Watch(this, GlassBackdrop.WpfUiBackdrop, !AppSettings.Current.UseBrandAccent);
     }
 
     // ───────────────────────── 搜索 ─────────────────────────
@@ -387,7 +428,10 @@ public partial class MainWindow : FluentWindow
             var results = string.IsNullOrWhiteSpace(text) ? new List<SearchItem>() : SearchIndex.Query(text).Take(12).ToList();
             SearchList.ItemsSource = results;
             if (results.Count > 0) SearchList.SelectedIndex = 0;
+            var wasOpen = SearchPopup.IsOpen;
             SearchPopup.IsOpen = results.Count > 0;
+            // v1.9.0：搜索结果面板以玻璃「升起」的方式出现（只在刚打开时）
+            if (!wasOpen && SearchPopup.IsOpen && SearchPopup.Child is UIElement child) GlassInteraction.Rise(child, fromY: -6, fromScale: 0.97, ms: 420);
         };
         SearchBox.GotKeyboardFocus += (_, _) => SetSearchFocusLook(true);
         SearchBox.LostKeyboardFocus += (_, _) => SetSearchFocusLook(false);

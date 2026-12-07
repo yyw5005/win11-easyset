@@ -35,7 +35,7 @@ jobs:
           if ("${{ github.ref_type }}" -eq "tag") {
             $v = "${{ github.ref_name }}".TrimStart('v')
           } else {
-            $v = "1.8.0"
+            $v = "1.9.0"
           }
           # 仅保留 主.次.修订 用于程序集版本
           # 发布文件（v1.5.0 起）：只有一个 YiWeiPCToolbox-v{版本}.exe，SHA-256 由 GitHub 接口的 asset digest 提供，同时写进发布说明
@@ -43,11 +43,41 @@ jobs:
           "version=$v" >> $env:GITHUB_OUTPUT
           "core=$core" >> $env:GITHUB_OUTPUT
 
+      # v1.9.0 液态玻璃：用 Windows SDK 自带的 fxc 把 HLSL 编译成 ps_3_0 字节码，作为资源打进程序。
+      # 编译失败就让构建失败（不悄悄发布没有着色器的版本）；程序运行时若显卡不支持，仍会自动退回 XAML 玻璃。
+      - name: Compile glass shader (HLSL → ps_3_0)
+        shell: pwsh
+        run: |
+          $kits = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
+          $fxc = Get-ChildItem -Path $kits -Recurse -Filter fxc.exe -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match '\\x64\\fxc\.exe$' } |
+            Sort-Object { try { [version]$_.Directory.Parent.Name } catch { [version]'0.0' } } -Descending |
+            Select-Object -First 1
+          if (-not $fxc) { throw "找不到 fxc.exe（Windows SDK）" }
+          Write-Host ("fxc: " + $fxc.FullName)
+          $src = "src/YiWeiPCToolbox/Effects/GlassRefraction.fx"
+          $out = "src/YiWeiPCToolbox/Effects/GlassRefraction.ps"
+          & $fxc.FullName /nologo /T ps_3_0 /E main /O3 /Fo $out $src
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $out)) { throw "着色器编译失败（fxc 退出码 $LASTEXITCODE）" }
+          $len = (Get-Item $out).Length
+          Write-Host ("GlassRefraction.ps: " + $len + " 字节")
+          if ($len -lt 64) { throw "着色器字节码异常（$len 字节）" }
+
       - name: Restore
         run: dotnet restore ${{ env.PROJECT }} -r win-x64
 
       - name: Build
         run: dotnet build ${{ env.PROJECT }} -c Release -r win-x64 --no-restore -p:Version=${{ steps.ver.outputs.core }}
+
+      - name: Verify shader is embedded（确认 .ps 已作为资源编进程序）
+        shell: pwsh
+        run: |
+          $res = Get-ChildItem -Path src/YiWeiPCToolbox/obj -Recurse -Filter YiWeiPCToolbox.g.resources | Select-Object -First 1
+          if (-not $res) { throw "找不到 g.resources" }
+          $bytes = [IO.File]::ReadAllBytes($res.FullName)
+          $a = [Text.Encoding]::ASCII.GetString($bytes); $u = [Text.Encoding]::Unicode.GetString($bytes)
+          if (($a -notmatch 'effects/glassrefraction\.ps') -and ($u -notmatch 'effects/glassrefraction\.ps')) { throw "程序资源里没有 effects/glassrefraction.ps" }
+          Write-Host "已嵌入 effects/glassrefraction.ps"
 
       - name: Publish (single-file, self-contained)
         run: >

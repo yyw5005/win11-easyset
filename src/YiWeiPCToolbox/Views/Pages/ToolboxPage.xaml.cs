@@ -46,7 +46,7 @@ public partial class ToolboxPage : Page, IHighlightable
         DarkWebCard.BorderThickness = new Thickness(2);
         _ = Task.Delay(2400).ContinueWith(_ => Dispatcher.BeginInvoke(() =>
         {
-            DarkWebCard.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
+            DarkWebCard.SetResourceReference(Border.BorderBrushProperty, "GlassCardStroke");
             DarkWebCard.BorderThickness = new Thickness(1);
         }));
     }

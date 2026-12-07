@@ -9,6 +9,20 @@
         <c:PageHeader Glyph="&#xE713;" Subtitle="外观、行为、我的配置方案、检查更新、关于与开源许可" Title="设置" />
 
         <TextBlock Margin="0,0,0,8" Style="{StaticResource SectionTitle}" Text="外观" />
+        <!--  v1.9.0：界面效果（液态玻璃 / 简洁），一体玻璃分段按钮，选中项是滑动的玻璃透镜  -->
+        <ui:CardControl Margin="0,0,0,8">
+            <ui:CardControl.Icon>
+                <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE790;" />
+            </ui:CardControl.Icon>
+            <ui:CardControl.Header>
+                <StackPanel>
+                    <TextBlock FontWeight="SemiBold" Text="界面效果" />
+                    <TextBlock Style="{StaticResource CaptionText}" Text="液态玻璃：背景模糊、玻璃折射与高光、弹簧动效（系统关闭「动画效果」时自动变为静态）。简洁：v1.8 的平面外观，没有特效" />
+                    <TextBlock x:Name="EffectsStatus" Margin="0,4,0,0" Style="{StaticResource CaptionText}" />
+                </StackPanel>
+            </ui:CardControl.Header>
+            <ContentControl x:Name="EffectsHost" Focusable="False" />
+        </ui:CardControl>
         <ui:CardControl Margin="0,0,0,8">
             <ui:CardControl.Icon>
                 <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE790;" />
@@ -44,7 +58,7 @@
             <ui:CardControl.Header>
                 <StackPanel>
                     <TextBlock FontWeight="SemiBold" Text="窗口背景材质" />
-                    <TextBlock Style="{StaticResource CaptionText}" Text="云母（Mica）/ 亚克力（Acrylic）需要 Windows 11，Windows 10 下自动使用纯色" />
+                    <TextBlock Style="{StaticResource CaptionText}" Text="Windows 11：云母（Mica）/ 亚克力（Acrylic）。Windows 10：液态玻璃模式下自动使用系统亚克力模糊，简洁模式为纯色。系统「透明效果」关闭、节能模式、远程桌面时自动改为不透明" />
                 </StackPanel>
             </ui:CardControl.Header>
             <ComboBox x:Name="BackdropBox" MinWidth="160" SelectionChanged="OnBackdropChanged">

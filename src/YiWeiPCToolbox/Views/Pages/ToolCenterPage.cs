@@ -133,7 +133,7 @@ public sealed class ToolCenterPage : ToolPage, IHighlightable
         card.BorderThickness = new Thickness(2);
         _ = Task.Delay(2400).ContinueWith(_ => Dispatcher.BeginInvoke(() =>
         {
-            card.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
+            card.SetResourceReference(Border.BorderBrushProperty, "GlassCardStroke");
             card.BorderThickness = new Thickness(1);
         }));
     }
