@@ -21,12 +21,13 @@ public sealed class SoftwareUpdatePage : ToolPage
     private List<InstalledProgram> _installed = new();
     private string _filter = "";
     private int _limit = 120;
-    private bool _checked;
+    private bool _checked, _shown;
 
     public SoftwareUpdatePage() : base("软件更新", Glyphs.Sync,
         "检测电脑上已安装软件的版本，并通过 Windows 包管理器（winget）获取官方新版本，支持单个更新和一键全部更新")
     {
         Header.Accent = Palette.Gradient(Palette.Software);
+        WingetService.AvailabilityChanged += () => { if (_shown) _ = OnWingetAvailabilityChangedAsync(); };
         Add(Cols(4,
             Stat("可更新", out _stUpdates, out _stUpdatesSub, Glyphs.Download),
             Stat("已忽略", out _stIgnored, out _stIgnoredSub, Glyphs.Hide),
@@ -66,6 +67,7 @@ public sealed class SoftwareUpdatePage : ToolPage
 
     protected override async Task OnFirstShownAsync()
     {
+        _shown = true;
         _installedHost.Content = Skeleton.CardList(5);
         try
         {
@@ -80,8 +82,35 @@ public sealed class SoftwareUpdatePage : ToolPage
             _installedHost.Content = new EmptyState { Glyph = Glyphs.Error, Title = "无法读取已安装软件", Description = e.Message };
         }
         if (WingetService.IsAvailable && AppSettings.Current.SoftwareUpdateCount != 0) await CheckAsync(true);
-        else if (!WingetService.IsAvailable)
-            _updateHost.Content = new EmptyState { Glyph = Glyphs.Warning, Title = "未找到 winget", Description = "软件更新依赖 Windows 包管理器（winget）。" + WingetService.MissingHint };
+        else if (!WingetService.IsAvailable) ShowNoWinget();
+    }
+
+    /// <summary>找不到 winget：说明原因；系统 ≥ 1809 时给「安装官方 winget」按钮（v1.7.1）。</summary>
+    private void ShowNoWinget()
+    {
+        var empty = new EmptyState { Glyph = Glyphs.Warning, Title = "未找到 winget", Description = "软件更新依赖 Windows 包管理器（winget）。" + WingetService.MissingHint };
+        if (!WingetInstaller.IsSupported) { _updateHost.Content = empty; return; }
+        var install = Btn("安装官方 winget", Glyphs.Download, async () => { await Views.WingetInstallUi.RunAsync(_console); }, primary: true);
+        var redetect = Btn("重新检测", Glyphs.Sync, async () =>
+        {
+            await WingetInstaller.RedetectAsync(null);
+            if (!WingetService.IsAvailable) Shell.Toast.Info("重新检测", "仍未检测到 winget。");
+        });
+        install.Margin = new Thickness(0, 0, 8, 0);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, -32, 0, 32) };
+        row.Children.Add(install);
+        row.Children.Add(redetect);
+        _updateHost.Content = Stack(empty, row);
+    }
+
+    private async Task OnWingetAvailabilityChangedAsync()
+    {
+        if (WingetService.IsAvailable)
+        {
+            _updateHost.Content = new EmptyState { Glyph = Glyphs.Accept, Title = "winget 已可用", Description = "正在检查软件更新…" };
+            await CheckAsync(true);
+        }
+        else ShowNoWinget();
     }
 
     private async Task CheckAsync(bool quiet = false)

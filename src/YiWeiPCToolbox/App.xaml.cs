@@ -54,6 +54,7 @@ public partial class App : Application
         SystemExtras.EnsureRegistered();
         SystemExtras.EnsureRegisteredV16();
         V16Services.EnsureRegistered();
+        WingetInstaller.EnsureRegistered();
         var window = new MainWindow();
         MainWindow = window;
         StartInTray = e.Args.Any(a => string.Equals(a, "--tray", StringComparison.OrdinalIgnoreCase));

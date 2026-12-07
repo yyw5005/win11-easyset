@@ -1,5 +1,23 @@
 # 更新日志
 
+## v1.7.1
+
+> 本版只加一项功能：没有应用商店的系统（LTSC / IoT LTSC）一键安装微软官方 winget。**未在 Windows 真机上验证**（开发环境没有 Windows，只做了编译检查：0 错误 0 警告），如遇问题请在 GitHub Issues 反馈。
+
+### 新增
+- **安装官方 winget**（Windows 包管理器）：LTSC / IoT LTSC 没有 Microsoft Store，默认没有 winget，「装机必备」「软件更新」无法使用。现在找不到 winget 时，这两个页面的提示里和「工具中心 → 应用修复」里都有「安装官方 winget」按钮。
+  - **来源**：只从微软官方 GitHub 仓库 microsoft/winget-cli 的最新正式版（GitHub 接口 releases/latest，不含预发布）下载 3 个文件：应用安装程序安装包（.msixbundle）、许可文件（License1.xml）、依赖包（DesktopAppInstaller_Dependencies.zip，只取本机架构 x64 / arm64 / x86 的部分）。本程序不内置任何安装包。
+  - **校验**：每个文件都用 GitHub 发布接口提供的 SHA-256 摘要校验，不一致立即删除并中止；下载地址不在官方仓库也会中止。已下载并校验通过的文件会保留，失败重试时不用重下。
+  - **安装步骤**按微软文档「Using WinGet to Install Apps on Windows IoT Enterprise」（文档注明在 Windows 10 IoT 企业版 LTSC 2021 上测试）：先用 Add-AppxPackage 安装依赖框架包，再安装 winget，然后用 Add-AppxProvisionedPackage 配合 License1.xml 配置许可（失败时再带上依赖包路径重试一次）；最后执行 Add-AppxPackage -RegisterByFamilyName 并重新检测 %LOCALAPPDATA%\Microsoft\WindowsApps\winget.exe。
+  - 安装前二次确认，说明来源与大小（约 300 MB，需要能访问 github.com）；过程在页面操作台里分 6 步显示进度和真实错误信息；连不上 GitHub、下载 60 秒没有数据、GitHub 查询次数超限时给出明确提示。
+  - 系统版本低于 Windows 10 1809（17763）时如实显示「不支持」；已安装时显示 winget 版本。
+  - 装好后「装机必备」「软件更新」自动重新检测并可用。
+  - **可撤销**：记入操作历史，撤销 = 移除应用安装程序（Remove-AppxProvisionedPackage 删除系统预配包 + Remove-AppxPackage 为当前用户卸载），撤销前二次确认。依赖框架包可能被其他应用使用，不会移除。
+
+### 兼容性
+- 发布方式不变：只有一个 `YiWeiPCToolbox-v1.7.1.exe`。v1.6.x、v1.7.0 可在程序内自动更新到本版。
+- 不改动 Defender 实时保护策略、SmartScreen、VBS 三项。
+
 ## v1.7.0
 
 > 本版以「启动项增强、系统管理器、悬浮监控、清理补全」为主。**未在 Windows 真机上验证**（开发环境没有 Windows，只做了编译检查：0 错误 0 警告），如遇问题请在 GitHub Issues 反馈。本版的全部改动都按原有规则执行：读不到的数据显示「无法读取」，改系统的操作都记入操作历史，能撤销的都可以撤销。

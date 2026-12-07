@@ -19,6 +19,7 @@ public partial class SoftwarePage : Page, IRefreshable, IHighlightable
             s.IconSrc ??= new IconSource(Url: s.IconUrl.Length > 0 ? s.IconUrl : null, Name: s.Name, CatalogId: s.Id);
         ApplyFilter();
         StatusText.Text = $"共 {WingetService.Catalog.Count} 款，其中开源 {WingetService.Catalog.Count(s => s.IsOpenSource)} 款。点击「检测安装与更新」读取本机状态。";
+        WingetService.AvailabilityChanged += () => { if (_loaded) _ = RefreshAsync(); };
         Loaded += async (_, _) =>
         {
             if (_loaded) return;
@@ -84,8 +85,7 @@ public partial class SoftwarePage : Page, IRefreshable, IHighlightable
     {
         if (!WingetService.IsAvailable)
         {
-            NoWingetBar.Message = WingetService.MissingHint;
-            NoWingetBar.IsOpen = true;
+            ShowNoWinget();
             StatusText.Text = "winget 不可用，无法安装或检测软件。";
             foreach (var s in WingetService.Catalog) s.Installed = null;
             return;
@@ -122,6 +122,22 @@ public partial class SoftwarePage : Page, IRefreshable, IHighlightable
 
     private async void OnRefresh(object sender, RoutedEventArgs e) => await RefreshAsync();
 
+    /// <summary>找不到 winget：系统 ≥ 1809 时给「安装官方 winget」按钮；LTSC 没有商店，隐藏商店按钮。</summary>
+    private void ShowNoWinget()
+    {
+        NoWingetBar.Message = WingetService.MissingHint;
+        InstallWingetButton.Visibility = WingetInstaller.IsSupported ? Visibility.Visible : Visibility.Collapsed;
+        OpenStoreButton.Visibility = SystemActions.IsLtsc || !WingetInstaller.IsSupported ? Visibility.Collapsed : Visibility.Visible;
+        NoWingetBar.IsOpen = true;
+    }
+
+    private async void OnInstallWinget(object sender, RoutedEventArgs e)
+    {
+        InstallWingetButton.IsEnabled = false;
+        try { await Views.WingetInstallUi.RunAsync(Console); }
+        finally { InstallWingetButton.IsEnabled = true; }
+    }
+
     private void OnOpenStore(object sender, RoutedEventArgs e)
     {
         try { WingetService.OpenAppInstallerInStore(); }
@@ -147,7 +163,7 @@ public partial class SoftwarePage : Page, IRefreshable, IHighlightable
     private async void OnAction(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is not SoftwareItem item) return;
-        if (!WingetService.IsAvailable) { NoWingetBar.Message = WingetService.MissingHint; NoWingetBar.IsOpen = true; return; }
+        if (!WingetService.IsAvailable) { ShowNoWinget(); return; }
         var mode = item.HasUpdate ? "update" : item.Installed == true ? "uninstall" : "install";
         if (mode == "uninstall" && !await Shell.Dialogs.ConfirmAsync("卸载软件", $"确定要卸载「{item.Name}」吗？", "卸载", danger: true)) return;
         await RunOneAsync(item, mode, null);

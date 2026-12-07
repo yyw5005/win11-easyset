@@ -99,6 +99,12 @@ internal static class QuickToolsV15
         }),
 
         // ───── 应用修复 ─────
+        new("app.winget.install", "应用修复", "安装官方 winget", "没有应用商店的系统（如 LTSC）默认没有 winget：从微软官方 GitHub（microsoft/winget-cli）下载最新正式版，SHA-256 校验后按微软文档安装。需要 Windows 10 1809 及以上。", SymbolRegular.ArrowDownload24, new[]
+        {
+            new QuickAction("安装官方 winget", () => WingetInstallUi.RunAsync(ToolCenterPage.Current?.Console), true),
+            new QuickAction("重新检测", async () => { var v = await WingetInstaller.RedetectAsync(null); return v != null ? $"已检测到 winget，版本 {v}。" : (WingetInstaller.IsSupported ? "仍未检测到 winget。" : WingetInstaller.UnsupportedText); }),
+            new QuickAction("官方发布页", Open("https://github.com/microsoft/winget-cli/releases/latest")),
+        }, WingetInstaller.StatusText),
         new("app.winget", "应用修复", "WinGet 修复", "「软件更新」「装机必备」提示找不到 winget 时：重新注册系统的「应用安装程序」。", SymbolRegular.BoxArrowUp24, new[]
         {
             new QuickAction("立即修复", () => ToolDialogs.RunWithLogAsync("WinGet 修复", SystemExtras.RepairWingetAsync), true),

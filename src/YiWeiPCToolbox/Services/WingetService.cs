@@ -270,6 +270,14 @@ public static class WingetService
 
     private static string? _wingetPath;
 
+    /// <summary>清除缓存的 winget 路径（安装 / 移除 winget 后重新查找）。</summary>
+    public static void ResetCache() => _wingetPath = null;
+
+    /// <summary>winget 安装或移除后触发（在界面线程），装机必备与软件更新页据此重新检测。</summary>
+    public static event Action? AvailabilityChanged;
+
+    public static void RaiseAvailabilityChanged() => YiWeiPCToolbox.Shell.RunOnUi(() => AvailabilityChanged?.Invoke());
+
     public static string? FindWinget()
     {
         if (_wingetPath != null) return _wingetPath;
@@ -295,12 +303,14 @@ public static class WingetService
     public static bool IsAvailable => FindWinget() != null;
 
     /// <summary>
-    /// v1.7.0：找不到 winget 时给用户的提示。LTSC 版没有 Microsoft Store，不能再让用户「去商店装应用安装程序」，
-    /// 改为指向微软官方 GitHub 发布页（本程序不代为下载安装）。
+    /// 找不到 winget 时给用户的提示。v1.7.1 起：系统版本 ≥ 1809 时可以用本程序「安装官方 winget」
+    /// （从微软官方 GitHub 下载并校验）；低于 1809 如实说明不支持。
     /// </summary>
-    public static string MissingHint => SystemActions.IsLtsc
-        ? "当前是 LTSC 版系统，没有 Microsoft Store，所以默认没有 winget。可以从微软官方 GitHub（github.com/microsoft/winget-cli 的 Releases）下载「应用安装程序」安装包手动安装，装好后点「重新检测」。"
-        : "需要先安装或更新 Microsoft Store 中的「应用安装程序（App Installer）」，安装后点击「重新检测」。";
+    public static string MissingHint => !WingetInstaller.IsSupported
+        ? WingetInstaller.UnsupportedText
+        : SystemActions.IsLtsc
+            ? "当前是 LTSC 版系统，没有 Microsoft Store，所以默认没有 winget。可以点「安装官方 winget」，从微软官方 GitHub（microsoft/winget-cli）下载最新正式版并校验后安装（约 300 MB，需要能访问 GitHub）。"
+            : "可以点「安装官方 winget」从微软官方 GitHub 下载安装，或在 Microsoft Store 安装 / 更新「应用安装程序（App Installer）」，装好后点「重新检测」。";
 
     /// <summary>用 winget export 一次性取得已安装（且能在 winget 源中匹配到）的软件 ID。</summary>
     public static async Task<HashSet<string>> GetInstalledIdsAsync()

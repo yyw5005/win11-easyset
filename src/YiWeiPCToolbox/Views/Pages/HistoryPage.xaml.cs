@@ -33,9 +33,18 @@ public partial class HistoryPage : Page
         else Shell.Toast.Warning(title, $"成功 {ok} 项，失败 {errors.Count} 项：\n{string.Join("\n", errors.Take(3))}");
     }
 
+    /// <summary>撤销前对需要特别确认的记录（如移除 winget）再确认一次。</summary>
+    private static async Task<bool> ConfirmSpecialAsync(IEnumerable<HistoryEntry> entries)
+    {
+        var w = HistoryService.GetUndoWarnings(entries);
+        if (w.Count == 0) return true;
+        return await Shell.Dialogs.ConfirmAsync("确认撤销", string.Join("\n\n", w) + "\n\n确定要撤销吗？", "撤销", danger: true);
+    }
+
     private async void OnUndoOne(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is not HistoryEntry entry) return;
+        if (!await ConfirmSpecialAsync(new[] { entry })) return;
         await RunUndoAsync("撤销", () => HistoryService.UndoManyAsync(new[] { entry }));
     }
 
@@ -46,6 +55,7 @@ public partial class HistoryPage : Page
         if (!await Shell.Dialogs.ConfirmAsync("回滚到此步之前",
                 $"将撤销「{entry.Title}」以及之后的共 {count} 项修改，让系统回到这一步执行之前的状态。继续吗？", "回滚"))
             return;
+        if (!await ConfirmSpecialAsync(HistoryService.Entries.Where(x => x.Time >= entry.Time))) return;
         await RunUndoAsync("回滚", () => HistoryService.RollbackToAsync(entry));
     }
 
@@ -58,6 +68,7 @@ public partial class HistoryPage : Page
             return;
         }
         if (!await Shell.Dialogs.ConfirmAsync("批量撤销", $"将撤销所选的 {sel.Count} 项修改。继续吗？", "撤销")) return;
+        if (!await ConfirmSpecialAsync(sel)) return;
         await RunUndoAsync("批量撤销", () => HistoryService.UndoManyAsync(sel));
         foreach (var x in sel) x.IsSelected = false;
     }

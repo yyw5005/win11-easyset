@@ -43,6 +43,7 @@ public sealed partial class HistoryEntry : ObservableObject
         "taskbar" => "任务栏",
         "delaystart" => "延迟启动",
         "env" => "环境变量",
+        "winget_install" => "安装 winget",
         _ => Kind,
     };
 }
@@ -61,6 +62,15 @@ public static class HistoryService
 
     /// <summary>注册某类记录的撤销逻辑（服务、计划任务、DNS 等非注册表操作）。</summary>
     public static void RegisterUndo(string kind, Func<HistoryEntry, Task> handler) => UndoHandlers[kind] = handler;
+
+    private static readonly Dictionary<string, Func<HistoryEntry, string>> UndoWarnings = new();
+
+    /// <summary>注册某类记录撤销前必须二次确认的说明（如移除 winget）。</summary>
+    public static void RegisterUndoWarning(string kind, Func<HistoryEntry, string> warning) => UndoWarnings[kind] = warning;
+
+    /// <summary>即将撤销的记录里需要特别确认的说明（没有则为空）。</summary>
+    public static List<string> GetUndoWarnings(IEnumerable<HistoryEntry> entries) =>
+        entries.Where(e => !e.Undone && UndoWarnings.ContainsKey(e.Kind)).Select(e => $"「{e.Title}」：{UndoWarnings[e.Kind](e)}").ToList();
 
     public static void Load()
     {

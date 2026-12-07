@@ -22,7 +22,11 @@
             IsOpen="False"
             Message="需要先安装或更新 Microsoft Store 中的「应用安装程序（App Installer）」，安装后点击「重新检测」。"
             Severity="Warning">
-            <ui:Button Margin="0,0,0,4" Appearance="Primary" Click="OnOpenStore" Content="打开 Microsoft Store 安装" />
+            <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
+                <ui:Button x:Name="InstallWingetButton" Margin="0,0,8,0" Appearance="Primary" Click="OnInstallWinget" Content="安装官方 winget" />
+                <ui:Button x:Name="OpenStoreButton" Margin="0,0,8,0" Click="OnOpenStore" Content="打开 Microsoft Store 安装" />
+                <ui:Button Click="OnRefresh" Content="重新检测" />
+            </StackPanel>
         </ui:InfoBar>
 
         <Grid Margin="0,0,0,12">
