@@ -106,6 +106,7 @@ public static class Glyphs
     public const string Sort = "\uE8CB";
     public const string Add = "\uE710";
     public const string Speed = "\uEC4A";
+    public const string Up = "\uE74A";
     public const string Thermometer = "\uE9CA";
     public const string Taskbar = "\uE7C4";
     public const string Ad = "\uE8F2";

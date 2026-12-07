@@ -4,7 +4,8 @@ using YiWeiPCToolbox.Tweaks;
 
 namespace YiWeiPCToolbox.Services;
 
-public enum CheckStatus { Good, Warn, Bad, Unknown }
+/// <summary>v1.11.0 新增 Locked：被系统锁定、本工具不能自动修改的项——不扣分、单独标注。</summary>
+public enum CheckStatus { Good, Warn, Bad, Unknown, Locked }
 
 /// <summary>体检的一项结果。所有数值都来自本次实际读取；读不到时状态为 Unknown，不扣分。</summary>
 public sealed partial class HealthItem : ObservableObject
@@ -27,12 +28,15 @@ public sealed partial class HealthItem : ObservableObject
     public Func<Task<string>>? AutoFix { get; set; }
     /// <summary>需要用户自己处理的项目：跳转到对应页面或系统设置。</summary>
     public Action? Navigate { get; set; }
+    /// <summary>v1.11.0：修复后重新读取真实状态（而不是直接标成正常）。部分项可能被系统锁定，需要按实际结果显示。</summary>
+    public bool RecheckAfterFix { get; set; }
 
     public string StatusText => Status switch
     {
         CheckStatus.Good => "正常",
         CheckStatus.Warn => "建议处理",
         CheckStatus.Bad => "需要处理",
+        CheckStatus.Locked => "系统已锁定",
         _ => IsDone ? "无法读取" : "检测中",
     };
     public string DeductionText => Deduction > 0 ? $"−{Deduction} 分" : "不扣分";
@@ -75,7 +79,7 @@ public static class HealthCheckService
     {
         i.Measured = measured;
         i.Status = status;
-        i.Deduction = status == CheckStatus.Unknown ? 0 : deduction;
+        i.Deduction = status is CheckStatus.Unknown or CheckStatus.Locked ? 0 : deduction;
         i.IsDone = true;
     });
 
@@ -87,8 +91,12 @@ public static class HealthCheckService
         i.CanAutoFix = auto != null;
     });
 
+    /// <summary>重新检测单项（修复后确认真实状态）。</summary>
+    public static Task RecheckAsync(HealthItem i) => RunOneAsync(i, CancellationToken.None);
+
     private static async Task RunOneAsync(HealthItem i, CancellationToken ct)
     {
+        Fix(i, "");
         Shell.RunOnUi(() => i.Measured = "检测中…");
         try
         {
@@ -240,23 +248,45 @@ public static class HealthCheckService
     private static async Task CheckPrivacyAsync(HealthItem i)
     {
         var rec = TweakCatalog.Recommended.Where(t => t.IsSupported).ToList();
-        var diff = await Task.Run(() => rec.Count(t => { try { return t.ReadState() != t.RecommendedKey; } catch { return false; } }));
-        var st = diff == 0 ? CheckStatus.Good : diff > 5 ? CheckStatus.Bad : CheckStatus.Warn;
-        Set(i, $"推荐方案共 {rec.Count} 项，其中 {diff} 项与推荐不一致", st, Math.Min(10, diff));
+        var differs = await Task.Run(() => rec.Where(t => { try { return t.ReadState() != t.RecommendedKey; } catch { return false; } }).ToList());
+        // v1.11.0：被系统锁定的项（改过但被拒绝）不扣分，单独列出
+        var locked = differs.Where(t => LockedSettings.IsLocked("tweak:" + t.Id)).ToList();
+        var diff = differs.Count - locked.Count;
+        var lockText = locked.Count > 0 ? $"；另有 {locked.Count} 项{LockedSettings.ShortText}（不扣分）：{string.Join("、", locked.Select(t => t.Title))}" : "";
+        var st = diff == 0 ? (locked.Count > 0 ? CheckStatus.Locked : CheckStatus.Good) : diff > 5 ? CheckStatus.Bad : CheckStatus.Warn;
+        Set(i, $"推荐方案共 {rec.Count} 项，其中 {diff} 项与推荐不一致" + lockText, st, Math.Min(10, diff));
         if (diff > 0) Fix(i, "查看并应用推荐方案", nav: () => _ = Shell.ApplyRecommendedAsync());
     }
 
     private static async Task CheckAdsAsync(HealthItem i)
     {
         var notBlocked = await Task.Run(() => AdBlockService.Items.Where(a => !a.IsBlocked).ToList());
-        var st = notBlocked.Count == 0 ? CheckStatus.Good : CheckStatus.Warn;
-        Set(i, $"共 {AdBlockService.Items.Count} 项，未拦截 {notBlocked.Count} 项", st, Math.Min(8, notBlocked.Count));
-        if (notBlocked.Count > 0)
-            Fix(i, "全部拦截（可撤销）", async () =>
+        // v1.11.0：被系统锁定的子项不扣分、逐条标注；能改的照改
+        var locked = notBlocked.Where(a => a.IsLocked).ToList();
+        var fixable = notBlocked.Except(locked).ToList();
+        var sb = new System.Text.StringBuilder($"共 {AdBlockService.Items.Count} 项，未拦截 {fixable.Count} 项");
+        if (locked.Count > 0) sb.Append($"，{locked.Count} 项{LockedSettings.ShortText}（不扣分）");
+        foreach (var a in fixable) sb.Append("\n· ").Append(a.Title);
+        foreach (var a in locked) sb.Append("\n· [系统已锁定] ").Append(a.Title).Append("（请在系统设置中手动关闭）");
+        var st = fixable.Count > 0 ? CheckStatus.Warn : locked.Count > 0 ? CheckStatus.Locked : CheckStatus.Good;
+        Set(i, sb.ToString(), st, Math.Min(8, fixable.Count));
+        Shell.RunOnUi(() => i.RecheckAfterFix = true);
+        if (fixable.Count > 0)
+            Fix(i, $"拦截 {fixable.Count} 项（可撤销）", async () =>
             {
-                await AdBlockService.SetBlockedAsync(notBlocked, true);
-                return $"已拦截 {notBlocked.Count} 项";
+                var r = await AdBlockService.SetBlockedEachAsync(fixable, true);
+                if (r.Done.Count == 0 && r.Locked.Count > 0) throw new TweakBlockedException(LockedSettings.Explain, r.Locked[0].SettingsUri);
+                if (r.Done.Count == 0 && r.Failed.Count > 0) throw new FriendlyException(r.Failed[0].Error);
+                var msg = $"已拦截 {r.Done.Count} 项";
+                if (r.Locked.Count > 0) msg += $"；{r.Locked.Count} 项被系统锁定，已标注（不扣分）";
+                if (r.Failed.Count > 0) msg += $"；{r.Failed.Count} 项失败：{r.Failed[0].Error}";
+                return msg;
             });
+        else if (locked.Count > 0)
+        {
+            var uri = locked[0].SettingsUri;
+            Fix(i, "打开系统设置", nav: () => ProcessRunner.ShellOpen(uri));
+        }
     }
 
     private static async Task CheckUpdatesAsync(HealthItem i)

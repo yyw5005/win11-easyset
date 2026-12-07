@@ -63,26 +63,29 @@ public static class WingetInstaller
     /// <summary>运行 winget --version 读取真实版本号；找不到或运行失败返回 null。</summary>
     public static async Task<string?> GetVersionAsync()
     {
-        var path = WingetService.FindWinget();
-        if (path == null) { _cachedVersion = null; return null; }
-        try
-        {
-            var r = await ProcessRunner.RunAsync(path, "--version", 30_000);
-            var v = r.StdOut.Trim();
-            _cachedVersion = r.Ok && v.Length > 0 && v.Length < 40 ? v : null;
-        }
-        catch { _cachedVersion = null; }
+        // v1.11.0：统一用 WingetLocator 的实测结果
+        var s = await WingetLocator.EnsureAsync();
+        _cachedVersion = s.Ready ? s.Version : null;
         return _cachedVersion;
     }
 
     public static string StatusText()
     {
-        if (WingetService.IsAvailable)
-        {
-            EnsureVersionProbe();
-            return _cachedVersion != null ? $"本机已安装 winget，版本 {_cachedVersion}" : "本机已安装 winget";
-        }
+        var s = WingetLocator.Current;
+        if (s.State == WingetState.Unknown) { EnsureVersionProbe(); return "正在检测 winget…"; }
+        if (s.Ready) return $"本机已安装 winget，版本 {s.Version}";
+        if (s.State is WingetState.NotRegistered or WingetState.Broken) return s.Title + "，可以「修复注册」";
         return IsSupported ? "本机未检测到 winget，可以安装" : $"系统版本号 {SystemActions.OsBuild} 低于 1809（17763），不支持";
+    }
+
+    /// <summary>把当前用户（以及登录桌面用户）的 WindowsApps 加入本进程 PATH，让刚注册的别名立即可用。</summary>
+    public static Task AddWindowsAppsToPathAsync()
+    {
+        var apps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WindowsApps");
+        var path = Environment.GetEnvironmentVariable("PATH") ?? "";
+        if (!path.Split(';').Any(p => p.Trim().TrimEnd('\\').Equals(apps, StringComparison.OrdinalIgnoreCase)))
+            Environment.SetEnvironmentVariable("PATH", path.TrimEnd(';') + ";" + apps);
+        return Task.CompletedTask;
     }
 
     // ───────────── 发布信息 ─────────────
@@ -345,23 +348,27 @@ public static class WingetInstaller
         return $"winget 安装完成，版本 {version}（来自微软官方 GitHub {rel.Tag}）。";
     }
 
-    /// <summary>重新检测 winget：把 WindowsApps 加入本进程 PATH，等待应用执行别名出现（最多约 20 秒），再读版本。</summary>
+    /// <summary>重新检测 winget：把 WindowsApps 加入本进程 PATH，等待应用执行别名出现（最多约 20 秒），每次都实测「winget --version」。</summary>
     public static async Task<string?> RedetectAsync(Action<string>? log, CancellationToken ct = default)
     {
-        var apps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WindowsApps");
-        var path = Environment.GetEnvironmentVariable("PATH") ?? "";
-        if (!path.Split(';').Any(p => p.Trim().TrimEnd('\\').Equals(apps, StringComparison.OrdinalIgnoreCase)))
-            Environment.SetEnvironmentVariable("PATH", path.TrimEnd(';') + ";" + apps);
+        await AddWindowsAppsToPathAsync();
+        WingetStatus st = WingetLocator.Current;
         for (var i = 0; i < 10; i++)
         {
             WingetService.ResetCache();
-            if (WingetService.FindWinget() != null) break;
+            st = await WingetLocator.DetectAsync();
+            if (st.Ready) break;
             await Task.Delay(2000, ct);
         }
-        var v = await GetVersionAsync();
-        log?.Invoke(v != null ? $"    已检测到 winget：{WingetService.FindWinget()}，版本 {v}" : "    暂未检测到可运行的 winget。");
-        WingetService.RaiseAvailabilityChanged();
-        return v;
+        // 只注册了预配包、当前用户没有注册：再按修复文档注册一次（v1.7.1 安装后仍提示「未检测到」的主要原因之一）
+        if (!st.Ready && st.State is WingetState.NotRegistered or WingetState.Broken)
+        {
+            log?.Invoke("    检测到应用安装程序没有为当前用户注册，正在修复注册…");
+            st = await WingetLocator.RepairRegistrationAsync(log);
+        }
+        _cachedVersion = st.Ready ? st.Version : null;
+        log?.Invoke(st.Ready ? $"    已检测到 winget：{st.Path}，版本 {st.Version}（实际运行验证）" : "    暂未检测到可运行的 winget：" + st.Detail);
+        return _cachedVersion;
     }
 
     // ───────────── 撤销 ─────────────
@@ -382,7 +389,7 @@ public static class WingetInstaller
             Logger.Info("撤销 winget 安装：" + text);
             WingetService.ResetCache();
             _cachedVersion = null;
-            WingetService.RaiseAvailabilityChanged();
+            _ = WingetLocator.DetectAsync();
             if (text.Contains("ERR:")) throw new FriendlyException(Errors(text));
             if (!text.Contains("OK")) throw new FriendlyException("移除应用安装程序没有返回结果：" + ProcessRunner.Shorten(text));
         });

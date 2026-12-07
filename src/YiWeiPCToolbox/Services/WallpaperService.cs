@@ -68,7 +68,7 @@ public sealed record WallpaperCategory(string Key, string Title, string Hint);
 /// • 必应每日一图：https://www.bing.com/HPImageArchive.aspx（UHD 原图 3840×2160，含版权署名）。
 /// • Wallhaven：https://wallhaven.cc/api/v1/search（无需密钥；只请求「安全（SFW）」与「常规」分类，最低 3840×2160）。
 /// • Picsum：https://picsum.photos/v2/list（Unsplash 授权的摄影作品，含作者署名）。
-/// • Mac 风格：本机生成的原创渐变壁纸（不是苹果官方壁纸）。
+/// • 原创渐变（v1.11.0 前叫「Mac 风格」）：本机生成的原创渐变壁纸。苹果壁纸受版权保护，没有可合规使用的公开图源，所以不提供。
 /// </summary>
 public static class WallpaperService
 {
@@ -84,7 +84,7 @@ public static class WallpaperService
         new("abstract", "抽象", "Wallhaven · 抽象"),
         new("animals", "动物", "Wallhaven · 动物"),
         new("nature", "自然", "Wallhaven · 自然"),
-        new("mac", "Mac 风格", "本机生成的原创渐变壁纸，致敬 macOS 的柔和配色（非苹果官方壁纸）"),
+        new("mac", "原创渐变", "本程序在本机生成的原创渐变壁纸，不需要联网，可自由使用"),
         new("photo", "摄影精选", "Unsplash 摄影作品（经 Picsum 提供，原图 4K 以上）"),
         new("fav", "我的收藏", "收藏的壁纸"),
         new("history", "历史记录", "最近设置或下载过的壁纸"),
@@ -133,7 +133,7 @@ public static class WallpaperService
             case "bing":
                 return await Cached("bing", 1, async () => new WallpaperFetchResult(await FetchBingAsync(ct), false, "必应每日一图（" + BingHostUsed + "）"));
             case "mac":
-                return new(GeneratedList(), false, "本机生成");
+                return new(GeneratedList(), false, "本机生成（原创渐变）");
             case "local":
                 return new(await Task.Run(LocalList, ct), false, "本机 C:\\Windows\\Web");
             case "spotlight":
@@ -558,7 +558,7 @@ public static class WallpaperService
             WallpaperSource.Wallhaven => "Wallhaven_" + r.Key[3..],
             WallpaperSource.Picsum => "Unsplash_" + r.Key[7..],
             WallpaperSource.Spotlight => "聚焦_" + SafeName(SpotlightName(r)),
-            _ => $"Mac风格_{GradientWallpaperGenerator.Palettes[r.Palette].Name}_{GradientWallpaperGenerator.Styles[r.Style]}_{r.Width}x{r.Height}",
+            _ => $"原创渐变_{GradientWallpaperGenerator.Palettes[r.Palette].Name}_{GradientWallpaperGenerator.Styles[r.Style]}_{r.Width}x{r.Height}",
         };
         var ext = r.Source == WallpaperSource.Generated ? ".png" : Path.GetExtension(new Uri(r.FullUrl).AbsolutePath) is { Length: > 1 and < 6 } x && r.Source == WallpaperSource.Wallhaven ? x : ".jpg";
         var file = Path.Combine(DownloadDir, name + ext);

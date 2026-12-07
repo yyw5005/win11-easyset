@@ -97,7 +97,6 @@ public sealed class HealthCheckPage : ToolPage, IHighlightable
         var ded = Text("", Fs.Body, true);
         ded.HorizontalAlignment = HorizontalAlignment.Right;
         ded.VerticalAlignment = VerticalAlignment.Center;
-        ded.SetBinding(TextBlock.TextProperty, new Binding(nameof(HealthItem.DeductionText)) { Source = i });
         System.Windows.Controls.Grid.SetColumn(ded, 2);
         g.Children.Add(ded);
 
@@ -109,8 +108,9 @@ public sealed class HealthCheckPage : ToolPage, IHighlightable
         void Sync()
         {
             mark.SetState(!i.IsDone ? (_running ? StepState.Running : StepState.Waiting)
-                : i.Status switch { CheckStatus.Good => StepState.Done, CheckStatus.Warn => StepState.Warn, CheckStatus.Bad => StepState.Fail, _ => StepState.Unknown });
+                : i.Status switch { CheckStatus.Good => StepState.Done, CheckStatus.Warn => StepState.Warn, CheckStatus.Bad => StepState.Fail, CheckStatus.Locked => StepState.Done, _ => StepState.Unknown });
             pill.Tone = i.Status switch { CheckStatus.Good => PillTone.Success, CheckStatus.Warn => PillTone.Caution, CheckStatus.Bad => PillTone.Critical, _ => PillTone.Neutral };
+            ded.Text = i.Status == CheckStatus.Locked ? "不扣分（锁定）" : i.DeductionText;
             fix.Content = i.FixText;
             fix.Appearance = i.CanAutoFix ? ControlAppearance.Primary : ControlAppearance.Secondary;
             fix.Visibility = string.IsNullOrEmpty(i.FixText) ? Visibility.Collapsed : Visibility.Visible;
@@ -186,17 +186,60 @@ public sealed class HealthCheckPage : ToolPage, IHighlightable
         btn.Content = "正在修复…";
         try
         {
-            var msg = await i.AutoFix();
-            MarkFixed(i, msg);
+            var msg = await ApplyFixAsync(i);
             Shell.Toast.Success(i.Title, msg);
         }
         catch (Exception e)
         {
-            btn.Content = "重试";
-            i.Measured = "修复失败：" + e.Message;
-            Shell.Toast.Error(i.Title, "修复失败：" + e.Message);
+            // 失败：原因写在该项下面（不弹大红框）；按钮变「重试」，几秒的小提示
+            ShowFixFailure(i, e);
+            Shell.Toast.Show(i.Title, LockedSettings.IsLockError(e) ? LockedSettings.ShortText : "修复失败，原因已写在该项下面", InfoBarSeverity.Warning, durationMs: 4000);
         }
         finally { btn.IsEnabled = true; if (btn.Content as string == "正在修复…") btn.Content = text; }
+    }
+
+    /// <summary>执行修复：需要按真实状态显示的项（部分子项可能被系统锁定）修复后重新检测，其余直接标为已修复。</summary>
+    private async Task<string> ApplyFixAsync(HealthItem i)
+    {
+        var msg = await i.AutoFix!();
+        if (i.RecheckAfterFix)
+        {
+            await HealthCheckService.RecheckAsync(i);
+            UpdateScore(live: false);
+            SaveScoreIfComplete();
+        }
+        else MarkFixed(i, msg);
+        return msg;
+    }
+
+    /// <summary>修复失败：系统锁定 → 「系统已锁定」状态（不扣分，给打开系统设置）；其他原因 → 保留原因，按钮变「重试」。</summary>
+    private void ShowFixFailure(HealthItem i, Exception e)
+    {
+        if (LockedSettings.IsLockError(e))
+        {
+            var uri = (e as TweakBlockedException)?.SettingsUri;
+            i.Measured = LockedSettings.ShortText + "。" + LockedSettings.Explain;
+            i.AutoFix = null;
+            i.CanAutoFix = false;
+            i.Navigate = uri != null ? () => ProcessRunner.ShellOpen(uri) : null;
+            i.FixText = uri != null ? "打开系统设置" : "";
+            i.Deduction = 0;
+            i.Status = CheckStatus.Locked;
+            UpdateScore(live: false);
+            SaveScoreIfComplete();
+            return;
+        }
+        i.Measured = "修复失败：" + e.Message;
+        if (!i.FixText.StartsWith("重试")) i.FixText = "重试：" + i.FixText;
+    }
+
+    private void SaveScoreIfComplete()
+    {
+        if (!_items.All(x => x.IsDone)) return;
+        AppSettings.Current.LastHealthScore = HealthCheckService.Score(_items);
+        AppSettings.Current.LastHealthTime = DateTime.Now;
+        AppSettings.Current.SaveSoon();
+        Shell.RaiseBadgesChanged();
     }
 
     /// <summary>
@@ -236,20 +279,21 @@ public sealed class HealthCheckPage : ToolPage, IHighlightable
             _sub.Text = $"正在修复第 {n}/{fixable.Count} 项：{f.Title}…";
             try
             {
-                var r = await f.AutoFix!();
-                MarkFixed(f, r);
+                await ApplyFixAsync(f);
                 ok++;
             }
             catch (Exception e)
             {
-                // 失败的项保留，写明原因（不再每项弹一个错误框打断）
-                f.Measured = "修复失败：" + e.Message;
+                // 失败的项保留，写明原因（不再每项弹一个错误框打断）；系统锁定的项改为锁定状态、不扣分
+                ShowFixFailure(f, e);
                 failed.Add(f.Title);
             }
         }
-        if (failed.Count == 0) Shell.Toast.Success("一键修复", $"已修复 {ok} 项，正在重新体检确认…");
-        else Shell.Toast.Warning("一键修复", $"已修复 {ok} 项；{failed.Count} 项失败（{string.Join("、", failed)}），原因写在各项下面。正在重新体检…");
-        await RunAsync();
+        // v1.11.0：不再整页重新体检（重新体检会把锁定项又变回「建议处理」，让人反复点）；修好的项已当场更新
+        _sub.Text = $"得分 {HealthCheckService.Score(_items)}";
+        UpdateScore(live: false);
+        if (failed.Count == 0) Shell.Toast.Success("一键修复", $"已修复 {ok} 项。");
+        else Shell.Toast.Warning("一键修复", $"已修复 {ok} 项；{failed.Count} 项未完成，原因写在各项下面。");
     }
 }
 
@@ -287,18 +331,35 @@ public sealed class AdBlockPage : ToolPage
         _ads.Children.Clear();
         foreach (var a in AdBlockService.Items)
         {
-            var t = new ToggleSwitch { IsChecked = a.IsBlocked, Content = a.IsBlocked ? "已拦截" : "显示中" };
+            var blocked = a.IsBlocked;
+            var t = new ToggleSwitch { IsChecked = blocked, Content = blocked ? "已拦截" : "显示中" };
             t.Click += async (_, _) =>
             {
                 if (_suppress) return;
                 try
                 {
-                    await AdBlockService.SetBlockedAsync(new[] { a }, t.IsChecked == true);
-                    Shell.Toast.Success(a.Title, t.IsChecked == true ? "已拦截，可在操作历史中撤销" : "已恢复默认");
+                    var r = await AdBlockService.SetBlockedEachAsync(new[] { a }, t.IsChecked == true);
+                    if (r.Locked.Count > 0) Shell.Toast.Info(a.Title, LockedSettings.ShortText + "，请在系统设置中手动关闭。", "打开系统设置", () => { ProcessRunner.ShellOpen(a.SettingsUri); return Task.CompletedTask; });
+                    else if (r.Failed.Count > 0) Shell.Toast.Warning(a.Title, r.Failed[0].Error);
+                    else Shell.Toast.Success(a.Title, t.IsChecked == true ? "已拦截，可在操作历史中撤销" : "已恢复默认");
                 }
                 catch (Exception e) { Shell.ShowError(a.Title, e); }
                 Refresh();
             };
+            // v1.11.0：被系统锁定的项（24H2 UCPD / 组策略）逐条标注，给打开系统设置的入口，不再让用户反复点开关
+            if (!blocked && a.IsLocked)
+            {
+                var open = Btn("打开系统设置", Glyphs.OpenInNewWindow, () => { ProcessRunner.ShellOpen(a.SettingsUri); return Task.CompletedTask; }, BtnKind.Subtle);
+                var retry = Btn("重试", Glyphs.Refresh, async () =>
+                {
+                    var r = await AdBlockService.SetBlockedEachAsync(new[] { a }, true);
+                    if (r.Done.Count > 0) Shell.Toast.Success(a.Title, "已拦截");
+                    else Shell.Toast.Info(a.Title, "仍被系统锁定。");
+                    Refresh();
+                }, BtnKind.Subtle);
+                _ads.Children.Add(SettingRow(Glyphs.Lock, a.Title, LockedSettings.ShortText + "：" + a.Description, Row(open, retry)));
+                continue;
+            }
             _ads.Children.Add(SettingRow(Glyphs.Hide, a.Title, a.Description, t));
         }
 
@@ -332,8 +393,12 @@ public sealed class AdBlockPage : ToolPage
         if (items.Count == 0) { Shell.Toast.Info("弹窗与广告", "当前已经是这个状态了。"); return; }
         if (!await Shell.Dialogs.ConfirmAsync(block ? "全部拦截" : "全部恢复默认",
                 (block ? "将关闭以下项目：\n" : "将恢复以下项目为 Windows 默认（显示）：\n") + string.Join("\n", items.Select(i => "• " + i.Title)), "确定")) return;
-        await AdBlockService.SetBlockedAsync(items, block);
-        Shell.Toast.Success("弹窗与广告", $"已处理 {items.Count} 项，可在操作历史中撤销。部分项目需要重新登录或重启资源管理器后生效。");
+        var r = await AdBlockService.SetBlockedEachAsync(items, block);
+        var msg = $"已处理 {r.Done.Count} 项，可在操作历史中撤销。";
+        if (r.Locked.Count > 0) msg += $"{r.Locked.Count} 项{LockedSettings.ShortText}（已标注）。";
+        if (r.Failed.Count > 0) msg += $"{r.Failed.Count} 项失败：{r.Failed[0].Error}";
+        if (r.Locked.Count + r.Failed.Count == 0) Shell.Toast.Success("弹窗与广告", msg);
+        else Shell.Toast.Info("弹窗与广告", msg);
         Refresh();
     }
 }

@@ -29,7 +29,11 @@ public sealed class DriverPage : ToolPage
     /// <summary>本次运行里已修复但要重启才生效的设备：不再算作问题，显示「已修复，重启后生效」。</summary>
     private static readonly HashSet<string> RebootPending = new(StringComparer.OrdinalIgnoreCase);
     private readonly StackPanel _problemList = new();
-    private readonly TextBlock _badgeExplain = Caption("");
+    private FrameworkElement? _problemStatCard;
+    private readonly StackPanel _ignoredHost = new() { Margin = new Thickness(0, 4, 0, 8) };
+
+    /// <summary>被用户忽略的设备（不计入角标与问题数，可恢复）。</summary>
+    private static bool IsIgnored(ProblemDevice p) => AppSettings.Current.IgnoredDevices.Contains(p.DeviceId, StringComparer.OrdinalIgnoreCase);
     private string _filter = "";
     private bool _onlyProblem;
     private int _showLimit = 150;
@@ -41,9 +45,12 @@ public sealed class DriverPage : ToolPage
             Btn("设备管理器", Glyphs.OpenInNewWindow, () => ProcessRunner.ShellOpen("devmgmt.msc"))))
     {
         Header.Accent = Palette.Gradient(Palette.Driver);
+        // v1.11.0：执行日志默认折叠；失败原因只写在设备卡片上，日志标题栏不再重复整句
+        _console.CollapsibleLog = true;
+        _console.CompactEnd = true;
         Add(Cols(4,
             Stat("已安装驱动", out _stInstalled, out _stInstalledSub, Glyphs.Devices),
-            Stat("问题设备", out _stProblem, out _stProblemSub, Glyphs.Warning),
+            (_problemStatCard = Stat("问题设备", out _stProblem, out _stProblemSub, Glyphs.Warning)),
             Stat("可用驱动更新", out _stUpdates, out _stUpdatesSub, Glyphs.Download),
             Stat("上次检查更新", out _stChecked, out _stCheckedSub, Glyphs.Clock)));
         var s = AppSettings.Current;
@@ -51,8 +58,7 @@ public sealed class DriverPage : ToolPage
         _stUpdatesSub.Text = s.DriverUpdateCount >= 0 ? "上次检查的结果" : "点击「检查驱动更新」";
         _stChecked.Text = s.DriverLastChecked?.ToString("MM-dd HH:mm") ?? "从未";
         _stCheckedSub.Text = "数据来自 Windows 更新";
-        _badgeExplain.Margin = new Thickness(4, 4, 0, 0);
-        Add(_badgeExplain);
+        // v1.11.0：角标构成说明改为悬停提示（挂在「问题设备」统计卡上），不再占一整行
 
         // v1.10.0：问题设备每项都有对应的修复按钮；顶部「一键修复全部」按顺序处理，修好的项自动消失
         var head = new Grid { Margin = new Thickness(0, Sp.S5, 0, Sp.S2) };
@@ -69,6 +75,7 @@ public sealed class DriverPage : ToolPage
         head.Children.Add(headBtns);
         Add(head);
         Add(_problemHost);
+        Add(_ignoredHost);
 
         Add(_console);
         Add(Section("驱动更新（来自 Windows 更新）"));
@@ -127,7 +134,7 @@ public sealed class DriverPage : ToolPage
     }
 
     /// <summary>需要处理的问题（不含已禁用 / 未连接 / 已修复待重启）——和角标同一口径。</summary>
-    private IEnumerable<ProblemDevice> RealProblems => _problems.Where(p => !p.IsSoft && !RebootPending.Contains(p.DeviceId));
+    private IEnumerable<ProblemDevice> RealProblems => _problems.Where(p => !p.IsSoft && !RebootPending.Contains(p.DeviceId) && !IsIgnored(p));
 
     private void UpdateCounts()
     {
@@ -137,16 +144,15 @@ public sealed class DriverPage : ToolPage
         var soft = _problems.Count(p => p.IsSoft);
         _stProblemSub.Text = real == 0 ? (soft > 0 ? $"另有 {soft} 个已禁用 / 未连接" : "所有设备工作正常") : "需要处理";
         var upd = Math.Max(0, IssueCounts.DriverUpdates);
-        _badgeExplain.Text = IssueCounts.DriverBadge > 0
-            ? $"导航上的数字 {IssueCounts.DriverBadge} = 需要处理的问题设备 {real} 个 + 可安装的驱动更新 {upd} 个（已禁用、未连接的设备不计入）。"
-            : "";
-        _badgeExplain.Visibility = _badgeExplain.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (_problemStatCard != null)
+            _problemStatCard.ToolTip = $"导航角标 {IssueCounts.DriverBadge} = 问题设备 {real} + 驱动更新 {upd}（已禁用、未连接、已忽略的设备不计入）";
+        RenderIgnored();
     }
 
     private void RenderProblems()
     {
         _problemList.Children.Clear();
-        var ordered = _problems.OrderBy(p => RebootPending.Contains(p.DeviceId) ? 2 : p.IsSoft ? 1 : 0).ThenBy(p => p.Name).ToList();
+        var ordered = _problems.Where(p => !IsIgnored(p)).OrderBy(p => RebootPending.Contains(p.DeviceId) ? 2 : p.IsSoft ? 1 : 0).ThenBy(p => p.Name).ToList();
         foreach (var p in ordered) _problemList.Children.Add(ProblemCard(p));
         _problemHost.Content = _problemList;
         ShowProblemEmptyIfNeeded();
@@ -236,6 +242,7 @@ public sealed class DriverPage : ToolPage
         var older = DeviceRepairService.FindRollbackCandidate(p.CurrentInf, _store);
         if (older != null)
             MenuItem($"回滚驱动到 {older.VersionText}", Glyphs.Undo, () => _ = ConfirmRollback());
+        if (!p.IsSoft) MenuItem("忽略此设备（不计入问题数）", Glyphs.Hide, () => Ignore(p, card));
         MenuItem("打开设备属性", Glyphs.OpenInNewWindow, () => OpenDeviceProperties(p.DeviceId));
         MenuItem("复制硬件 ID", Glyphs.Copy, () =>
         {
@@ -306,13 +313,70 @@ public sealed class DriverPage : ToolPage
             _ = RescanLaterAsync();
             return;
         }
+        // v1.11.0：失败说明精简为一句原因 + 针对这类设备的具体建议（详细过程在折叠的日志里，不再重复两遍）；
+        // 提供「忽略此设备」，按钮变「重试」
         status.Visibility = Visibility.Visible;
         status.Foreground = new SolidColorBrush(Palette.Danger);
-        status.Text = "未能修复：" + r.Message + (p.IsSoft ? "" : "  可在「更多」里复制硬件 ID，到硬件厂商官网或微软更新目录搜索驱动。");
-        if (card.Child is Grid g && g.Children.OfType<StackPanel>().LastOrDefault() is { } actions &&
-            actions.Children.Count > 0 && actions.Children[0] is Wpf.Ui.Controls.Button primary && primary.Content is string txt && !txt.StartsWith("重试"))
-            primary.Content = "重试" + txt;
-        Shell.Toast.Error("设备修复", $"「{p.Name}」未能修复：{r.Message}");
+        var reason = r.Message;
+        var cut = reason.IndexOf("。", StringComparison.Ordinal);
+        if (cut > 0 && cut < reason.Length - 1) reason = reason[..cut];
+        status.Text = "未能修复：" + reason + "。";
+        if (!p.IsSoft && card.Child is Grid g0 && g0.Children.OfType<StackPanel>().FirstOrDefault() is { } mid0 && mid0.Children.OfType<TextBlock>().Count() >= 3)
+        {
+            var adv = DeviceAdvice.For(p);
+            var advice = mid0.Children.OfType<TextBlock>().ElementAt(mid0.Children.OfType<TextBlock>().Count() - 2);
+            advice.Text = "建议：" + adv.Text;
+        }
+        if (card.Child is Grid g && g.Children.OfType<StackPanel>().LastOrDefault() is { } actions)
+        {
+            if (actions.Children.Count > 0 && actions.Children[0] is Wpf.Ui.Controls.Button primary && primary.Content is string txt && !txt.StartsWith("重试"))
+                primary.Content = "重试" + txt;
+            if (!p.IsSoft && !actions.Children.OfType<Wpf.Ui.Controls.Button>().Any(b => b.Tag as string == "ignore"))
+            {
+                var adv = DeviceAdvice.For(p);
+                if (adv.Url != null)
+                {
+                    var site = Btn("厂商驱动页", Glyphs.OpenInNewWindow, () => { ProcessRunner.ShellOpen(adv.Url); return Task.CompletedTask; }, BtnKind.Subtle);
+                    site.Margin = new Thickness(8, 0, 0, 0);
+                    actions.Children.Insert(1, site);
+                }
+                var ign = Btn("忽略此设备", Glyphs.Hide, () => { Ignore(p, card); return Task.CompletedTask; }, BtnKind.Subtle);
+                ign.Tag = "ignore";
+                ign.Margin = new Thickness(8, 0, 8, 0);
+                ign.ToolTip = "不再计入问题数和导航角标；可在本页底部或「设置」里恢复";
+                actions.Children.Insert(1, ign);
+            }
+        }
+        Shell.Toast.Show("设备修复", $"「{p.Name}」未能修复，原因和建议写在设备卡片上。", Wpf.Ui.Controls.InfoBarSeverity.Warning, durationMs: 4000);
+    }
+
+    /// <summary>已忽略的设备：一行说明 + 「恢复」，恢复后重新计入。</summary>
+    private void RenderIgnored()
+    {
+        _ignoredHost.Children.Clear();
+        var ignored = _problems.Where(IsIgnored).ToList();
+        if (ignored.Count == 0) return;
+        var line = Row(Caption($"已忽略 {ignored.Count} 个设备（不计入问题数与角标）：{string.Join("、", ignored.Select(p => p.Name))}"),
+            Btn("全部恢复", Glyphs.Undo, () => { foreach (var p in ignored) Unignore(p); return Task.CompletedTask; }, BtnKind.Subtle));
+        ((FrameworkElement)line.Children[0]).VerticalAlignment = VerticalAlignment.Center;
+        ((FrameworkElement)line.Children[1]).Margin = new Thickness(8, 0, 0, 0);
+        _ignoredHost.Children.Add(line);
+    }
+
+    private void Ignore(ProblemDevice p, Border card)
+    {
+        if (!IsIgnored(p)) AppSettings.Current.IgnoredDevices.Add(p.DeviceId);
+        AppSettings.Current.Save();
+        RemoveAnimated(card, ShowProblemEmptyIfNeeded);
+        UpdateCounts();
+        Shell.Toast.Success("已忽略", $"「{p.Name}」不再计入问题数。", "撤销", () => { Unignore(p); return Task.CompletedTask; });
+    }
+
+    private void Unignore(ProblemDevice p)
+    {
+        AppSettings.Current.IgnoredDevices.RemoveAll(x => string.Equals(x, p.DeviceId, StringComparison.OrdinalIgnoreCase));
+        AppSettings.Current.Save();
+        RenderProblems();
     }
 
     private bool _rescanQueued;

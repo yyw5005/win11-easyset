@@ -148,7 +148,7 @@ public static class DriverUpdateService
             }
         }
         var ordered = drivers.OrderByDescending(d => d.HasProblem).ThenBy(d => d.ClassText).ThenBy(d => d.Device).ToList();
-        IssueCounts.SetDriverProblems(problems.Count(p => !p.IsSoft));
+        IssueCounts.SetDriverProblems(problems.Count(p => !p.IsSoft && !AppSettings.Current.IgnoredDevices.Contains(p.DeviceId, StringComparer.OrdinalIgnoreCase)));
         return (ordered, problems);
     }
 

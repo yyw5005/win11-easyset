@@ -16,11 +16,19 @@ public static class WingetInstallUi
             await Shell.Dialogs.AlertAsync("安装官方 winget", WingetInstaller.UnsupportedText);
             return null;
         }
-        if (WingetService.IsAvailable)
+        // v1.11.0：先实测检测；已安装但没注册 / 跑不起来时，先修复注册（比重新下载 300 MB 快得多）
+        var st = await WingetLocator.DetectAsync();
+        if (st.Ready)
         {
-            var v = await WingetInstaller.GetVersionAsync();
-            Shell.Toast.Info("安装官方 winget", v != null ? $"本机已经有 winget，版本 {v}，不需要安装。" : "本机已经能找到 winget，不需要安装。");
+            Shell.Toast.Info("安装官方 winget", $"本机已经有 winget，版本 {st.Version}，不需要安装。");
             return null;
+        }
+        if (st.State is WingetState.NotRegistered or WingetState.Broken)
+        {
+            console?.Begin("修复 winget 注册", canCancel: false);
+            var fixedSt = await WingetLocator.RepairRegistrationAsync(l => console?.Append(l));
+            console?.End(fixedSt.Ready, fixedSt.Ready ? $"已可用：{fixedSt.Version}" : "修复注册后仍不可用，继续重新安装");
+            if (fixedSt.Ready) { Shell.Toast.Success("winget", $"修复注册后已可以使用（{fixedSt.Version}）。"); return fixedSt.Version; }
         }
         if (_running) { Shell.Toast.Info("安装官方 winget", "正在安装中，请稍候…"); return null; }
 

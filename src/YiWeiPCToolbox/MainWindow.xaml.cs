@@ -86,6 +86,9 @@ public partial class MainWindow : FluentWindow
         StatusAdmin.Text = SystemActions.IsAdmin() ? "已以管理员身份运行" : "未以管理员身份运行（部分功能不可用）";
 
         BuildModuleBar();
+        // 模块按钮因窗口宽度变化、按压动效等改变位置后，角标跟着重新定位
+        ModuleBar.SizeChanged += (_, _) => PlaceModuleBadges();
+        ModuleBar.LayoutUpdated += (_, _) => PlaceModuleBadges();
         UpdateBadges();
         Shell.BadgesChanged += UpdateBadges;
         SoftwareUpdateService.CountChanged += UpdateBadges;
@@ -101,8 +104,11 @@ public partial class MainWindow : FluentWindow
         {
             try { AppIconService.SetDpiScale(VisualTreeHelper.GetDpi(this).DpiScaleX); } catch { }
             NavigateTo(typeof(DashboardPage), null);
-            if (!SystemActions.IsAdmin())
+            if (!SystemActions.IsAdmin() && !Smoke.Enabled)
                 Shell.Toast.Warning("未以管理员身份运行", "大部分系统设置需要管理员权限，请右键程序选择「以管理员身份运行」。");
+            Smoke.Write("READY", "主窗口已显示");
+            Smoke.StartCommands(OnSmokeCommand);
+            Smoke.StartWatchdog(Dispatcher);
         };
         DpiChanged += (_, e) => AppIconService.SetDpiScale(e.NewDpi.DpiScaleX);
         SizeChanged += (_, e) => ApplyResponsive(e.NewSize.Width);
@@ -142,16 +148,15 @@ public partial class MainWindow : FluentWindow
             };
             _moduleTiles[m.Key] = (tile, icon);
             var text = new TextBlock { Text = m.Title, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
-            // v1.9.1：角标放在图标方块外沿的右上角（中心落在圆角弧上），不压图标
-            var badge = new CountBadge(onBrand: true)
-            {
-                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, -6, -10, 0),
-            };
+            // v1.11.0：角标放在独立的覆盖层（ModuleBadgeLayer），定位到图标方块外沿右上角，完整显示数字；
+            // 以前放在按钮内容里，内容高度略超出时会被布局裁剪，只露出半个红点
+            var badge = new CountBadge(onBrand: true);
             _moduleBadges[m.Key] = badge;
+            ModuleBadgeLayer.Children.Add(badge);
+            badge.SizeChanged += (_, _) => PlaceModuleBadges();
+            badge.IsVisibleChanged += (_, _) => PlaceModuleBadges();
             var iconHost = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
             iconHost.Children.Add(tile);
-            iconHost.Children.Add(badge);
             var content = new StackPanel();
             content.Children.Add(iconHost);
             content.Children.Add(text);
@@ -162,9 +167,26 @@ public partial class MainWindow : FluentWindow
             };
             b.SetResourceReference(StyleProperty, "ModuleTabButton");
             System.Windows.Automation.AutomationProperties.SetName(b, m.Title);
+            System.Windows.Automation.AutomationProperties.SetAutomationId(b, "module_" + m.Key);
             b.Click += (_, _) => OpenModule(m);
             _moduleButtons[m.Key] = b;
             ModuleBar.Children.Add(b);
+        }
+    }
+
+    /// <summary>把每个模块角标放到对应图标方块的右上角外沿：角标左边缘压在方块右边内 8px，上边高出方块 7px。</summary>
+    private void PlaceModuleBadges()
+    {
+        foreach (var (key, badge) in _moduleBadges)
+        {
+            if (badge.Visibility != Visibility.Visible || !_moduleTiles.TryGetValue(key, out var t) || !t.Tile.IsLoaded) continue;
+            try
+            {
+                var p = t.Tile.TranslatePoint(new Point(t.Tile.ActualWidth, 0), ModuleBadgeLayer);
+                Canvas.SetLeft(badge, Math.Round(p.X - 8));
+                Canvas.SetTop(badge, Math.Round(p.Y - 7));
+            }
+            catch (InvalidOperationException) { }
         }
     }
 
@@ -208,7 +230,9 @@ public partial class MainWindow : FluentWindow
         BackBar.Visibility = showBack ? Visibility.Visible : Visibility.Collapsed;
         BackButton.Content = "返回" + module.Pages[0].Title;
 
+        var smokeWatch = System.Diagnostics.Stopwatch.StartNew();
         var page = GetPage(pageType);
+        if (Smoke.Enabled) Dispatcher.BeginInvoke(() => Smoke.PageShown(pageType.Name, smokeWatch.Elapsed), DispatcherPriority.ContextIdle);
         if (!ReferenceEquals(ContentFrame.Content, page))
         {
             // v1.10.0：切页时记住离开页面的滚动位置，回来时恢复（页面实例本来就缓存，搜索框 / 筛选也随之保留）
@@ -316,6 +340,7 @@ public partial class MainWindow : FluentWindow
             }
             b.SetResourceReference(StyleProperty, "SubNavButton");
             System.Windows.Automation.AutomationProperties.SetName(b, p.Title);
+            System.Windows.Automation.AutomationProperties.SetAutomationId(b, "subnav_" + p.Page.Name);
             var type = p.Page;
             b.Click += (_, _) => NavigateTo(type, null);
             _subNavButtons[type] = b;
@@ -385,6 +410,55 @@ public partial class MainWindow : FluentWindow
         MaxGlyph.Data = Geometry.Parse(max ? "M2.5,0.5 H9.5 V7.5 M0.5,2.5 H7.5 V9.5 H0.5 Z" : "M0.5,0.5 H9.5 V9.5 H0.5 Z");
         MaxButton.ToolTip = max ? "向下还原" : "最大化";
         System.Windows.Automation.AutomationProperties.SetName(MaxButton, max ? "向下还原" : "最大化");
+    }
+
+    // ───────────────────────── 冒烟测试命令（只读操作） ─────────────────────────
+
+    private void OnSmokeCommand(string verb, string arg)
+    {
+        switch (verb)
+        {
+            case "nav":
+                var t = typeof(MainWindow).Assembly.GetType("YiWeiPCToolbox.Views.Pages." + arg) ?? throw new ArgumentException("没有这个页面：" + arg);
+                NavigateTo(t, null);
+                Smoke.Write("NAV", arg);
+                break;
+            case "theme":
+                AppSettings.Current.Theme = arg;
+                App.ApplyTheme(arg);
+                ApplyBackdrop();
+                break;
+            case "effects":
+                AppSettings.Current.UiEffects = arg;
+                ApplyBackdrop();
+                Controls.Glass.GlassFx.Apply();
+                break;
+            case "search":
+                SearchBox.Focus();
+                SearchBox.Text = arg;
+                break;
+            case "searchclear":
+                SearchBox.Text = "";
+                break;
+            case "health":
+                NavigateTo(typeof(HealthCheckPage), "run");
+                break;
+            case "wallpaper":
+                NavigateTo(typeof(WallpaperPage), null);
+                if (CachedPage(typeof(WallpaperPage)) is WallpaperPage wp) _ = wp.SwitchForSmokeAsync(arg);
+                break;
+            case "scroll":
+                ContentScroller.ScrollToVerticalOffset(arg == "end" ? ContentScroller.ScrollableHeight : double.Parse(arg));
+                break;
+            case "size":
+                var wh = arg.Split('x');
+                WindowState = WindowState.Normal;
+                Width = double.Parse(wh[0]); Height = double.Parse(wh[1]);
+                break;
+            case "exit":
+                App.ExitApp();
+                break;
+        }
     }
 
     // ───────────────────────── 菜单与状态栏 ─────────────────────────

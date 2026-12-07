@@ -457,8 +457,10 @@ public abstract class ToolPage : Page
         {
             if (_loadedOnce) { await OnReshownAsync(); return; }
             _loadedOnce = true;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             try { await OnFirstShownAsync(); }
             catch (Exception e) { Shell.ShowError(title, e); }
+            YiWeiPCToolbox.Core.Smoke.PageLoaded(GetType().Name, sw.Elapsed);
         };
     }
 

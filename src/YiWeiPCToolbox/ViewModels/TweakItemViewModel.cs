@@ -48,7 +48,9 @@ public sealed partial class TweakItemViewModel : ObservableObject
 
     public bool IsModified => !IsLoading && Tweak.DefaultKey != null && State != Tweak.DefaultKey;
     public bool IsUnknown => !IsLoading && !Tweak.IsActionOnly && State == null;
-    public string StateText => IsUnknown ? "当前为自定义值" : IsModified ? "已修改" : "";
+    /// <summary>v1.11.0：写入曾被系统拒绝（UCPD / 组策略），卡片标注而不是每次报错。</summary>
+    public bool IsLocked => LockedSettings.IsLocked("tweak:" + Tweak.Id);
+    public string StateText => IsLocked && State != Tweak.RecommendedKey ? "系统已锁定" : IsUnknown ? "当前为自定义值" : IsModified ? "已修改" : "";
 
     partial void OnStateChanged(string? value)
     {
@@ -122,6 +124,8 @@ public sealed partial class TweakItemViewModel : ObservableObject
         {
             _suppress = false;
             IsLoading = false;
+            OnPropertyChanged(nameof(IsLocked));
+            OnPropertyChanged(nameof(StateText));
         }
     }
 

@@ -1071,13 +1071,11 @@ public static partial class SystemExtras
     /// <summary>WinGet（应用安装程序）修复：按微软文档重新注册 App Installer 包。</summary>
     public static async Task<string> RepairWingetAsync(Action<string>? log)
     {
-        log?.Invoke("> Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.DesktopAppInstaller_8wekyb3d8bbwe");
-        var r = await ProcessRunner.PowerShellAsync("try { Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.DesktopAppInstaller_8wekyb3d8bbwe -ErrorAction Stop; 'OK' } catch { 'ERR:' + $_.Exception.Message }", 300_000);
-        log?.Invoke(r.StdOut.Trim());
-        var v = await ProcessRunner.RunAsync("winget.exe", "--version", 30_000).ContinueWith(t => t.IsFaulted ? null : t.Result);
+        // v1.11.0：注册后用实际运行「winget --version」验证（WingetLocator），所有页面的提示同步刷新
+        var st = await WingetLocator.RepairRegistrationAsync(log);
         OneWay("WinGet 修复", "已重新注册应用安装程序");
-        if (v is { Ok: true }) return $"WinGet 可以使用了，版本 {v.StdOut.Trim()}。";
-        return r.StdOut.Contains("OK") ? "已重新注册应用安装程序，但 winget 命令仍不可用。" + WingetService.MissingHint : "重新注册失败：" + r.StdOut.Trim() + "。" + WingetService.MissingHint;
+        if (st.Ready) return $"WinGet 可以使用了，版本 {st.Version}。";
+        return "已重新注册应用安装程序，但 winget 命令仍不可用。" + WingetService.MissingHint;
     }
 
     // ── 受控文件夹访问（防勒索） ──

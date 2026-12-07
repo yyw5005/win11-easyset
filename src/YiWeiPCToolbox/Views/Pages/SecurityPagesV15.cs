@@ -198,17 +198,36 @@ public sealed class HijackCheckPage : ToolPage
                 var tone = f.Severity switch { "bad" => PillTone.Critical, "warn" => PillTone.Caution, _ => PillTone.Info };
                 var label = f.Severity switch { "bad" => "被篡改", "warn" => "需确认", _ => "提示" };
                 FrameworkElement? right = null;
+                Border? rowRef = null;
+                TextBlock? detailRef = null;
                 if (f.Fix != null)
                 {
                     var fix = f.Fix;
                     right = Btn(f.FixLabel ?? "修复", Glyphs.Repair, async () =>
                     {
                         if (!await Shell.Dialogs.ConfirmAsync(f.Title, f.Detail + "\n\n修改前会备份，可在「操作历史」撤销。", f.FixLabel ?? "修复")) return;
-                        var msg = await fix();
-                        Shell.Toast.Success(f.Title, msg);
+                        try
+                        {
+                            var msg = await fix();
+                            Shell.Toast.Success(f.Title, msg);
+                            // v1.11.0「修好就消失」：修复成功的项淡出移除
+                            if (rowRef != null) RemoveAnimated(rowRef, () =>
+                            {
+                                if (_list.Children.OfType<Border>().Any()) return;
+                                _list.Children.Add(new EmptyState { Glyph = Glyphs.Completed, Title = "都处理好了", Description = "可以再检测一次确认。" });
+                            });
+                        }
+                        catch (Exception ex)
+                        {
+                            // 失败的项保留并写明原因；系统锁定的项标注「系统已锁定」
+                            if (detailRef != null) detailRef.Text = (LockedSettings.IsLockError(ex) ? LockedSettings.ShortText + "。" : "修复失败：" + ex.Message + "。") + f.Detail;
+                            Shell.Toast.Show(f.Title, LockedSettings.IsLockError(ex) ? LockedSettings.ShortText : "修复失败，原因写在该项下面", Wpf.Ui.Controls.InfoBarSeverity.Warning, durationMs: 4000);
+                        }
                     }, primary: f.Severity == "bad");
                 }
-                var row = SettingRow(Glyphs.Shield, $"[{f.Category}] {f.Title}", f.Detail, Row(MakePill(label, tone), right ?? new TextBlock()));
+                var row = SettingRow(Glyphs.Shield, $"[{f.Category}] {f.Title}", f.Detail, Row(MakePill(label, tone), right ?? new TextBlock()), out var detail);
+                rowRef = row;
+                detailRef = detail;
                 _list.Children.Add(row);
                 Motion.Rise(row, i++ * 40);
             }

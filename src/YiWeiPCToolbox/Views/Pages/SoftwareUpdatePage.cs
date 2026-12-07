@@ -56,6 +56,7 @@ public sealed class SoftwareUpdatePage : ToolPage
         Add(SettingRow(Glyphs.Ringer, "启动时自动检查", "每次启动本程序后在后台检查一次，有更新时在导航栏显示数量，并在托盘弹出提示", startup));
         Add(_console);
         Add(Section("可用更新"));
+        Add(_wingetHint);
         Add(_updateHost);
         _updateHost.Content = new EmptyState { Glyph = Glyphs.Sync, Title = "还没有检查", Description = "点击「检查更新」，大约需要 10 秒到 1 分钟。" };
 
@@ -81,36 +82,35 @@ public sealed class SoftwareUpdatePage : ToolPage
             _stInstalled.Text = "无法读取";
             _installedHost.Content = new EmptyState { Glyph = Glyphs.Error, Title = "无法读取已安装软件", Description = e.Message };
         }
-        if (WingetService.IsAvailable && AppSettings.Current.SoftwareUpdateCount != 0) await CheckAsync(true);
-        else if (!WingetService.IsAvailable) ShowNoWinget();
+        // v1.11.0：没有 winget 也能检查（官网、官方 GitHub、Scoop、Chocolatey），只在上方提示可以安装 winget
+        var st = await WingetLocator.EnsureAsync();
+        if (!st.Ready) ShowNoWinget();
+        if (AppSettings.Current.SoftwareUpdateCount != 0) await CheckAsync(true);
     }
 
-    /// <summary>找不到 winget：说明原因；系统 ≥ 1809 时给「安装官方 winget」按钮（v1.7.1）。</summary>
+    private readonly ContentControl _wingetHint = Host();
+
+    /// <summary>v1.11.0：没有 winget 只是一条可关闭的提示（「不再提示」），不挡住检查结果。</summary>
     private void ShowNoWinget()
     {
-        var empty = new EmptyState { Glyph = Glyphs.Warning, Title = "未找到 winget", Description = "软件更新依赖 Windows 包管理器（winget）。" + WingetService.MissingHint };
-        if (!WingetInstaller.IsSupported) { _updateHost.Content = empty; return; }
-        var install = Btn("安装官方 winget", Glyphs.Download, async () => { await Views.WingetInstallUi.RunAsync(_console); }, primary: true);
-        var redetect = Btn("重新检测", Glyphs.Sync, async () =>
-        {
-            await WingetInstaller.RedetectAsync(null);
-            if (!WingetService.IsAvailable) Shell.Toast.Info("重新检测", "仍未检测到 winget。");
-        });
-        install.Margin = new Thickness(0, 0, 8, 0);
-        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, -32, 0, 32) };
-        row.Children.Add(install);
-        row.Children.Add(redetect);
-        _updateHost.Content = Stack(empty, row);
+        var st = WingetLocator.Current;
+        if (st.Ready || AppSettings.Current.WingetHintDismissed) { _wingetHint.Content = null; return; }
+        var broken = st.State is WingetState.NotRegistered or WingetState.Broken;
+        var bar = Info(broken ? st.Title : "可安装 winget 获得更多软件",
+            broken ? st.Detail : "没有 winget 时仍会检查软件官网、官方 GitHub、Scoop、Chocolatey 的新版本；装上 winget 可以检查本机全部软件。", InfoBarSeverity.Informational);
+        var row = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
+        if (broken) row.Children.Add(Btn("修复注册", Glyphs.Repair, async () => { await WingetLocator.RepairRegistrationAsync(_console.Append); }, BtnKind.Primary));
+        else if (WingetInstaller.IsSupported) row.Children.Add(Btn("安装官方 winget", Glyphs.Download, async () => { await Views.WingetInstallUi.RunAsync(_console); }, BtnKind.Primary));
+        row.Children.Add(Btn("重新检测", Glyphs.Sync, async () => { await WingetInstaller.RedetectAsync(null); ShowNoWinget(); }, BtnKind.Subtle));
+        row.Children.Add(Btn("不再提示", Glyphs.Hide, () => { AppSettings.Current.WingetHintDismissed = true; AppSettings.Current.Save(); _wingetHint.Content = null; return Task.CompletedTask; }, BtnKind.Subtle));
+        foreach (FrameworkElement b in row.Children) b.Margin = new Thickness(0, 0, 8, 4);
+        _wingetHint.Content = Stack(bar, row);
     }
 
     private async Task OnWingetAvailabilityChangedAsync()
     {
-        if (WingetService.IsAvailable)
-        {
-            _updateHost.Content = new EmptyState { Glyph = Glyphs.Accept, Title = "winget 已可用", Description = "正在检查软件更新…" };
-            await CheckAsync(true);
-        }
-        else ShowNoWinget();
+        ShowNoWinget();
+        if (WingetLocator.Current.Ready && _shown) await CheckAsync(true);
     }
 
     private async Task CheckAsync(bool quiet = false)

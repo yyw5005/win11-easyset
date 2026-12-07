@@ -15,7 +15,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
 
-    <Version>1.10.0</Version>
+    <Version>1.11.0</Version>
     <Product>一维PC工具箱</Product>
     <AssemblyTitle>一维PC工具箱</AssemblyTitle>
     <Company>yyw5005</Company>
@@ -65,6 +65,11 @@
   -->
   <ItemGroup>
     <Resource Include="Effects\*.ps" />
+  </ItemGroup>
+
+  <!-- v1.11.0 多下载源清单（本项目自己的数据，不含任何安装包）；程序启动后会从仓库 raw 地址刷新 -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\data\software-sources.json" LogicalName="YiWeiPCToolbox.data.software-sources.json" Link="data\software-sources.json" />
   </ItemGroup>
 
 </Project>

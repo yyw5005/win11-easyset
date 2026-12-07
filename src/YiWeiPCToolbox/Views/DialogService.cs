@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using YiWeiPCToolbox.Controls;
+using YiWeiPCToolbox.Core;
 using YiWeiPCToolbox.Tweaks;
 using Wpf.Ui.Controls;
 using TextBlock = System.Windows.Controls.TextBlock;
@@ -55,6 +56,7 @@ public sealed class DialogService
 
     public async Task<bool> ConfirmAsync(string title, string message, string primary = "确定", string close = "取消", bool danger = false)
     {
+        if (Smoke.Enabled) { Smoke.Write("DIALOG", "确认（自动取消）：" + title); return false; } // 冒烟测试：一律取消，不做修改
         var dlg = Create();
         dlg.Title = title;
         dlg.Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 460, LineHeight = 22 };
@@ -67,6 +69,7 @@ public sealed class DialogService
 
     public async Task AlertAsync(string title, string message)
     {
+        if (Smoke.Enabled) { Smoke.Write("DIALOG", "提示：" + title); return; }
         var dlg = Create();
         dlg.Title = title;
         dlg.Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 460, LineHeight = 22 };
@@ -76,6 +79,7 @@ public sealed class DialogService
 
     public async Task<ContentDialogResult> ShowAsync(string title, object content, string primary, string close = "取消", string? secondary = null)
     {
+        if (Smoke.Enabled) { Smoke.Write("DIALOG", "对话框（自动关闭）：" + title); return ContentDialogResult.None; }
         var dlg = Create();
         dlg.Title = title;
         dlg.Content = content;
@@ -93,6 +97,7 @@ public sealed class DialogService
     /// </summary>
     public async Task<List<PendingChange>?> ShowDiffAsync(string title, string intro, List<PendingChange> changes)
     {
+        if (Smoke.Enabled) { Smoke.Write("DIALOG", "对比清单（自动取消）：" + title); return null; }
         if (changes.Count == 0)
         {
             await AlertAsync(title, "当前系统已经与方案一致，无需修改。");

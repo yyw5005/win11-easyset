@@ -119,6 +119,9 @@
             </StackPanel>
         </Border>
 
+        <!--  v1.11.0：软件下载来源、已忽略的设备、系统锁定项（代码生成）  -->
+        <StackPanel x:Name="V111Host" />
+
         <TextBlock Style="{StaticResource SectionTitle}" Text="检查更新" />
         <ui:CardControl>
             <ui:CardControl.Icon>

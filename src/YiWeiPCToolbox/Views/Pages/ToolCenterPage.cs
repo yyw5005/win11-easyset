@@ -362,7 +362,7 @@ internal static class ToolDialogs
 
     private static async Task InstallRuntimeAsync(QuickToolsService.RuntimeCheck c)
     {
-        if (!WingetService.IsAvailable) { Shell.Toast.Warning(c.Name, "没有检测到 winget，请点「官方下载」手动安装。"); return; }
+        if (!(await WingetLocator.EnsureAsync()).Ready) { Shell.Toast.Info(c.Name, "没有可用的 winget，请点「官方下载」手动安装，或先在工具中心「安装官方 winget」。"); return; }
         var item = new SoftwareItem { Id = c.WingetId!, Name = c.Name, Category = "系统必备" };
         Shell.Toast.Info(c.Name, "正在通过 winget 下载并安装，请稍候…");
         try

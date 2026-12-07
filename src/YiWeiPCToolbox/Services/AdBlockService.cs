@@ -11,7 +11,27 @@ public sealed record AdItem(string Id, string Title, string Description, AdValue
 {
     /// <summary>已拦截 = 所有值都等于关闭值。值不存在时 Windows 默认是开启状态。</summary>
     public bool IsBlocked => Values.All(v => RegistryHelper.GetDword(v.Path, v.Name) == v.Off);
+
+    /// <summary>v1.11.0：锁定状态的键（写入曾被系统拒绝）。</summary>
+    public string LockKey => "ad:" + Id;
+    public bool IsLocked => LockedSettings.IsLocked(LockKey);
+
+    /// <summary>对应的系统设置页（被系统锁定时引导用户手动关闭）。</summary>
+    public string SettingsUri => Id switch
+    {
+        "start_suggest" or "start_iris" => "ms-settings:personalization-start",
+        "lock_tips" => "ms-settings:lockscreen",
+        "tips" or "toast_suggest" or "welcome" or "scoobe" => "ms-settings:notifications",
+        "settings_suggest" or "ad_id" => "ms-settings:privacy-general",
+        "search_highlights" => "ms-settings:search-permissions",
+        "sync_ads" => "ms-settings:privacy-general",
+        "tailored" => "ms-settings:privacy-feedback",
+        _ => "ms-settings:privacy",
+    };
 }
+
+/// <summary>逐项拦截的结果：成功的、被系统锁定的、其他原因失败的。</summary>
+public sealed record AdBlockOutcome(List<AdItem> Done, List<AdItem> Locked, List<(AdItem Item, string Error)> Failed);
 
 public sealed record AppNotification(string Key, string DisplayName, bool Enabled);
 
@@ -71,6 +91,60 @@ public static class AdBlockService
             }
             SystemActions.BroadcastSettingChange();
         }));
+    }
+
+    /// <summary>
+    /// v1.11.0：逐项拦截 / 恢复。被系统拒绝的项（24H2 UCPD、受保护键、组策略）记为「系统已锁定」，其余照常修改；
+    /// 只有真正改成功的项写进同一条操作历史（快照只含这些项，撤销不会去碰锁定的键）。
+    /// </summary>
+    public static async Task<AdBlockOutcome> SetBlockedEachAsync(IReadOnlyList<AdItem> items, bool block)
+    {
+        var done = new List<AdItem>();
+        var locked = new List<AdItem>();
+        var failed = new List<(AdItem, string)>();
+        if (items.Count == 0) return new(done, locked, failed);
+        // 先快照全部，逐项写；写完后只保留成功项的快照
+        var all = items.SelectMany(i => i.Values).GroupBy(v => v.Path).Select(g => RegTarget.Values(g.Key, g.Select(v => v.Name).ToArray())).ToList();
+        var snapshot = await Task.Run(() => RegSnapshot.Capture(all));
+        await Task.Run(() =>
+        {
+            foreach (var item in items)
+            {
+                try
+                {
+                    foreach (var v in item.Values)
+                    {
+                        if (block) RegistryHelper.SetValue(v.Path, v.Name, v.Off, RegKind.DWord);
+                        else RegistryHelper.DeleteValue(v.Path, v.Name);
+                    }
+                    done.Add(item);
+                }
+                catch (Exception e) when (LockedSettings.IsLockError(e)) { locked.Add(item); }
+                catch (Exception e) { failed.Add((item, e.Message)); }
+            }
+            if (done.Count > 0) SystemActions.BroadcastSettingChange();
+        });
+        foreach (var l in locked) LockedSettings.Mark(l.LockKey);
+        foreach (var d in done) LockedSettings.Clear(d.LockKey);
+        if (done.Count > 0)
+        {
+            var keep = done.SelectMany(i => i.Values).Select(v => v.Path.ToUpperInvariant()).ToHashSet();
+            var names = done.SelectMany(i => i.Values).Select(v => (v.Path.ToUpperInvariant(), v.Name.ToUpperInvariant())).ToHashSet();
+            snapshot.Keys.RemoveAll(k => !keep.Contains(k.Path.ToUpperInvariant()));
+            foreach (var k in snapshot.Keys.Where(k => k.CapturedNames != null))
+            {
+                k.CapturedNames = k.CapturedNames!.Where(n => names.Contains((k.Path.ToUpperInvariant(), n.ToUpperInvariant()))).ToList();
+                k.Values.RemoveAll(v => !names.Contains((k.Path.ToUpperInvariant(), v.Name.ToUpperInvariant())));
+            }
+            var title = done.Count == 1 ? done[0].Title : $"广告与推荐（{done.Count} 项）";
+            var file = TweakEngine.WriteBackup(snapshot, "registry", $"一维PC工具箱 自动备份\n{title}\n时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+            HistoryService.Add(new HistoryEntry
+            {
+                Kind = "registry", Title = title, FromLabel = block ? "显示" : "拦截", ToLabel = block ? "拦截" : "显示",
+                Snapshot = snapshot, BackupFile = file,
+            });
+        }
+        return new(done, locked, failed);
     }
 
     // ───────────── 应用通知 ─────────────

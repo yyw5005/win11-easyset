@@ -76,6 +76,20 @@ public sealed class AppSettings
     /// <summary>v1.8.0：上次提示「程序意外退出」的时间（只提示比它新的崩溃记录）。</summary>
     public DateTime? LastCrashNotified { get; set; }
 
+    // v1.11.0
+    /// <summary>驱动页「忽略此设备」的设备实例 ID：不计入角标与问题数，可在设置或驱动页恢复。</summary>
+    public List<string> IgnoredDevices { get; set; } = new();
+    /// <summary>被系统锁定（写入被拒绝）的设置项键：体检不扣分、界面标注「系统已锁定」。键形如 ad:search_highlights / tweak:xxx / reg:路径|值名。</summary>
+    public List<string> LockedItems { get; set; } = new();
+    /// <summary>「可安装 winget 获得更多软件」提示条点了「不再提示」。</summary>
+    public bool WingetHintDismissed { get; set; }
+    /// <summary>软件下载来源的顺序（越靠前越优先）：winget / official / github / scoop / choco。</summary>
+    public List<string> SourceOrder { get; set; } = new() { "winget", "official", "github", "scoop", "choco" };
+    /// <summary>被用户禁用的下载来源。</summary>
+    public List<string> DisabledSources { get; set; } = new();
+    /// <summary>GitHub 发布文件可走公开镜像加速（校验仍以 GitHub 官方摘要 / 签名为准）。</summary>
+    public bool UseGithubMirror { get; set; }
+
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     private static AppSettings? _current;
     public static AppSettings Current => _current ??= Load();

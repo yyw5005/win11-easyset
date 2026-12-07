@@ -157,7 +157,7 @@ public static class ExtraUpdateSources
     }
 
     /// <summary>读 github.com/{repo}/releases/latest 的跳转地址里的标签名（不调用 API，不受每小时 60 次限制）。</summary>
-    private static async Task<string?> LatestTagAsync(string repo, CancellationToken ct)
+    public static async Task<string?> LatestTagAsync(string repo, CancellationToken ct)
     {
         using var req = new HttpRequestMessage(HttpMethod.Head, $"https://github.com/{repo}/releases/latest");
         using var resp = await Http.SendAsync(req, ct);

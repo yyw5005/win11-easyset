@@ -38,6 +38,8 @@ public sealed partial class SoftwareUpdateItem : ObservableObject
         "scoop" => "Scoop",
         "choco" => "Chocolatey",
         "github" => "官方 GitHub 发布",
+        "multi:official" => "软件官网（可直接更新）",
+        "multi:github" => "官方 GitHub（可直接更新）",
         "" => "来源未知",
         _ => Source,
     };
@@ -58,13 +60,20 @@ public static class SoftwareUpdateService
 
     public static async Task<List<SoftwareUpdateItem>> CheckAsync(Action<string>? stage = null, CancellationToken ct = default)
     {
-        if (!WingetService.IsAvailable)
-            throw new FriendlyException("未找到 winget（Windows 包管理器）。请在「装机必备」页面按提示安装「应用安装程序」后再试。");
-
+        // v1.11.0：没有 winget 不再报错——跳过 winget 部分，其余来源（官网、官方 GitHub、Scoop、Chocolatey）照常检查
+        var wingetOk = (await WingetLocator.EnsureAsync()).Ready;
         List<SoftwareUpdateItem>? list = null;
-        stage?.Invoke("正在通过 winget 检查可用更新…");
-        try { list = await TryModuleAsync(ct); }
-        catch (Exception e) { Logger.Warn("Microsoft.WinGet.Client 模块不可用，改用命令行解析：" + e.Message); }
+        if (wingetOk)
+        {
+            stage?.Invoke("正在通过 winget 检查可用更新…");
+            try { list = await TryModuleAsync(ct); }
+            catch (Exception e) { Logger.Warn("Microsoft.WinGet.Client 模块不可用，改用命令行解析：" + e.Message); }
+        }
+        else
+        {
+            stage?.Invoke("没有可用的 winget，跳过 winget 来源，检查其它来源…");
+            list = new();
+        }
 
         if (list == null)
         {
@@ -88,6 +97,12 @@ public static class SoftwareUpdateService
         catch (Exception e) { Logger.Warn("Scoop 检查失败：" + e.Message); }
         try { stage?.Invoke("正在检查 Chocolatey…"); list.AddRange(await ExtraUpdateSources.ChocoAsync(ct)); }
         catch (Exception e) { Logger.Warn("Chocolatey 检查失败：" + e.Message); }
+        try
+        {
+            stage?.Invoke("正在对比软件官网与官方 GitHub 的最新版本…");
+            list.AddRange(await Sources.MultiSource.ManifestUpdatesAsync(list.Select(i => i.Name).Concat(list.Select(i => i.Id)).ToList(), ct));
+        }
+        catch (Exception e) { Logger.Warn("多来源版本检查失败：" + e.Message); }
         try
         {
             stage?.Invoke("正在对比官方版本源（GitHub Releases）…");
@@ -140,6 +155,14 @@ public static class SoftwareUpdateService
     public static async Task UpgradeAsync(SoftwareUpdateItem item, Action<string> progress, CancellationToken ct = default)
     {
         if (!item.CanUpgrade) throw new FriendlyException($"「{item.Name}」的软件 ID 无法完整读取，请使用 winget 命令行或软件自带的更新功能。");
+        // v1.11.0：官网 / 官方 GitHub 来源的更新走多来源安装（校验后覆盖安装新版本）
+        if (item.Source.StartsWith("multi:"))
+        {
+            var cat = WingetService.Catalog.FirstOrDefault(c => c.Id.Equals(item.Id, StringComparison.OrdinalIgnoreCase)) ?? throw new FriendlyException("目录里找不到这个软件。");
+            var via = await Sources.MultiSource.InstallAsync(cat, progress, ct, update: true);
+            HistoryService.Add(new HistoryEntry { Kind = "oneway", Title = $"更新软件：{item.Name}（来源：{via}）", FromLabel = item.InstalledVersion, ToLabel = item.AvailableVersion });
+            return;
+        }
         var winget = WingetService.FindWinget() ?? throw new FriendlyException("未找到 winget。");
         var args = $"upgrade --id {ProcessRunner.QuoteArg(item.Id)} -e --include-unknown --silent --accept-package-agreements --accept-source-agreements --disable-interactivity";
         if (item.Source is "winget" or "msstore") args += " --source " + item.Source;

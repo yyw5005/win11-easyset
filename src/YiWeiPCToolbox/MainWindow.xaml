@@ -244,6 +244,8 @@
                 <Grid Grid.Row="1" Margin="12,2,12,4" HorizontalAlignment="Center">
                     <Canvas x:Name="ModuleLensLayer" IsHitTestVisible="False" />
                     <StackPanel x:Name="ModuleBar" Orientation="Horizontal" />
+                    <!--  v1.11.0：角标单独一层（不放进按钮内容里，避免被按钮内容区的布局裁剪切掉一半）  -->
+                    <Canvas x:Name="ModuleBadgeLayer" IsHitTestVisible="False" ClipToBounds="False" />
                 </Grid>
             </Grid>
         </Border>
@@ -277,10 +279,14 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
+                <!--  v1.11.0：返回条改为固定页头（有底色与分隔线，内容在它下面滚动，不再像浮在卡片上）  -->
                 <Border
                     x:Name="BackBar"
                     Grid.Row="0"
-                    Padding="20,8,20,0"
+                    Padding="16,6,20,6"
+                    Background="{DynamicResource GlassSidebarFill}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="0,0,0,1"
                     Visibility="Collapsed">
                     <ui:Button
                         x:Name="BackButton"
@@ -337,7 +343,7 @@
             x:Name="ToastHost"
             Grid.Row="1"
             Grid.RowSpan="2"
-            Margin="0,0,0,48"
+            Margin="0,0,0,40"
             HorizontalAlignment="Center"
             VerticalAlignment="Bottom"
             Panel.ZIndex="100" />

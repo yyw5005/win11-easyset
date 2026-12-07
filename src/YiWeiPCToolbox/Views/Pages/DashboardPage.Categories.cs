@@ -149,7 +149,7 @@ public partial class DashboardPage
             s.DriverLastChecked is { } t2 ? $"上次检查驱动更新 {t2:MM-dd HH:mm}" : "查看问题设备、通过 Windows 更新获取驱动", typeof(DriverPage)));
         _statusGrid.Children.Add(StatusCard("壁纸", SymbolRegular.ImageMultiple24, Palette.Personal,
             s.WallpaperDailyBing ? "每日自动更换：已开启" : "精选 4K 壁纸",
-            "必应每日一图、风景、星空、Mac 风格…", typeof(WallpaperPage)));
+            "必应每日一图、风景、星空、原创渐变…", typeof(WallpaperPage)));
     }
 
     private static Border StatusCard(string title, SymbolRegular symbol, System.Windows.Media.Color color, string main, string sub, Type page)

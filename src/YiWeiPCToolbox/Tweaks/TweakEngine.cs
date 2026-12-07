@@ -41,9 +41,12 @@ public static class TweakEngine
                 try { await Task.Run(snapshot.Restore); } catch { }
             }
             Logger.Error($"应用失败：{tweak.Title} → {tweak.LabelOf(key)}：{e.Message}");
+            // v1.11.0：系统拒绝修改 → 记为「系统已锁定」（体检不扣分、卡片标注）
+            if (LockedSettings.IsLockError(e)) LockedSettings.Mark("tweak:" + tweak.Id);
             throw;
         }
 
+        LockedSettings.Clear("tweak:" + tweak.Id);
         HistoryService.Add(new HistoryEntry
         {
             Kind = "tweak",

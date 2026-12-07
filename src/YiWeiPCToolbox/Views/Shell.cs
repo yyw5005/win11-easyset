@@ -34,8 +34,10 @@ public static class Shell
         switch (e)
         {
             case TweakBlockedException b:
-                Toast.Warning(title, b.Message, b.SettingsUri != null ? "打开系统设置" : null,
-                    b.SettingsUri != null ? () => { ProcessRunner.ShellOpen(b.SettingsUri); return Task.CompletedTask; } : null);
+                // v1.11.0：系统拒绝修改统一显示为「系统已锁定」短提示（不再是大红错误），可直接打开系统设置
+                Toast.Show(title + "：" + LockedSettings.ShortText, "Windows 不允许第三方程序修改这一项，本工具不会强行绕过。", Wpf.Ui.Controls.InfoBarSeverity.Informational,
+                    b.SettingsUri != null ? "打开系统设置" : null,
+                    b.SettingsUri != null ? () => { ProcessRunner.ShellOpen(b.SettingsUri); return Task.CompletedTask; } : null, 5000);
                 Logger.Warn($"{title}：{b.Message}");
                 break;
             case FriendlyException f:
@@ -48,6 +50,7 @@ public static class Shell
                 break;
             default:
                 // 意料之外的错误：给出「导出问题报告」，方便用户反馈
+                Smoke.Exception(title, e);
                 Toast.Error(title, e.Message, "导出问题报告", ExportProblemReportAsync);
                 Logger.Error($"{title}：{e}");
                 break;
@@ -155,6 +158,7 @@ public static class Shell
         var batch = Guid.NewGuid().ToString("N");
         var ok = 0;
         var errors = new List<string>();
+        var locked = new List<string>();
         var effect = ApplyEffect.None;
         foreach (var c in selected)
         {
@@ -164,6 +168,7 @@ public static class Shell
                 ok++;
                 if (r != null && r.Effect > effect) effect = r.Effect;
             }
+            catch (Exception e) when (LockedSettings.IsLockError(e)) { locked.Add(c.Title); }
             catch (Exception e)
             {
                 errors.Add($"{c.Title}：{e.Message}");
@@ -171,6 +176,8 @@ public static class Shell
         }
 
         TweaksChanged?.Invoke();
+        if (locked.Count > 0)
+            Toast.Info(title, $"{locked.Count} 项{LockedSettings.ShortText}（已标注，体检不再扣分）：{string.Join("、", locked.Take(3))}{(locked.Count > 3 ? " 等" : "")}");
         if (errors.Count > 0)
             Toast.Warning(title, $"成功 {ok} 项，失败 {errors.Count} 项：\n{string.Join("\n", errors.Take(3))}{(errors.Count > 3 ? "\n…" : "")}");
         ToastWithEffect(title, $"已应用 {ok} 项修改，可在「操作历史」中一键撤销。", effect);

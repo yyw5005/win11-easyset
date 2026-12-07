@@ -19,7 +19,7 @@ public sealed partial class OperationConsole : Border
     private static readonly Regex PercentRx = new(@"(\d{1,3}(?:[.,]\d+)?)\s*%", RegexOptions.Compiled);
 
     private readonly TextBlock _title = new() { FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _status = new() { FontSize = 12, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _status = new() { FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly ProgressRing _ring = new() { Width = 16, Height = 16, IsIndeterminate = true, Margin = new Thickness(0, 0, 10, 0) };
     private readonly TextBlock _doneIcon = new() { FontSize = 16, Margin = new Thickness(0, 0, 10, 0), Visibility = Visibility.Collapsed };
     private readonly ProgressBar _bar = new() { Height = 3, Margin = new Thickness(0, 10, 0, 0), Minimum = 0, Maximum = 100, IsIndeterminate = true };
@@ -47,6 +47,24 @@ public sealed partial class OperationConsole : Border
     private DateTime _startedAt;
 
     public bool IsRunning { get; private set; }
+
+    /// <summary>v1.11.0：日志默认折叠（只显示标题与状态，点「展开日志」才显示详细输出）。</summary>
+    public bool CollapsibleLog
+    {
+        get => _collapsible;
+        set { _collapsible = value; _toggle.Visibility = value ? Visibility.Visible : Visibility.Collapsed; SetLogOpen(!value); }
+    }
+    private bool _collapsible;
+    private readonly Wpf.Ui.Controls.Button _toggle = new() { Content = "展开日志", Appearance = ControlAppearance.Transparent, Visibility = Visibility.Collapsed };
+
+    /// <summary>v1.11.0：结束时状态栏只写「完成 / 未完成 · 用时」，详细原因由调用方显示在对应卡片里（避免同一句话出现两遍）。</summary>
+    public bool CompactEnd { get; set; }
+
+    private void SetLogOpen(bool open)
+    {
+        _text.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        _toggle.Content = open ? "收起日志" : "展开日志";
+    }
 
     public static readonly DependencyProperty ConsoleHeightProperty = DependencyProperty.Register(
         nameof(ConsoleHeight), typeof(double), typeof(OperationConsole), new PropertyMetadata(240d, (d, e) => ((OperationConsole)d)._text.Height = (double)e.NewValue));
@@ -94,6 +112,8 @@ public sealed partial class OperationConsole : Border
         Grid.SetColumn(_status, 1);
         head.Children.Add(_status);
         var right = new StackPanel { Orientation = Orientation.Horizontal };
+        _toggle.Click += (_, _) => SetLogOpen(_text.Visibility != Visibility.Visible);
+        right.Children.Add(_toggle);
         right.Children.Add(copy);
         right.Children.Add(clear);
         right.Children.Add(_cancel);
@@ -181,7 +201,7 @@ public sealed partial class OperationConsole : Border
             _bar.Value = ok ? 100 : _bar.Value;
             _bar.Visibility = ok ? Visibility.Collapsed : Visibility.Visible;
             _cancel.Visibility = Visibility.Collapsed;
-            _status.Text = $"{message} · 用时 {Elapsed()}";
+            _status.Text = CompactEnd ? $"{(ok ? "已完成" : "未完成，原因见上方")} · 用时 {Elapsed()}" : $"{message} · 用时 {Elapsed()}";
         });
     }
 

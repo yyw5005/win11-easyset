@@ -15,6 +15,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        Smoke.Init(e.Args);
         AppInfo.ApplyAppUserModelId();
 
         // 全局异常兜底：任何未处理异常都只提示，不让程序崩溃
@@ -22,12 +23,14 @@ public partial class App : Application
         TaskScheduler.UnobservedTaskException += (_, args) =>
         {
             Logger.Error("后台任务异常：" + args.Exception.GetBaseException());
+            Smoke.Exception("后台任务", args.Exception.GetBaseException());
             args.SetObserved();
         };
         // v1.8.0：后台线程的未处理异常会直接结束进程，这里先把完整异常写进崩溃记录，并把任务栏交回系统，下次启动时提示导出问题报告
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
         {
             Logger.Error("未处理异常：" + (args.ExceptionObject as Exception)?.ToString());
+            if (args.ExceptionObject is Exception ux) Smoke.Exception("后台线程", ux);
             ProblemReport.WriteCrash(args.ExceptionObject as Exception, args.IsTerminating ? "后台线程（程序已退出）" : "后台线程");
             if (args.IsTerminating)
             {
@@ -77,16 +80,20 @@ public partial class App : Application
         SystemExtras.EnsureRegisteredV16();
         V16Services.EnsureRegistered();
         WingetInstaller.EnsureRegistered();
+        TranslucentTbService.EnsureRegistered();
         var window = new MainWindow();
         MainWindow = window;
         StartInTray = e.Args.Any(a => string.Equals(a, "--tray", StringComparison.OrdinalIgnoreCase));
-        if (AppSettings.Current.TaskbarMode != nameof(TaskbarMode.Default))
+        _ = WingetLocator.DetectAsync();
+        if (!Smoke.Enabled) _ = Services.Sources.SourceManifest.RefreshRemoteAsync();
+        if (!Smoke.Enabled && AppSettings.Current.TaskbarMode != nameof(TaskbarMode.Default))
         {
             try { TaskbarService.Start(); if (TaskbarService.IsRunning) TrayIcon.Show(); }
             catch (Exception ex) { Logger.Warn("启动任务栏效果失败：" + ex.Message); }
         }
         if (StartInTray) TrayIcon.Show();
         else window.Show();
+        if (Smoke.Enabled) return; // 冒烟测试：不做任何会改动系统或弹窗的启动任务
         _ = LegacyMigration.MigrateAutoStartAsync().ContinueWith(_ => TaskbarService.RepairAutoStartPathAsync(), TaskScheduler.FromCurrentSynchronizationContext());
         if (!StartInTray) _ = LegacyMigration.OfferExeRenameAsync();
         if (AppInfo.MigratedFromLegacy) Logger.Info($"已从旧数据目录 {AppInfo.LegacyDataDir} 复制备份、历史与设置到 {AppInfo.DataDir}");
@@ -186,6 +193,7 @@ public partial class App : Application
         while (RecentErrors.Count > 0 && now - RecentErrors.Peek() > TimeSpan.FromSeconds(10)) RecentErrors.Dequeue();
         RecentErrors.Enqueue(now);
         if (RecentErrors.Count == 1) ProblemReport.WriteCrash(e.Exception, "界面线程（已拦截，程序继续运行）");
+        Smoke.Exception("界面线程", e.Exception);
         if (RecentErrors.Count > 3)
         {
             Logger.Error(e.Exception.ToString());

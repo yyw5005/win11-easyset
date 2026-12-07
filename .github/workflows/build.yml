@@ -19,6 +19,10 @@ env:
 jobs:
   build:
     runs-on: windows-latest
+    outputs:
+      name: ${{ steps.pkg.outputs.name }}
+      sha: ${{ steps.pkg.outputs.sha }}
+      version: ${{ steps.ver.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -35,7 +39,7 @@ jobs:
           if ("${{ github.ref_type }}" -eq "tag") {
             $v = "${{ github.ref_name }}".TrimStart('v')
           } else {
-            $v = "1.10.0"
+            $v = "1.11.0"
           }
           # 仅保留 主.次.修订 用于程序集版本
           # 发布文件（v1.5.0 起）：只有一个 YiWeiPCToolbox-v{版本}.exe，SHA-256 由 GitHub 接口的 asset digest 提供，同时写进发布说明
@@ -80,6 +84,10 @@ jobs:
           if ($names -notcontains 'effects/glassrefraction.ps') { throw ("程序资源里没有 effects/glassrefraction.ps；现有：" + (($names | Where-Object { $_ -like 'effects/*' }) -join ', ')) }
           Write-Host "已嵌入 effects/glassrefraction.ps"
 
+      # v1.11.0：单元测试（多源下载校验、winget 检测、驱动问题代码、修复后计数、锁定项判定），不打进 exe
+      - name: Unit tests
+        run: dotnet test tests/UnitTests/UnitTests.csproj -c Release --logger "console;verbosity=normal"
+
       - name: Publish (single-file, self-contained)
         run: >
           dotnet publish ${{ env.PROJECT }} -c Release -r win-x64 --no-restore
@@ -114,24 +122,106 @@ jobs:
           path: ${{ steps.pkg.outputs.name }}
           if-no-files-found: error
 
-      - name: Release notes (this version only)
-        if: startsWith(github.ref, 'refs/tags/v')
+  # v1.11.0：冒烟测试——在 Windows 构建机上真实启动发布出的 exe（--smoke-test，不做系统修改），用 UI 自动化点遍所有页面并截图。
+  # 任何未处理异常、绑定错误、切页超过 5 秒、界面卡顿、控件超出窗口 / 按钮重叠都会让这一步失败，失败就不发布。
+  smoke:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Download exe
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.name }}
+          path: app
+
+      - name: Build smoke tester
+        run: dotnet build tests/SmokeTest/SmokeTest.csproj -c Release -o smoketool
+
+      - name: Run smoke test
+        id: smoke
         shell: pwsh
         run: |
-          $v = "${{ steps.ver.outputs.version }}"
+          $exe = Get-ChildItem app -Filter *.exe | Select-Object -First 1
+          Write-Host ("系统：" + (Get-CimInstance Win32_OperatingSystem).Caption + " " + [Environment]::OSVersion.Version)
+          & ./smoketool/YiWeiSmokeTest.exe $exe.FullName smoke-out
+          $code = $LASTEXITCODE
+          "code=$code" >> $env:GITHUB_OUTPUT
+          Write-Host "冒烟测试退出码：$code"
+          exit 0
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-${{ github.run_number }}
+          path: smoke-out
+          if-no-files-found: warn
+
+      - name: Push screenshots to smoke-shots branch（方便下载查看）
+        if: always()
+        shell: pwsh
+        run: |
+          if (-not (Test-Path smoke-out)) { exit 0 }
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          $tmp = Join-Path $env:RUNNER_TEMP "shots"
+          New-Item -ItemType Directory -Force $tmp | Out-Null
+          Copy-Item smoke-out/* $tmp -Recurse
+          git checkout --orphan smoke-shots-tmp
+          git rm -rf . -q
+          Get-ChildItem -Force | Where-Object { $_.Name -ne '.git' } | Remove-Item -Recurse -Force
+          New-Item -ItemType Directory -Force "run" | Out-Null
+          Copy-Item "$tmp/*" "run" -Recurse
+          "${{ github.sha }} run ${{ github.run_number }} code ${{ steps.smoke.outputs.code }}" | Set-Content run/RUN.txt
+          git add -A
+          git commit -q -m "smoke screenshots ${{ github.run_number }} (${{ github.sha }})"
+          git push -f origin HEAD:refs/heads/smoke-shots
+
+      - name: Fail if smoke test failed
+        if: steps.smoke.outputs.code != '0'
+        shell: pwsh
+        run: |
+          Get-Content smoke-out/report.md -Encoding UTF8 | Select-Object -First 80
+          throw "冒烟测试未通过，见 report.md"
+
+  release:
+    needs: [build, smoke]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download exe
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.name }}
+          path: .
+
+      - name: Release notes (this version only)
+        shell: pwsh
+        run: |
+          $v = "${{ needs.build.outputs.version }}"
           $text = Get-Content CHANGELOG.md -Raw -Encoding UTF8
           $m = [regex]::Match($text, "(?ms)^## v$([regex]::Escape($v))\b.*?(?=^## |\z)")
           $body = if ($m.Success) { $m.Value.Trim() } else { $text }
-          $body += "`n`n---`n**下载：** ``${{ steps.pkg.outputs.name }}``（只有这一个文件，下载后双击即可运行，首次运行会提示以管理员身份运行；可改名为「一维PC工具箱.exe」，程序也会提议帮你改名）。`n`nSHA-256：``${{ steps.pkg.outputs.sha }}``"
+          $body += "`n`n---`n**下载：** ``${{ needs.build.outputs.name }}``（只有这一个文件，下载后双击即可运行，首次运行会提示以管理员身份运行；可改名为「一维PC工具箱.exe」，程序也会提议帮你改名）。`n`nSHA-256：``${{ needs.build.outputs.sha }}``"
           Set-Content -Path release-notes.md -Value $body -Encoding UTF8
           Get-Content release-notes.md
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           name: 一维PC工具箱 ${{ github.ref_name }}
           body_path: release-notes.md
           draft: false
           prerelease: ${{ contains(github.ref_name, '-') }}
-          files: ${{ steps.pkg.outputs.name }}
+          files: ${{ needs.build.outputs.name }}

@@ -64,7 +64,7 @@ public static class TaskbarCompat
 
     /// <summary>当前系统用的是哪种方式。</summary>
     public static string MethodText => IsXamlTaskbar
-        ? "Windows 11 22H2 起任务栏由 XAML 绘制，本程序不注入资源管理器，无法更改它的背景；只能使用系统自带的「透明效果」。"
+        ? "Windows 11 22H2 起任务栏由 XAML 绘制，本程序自己的效果对它无效（本程序不注入资源管理器）。可以用下方的开源工具 TranslucentTB 实现透明，它由官方 GitHub 下载并校验。"
         : IsWin11
             ? "Windows 11 21H2：任务栏仍是传统窗口，使用窗口合成属性（SetWindowCompositionAttribute）设置效果，由后台线程保持。"
             : $"Windows 10：使用窗口合成属性（SetWindowCompositionAttribute）设置效果，由后台线程保持{(AcrylicSupported ? "" : "；本机版本低于 1803，没有亚克力，选亚克力时自动改用毛玻璃")}。";
@@ -76,7 +76,7 @@ public static class TaskbarCompat
         if (mode == TaskbarMode.Default) return true;
         if (IsXamlTaskbar)
         {
-            reason = "Windows 11 22H2 及以后不支持（任务栏由 XAML 绘制）";
+            reason = "新版任务栏不支持，请用下方 TranslucentTB";
             return false;
         }
         if (mode == TaskbarMode.Acrylic && !AcrylicSupported)

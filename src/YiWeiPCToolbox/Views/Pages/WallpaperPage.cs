@@ -104,7 +104,7 @@ public sealed class WallpaperPage : ToolPage
         _more.Visibility = Visibility.Collapsed;
         Add(_more);
         Add(Caption("版权说明：必应图片版权归各摄影师 / 图片社所有；Wallhaven 图片由用户上传，版权归原作者；摄影精选来自 Unsplash（Unsplash 许可）；" +
-                    "「Windows 自带」直接读取本机 C:\\Windows\\Web 文件夹里的系统壁纸（版权归微软，仅在本机使用）；「Mac 风格」为本程序原创生成，并非苹果公司的官方壁纸。本程序不内置、不转载任何受版权保护的图片，只在你使用时从来源网站获取。"));
+                    "「Windows 自带」直接读取本机 C:\\Windows\\Web 文件夹里的系统壁纸（版权归微软，仅在本机使用）；「原创渐变」为本程序在本机原创生成，可自由使用。本程序不内置、不转载任何受版权保护的图片，只在你使用时从来源网站获取。"));
     }
 
     private static SymbolRegular ChipSymbol(string key) => key switch
@@ -119,7 +119,7 @@ public sealed class WallpaperPage : ToolPage
         "abstract" => SymbolRegular.Shapes24,
         "animals" => SymbolRegular.AnimalPawPrint24,
         "nature" => SymbolRegular.LeafThree24,
-        "mac" => SymbolRegular.DesktopMac24,
+        "mac" => SymbolRegular.Color24,
         "photo" => SymbolRegular.Camera24,
         "fav" => SymbolRegular.Heart24,
         "history" => SymbolRegular.History24,
@@ -170,6 +170,9 @@ public sealed class WallpaperPage : ToolPage
         if (_scroller.ScrollableHeight - _scroller.VerticalOffset < 400) await LoadMoreAsync();
     }
 
+    /// <summary>冒烟测试用：切换分类（只读取列表与缩略图，不设壁纸）。</summary>
+    public Task SwitchForSmokeAsync(string key) => SwitchAsync(key);
+
     private async Task SwitchAsync(string key)
     {
         _category = key;
@@ -196,12 +199,14 @@ public sealed class WallpaperPage : ToolPage
 
     private async Task LoadPageAsync(CancellationToken ct)
     {
+        // v1.11.0：记下发起请求时的分类，结果回来时分类已经切走就丢弃（防止上一个分类的图片显示在新分类下）
+        var requested = _category;
         _loading = true;
         if (_grid.Children.Count == 0) _status.Content = Stack(Skeleton.CardList(2, 120), Caption(_category is "local" or "mac" or "fav" or "history" ? "正在读取…" : "正在连接壁纸来源…（国外来源最多等待 6 秒，连不上会自动换成国内可访问的备用来源）"));
         try
         {
-            var r = await WallpaperService.FetchAsync(_category, _page, ct);
-            if (ct.IsCancellationRequested) return;
+            var r = await WallpaperService.FetchAsync(requested, _page, ct);
+            if (ct.IsCancellationRequested || requested != _category) return;
             var items = r.Items;
             _hasMore = r.HasMore;
             _status.Content = null;

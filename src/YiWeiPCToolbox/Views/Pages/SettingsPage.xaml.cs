@@ -5,6 +5,7 @@ using YiWeiPCToolbox.Controls.Glass;
 using YiWeiPCToolbox.Core;
 using YiWeiPCToolbox.Services;
 using YiWeiPCToolbox.Tweaks;
+using YiWeiPCToolbox.Views;
 
 namespace YiWeiPCToolbox.Views.Pages;
 
@@ -30,6 +31,7 @@ public partial class SettingsPage : Page
         EffectsHost.Content = effects;
         UpdateEffectsStatus();
         GlassFx.Changed += UpdateEffectsStatus;
+        BuildV111Settings();
         Unloaded += (_, _) => GlassFx.Changed -= UpdateEffectsStatus;
         Loaded += (_, _) => { GlassFx.Changed -= UpdateEffectsStatus; GlassFx.Changed += UpdateEffectsStatus; UpdateEffectsStatus(); };
         VersionText.Text = $"当前版本 {AppInfo.VersionText}";
@@ -223,4 +225,79 @@ public partial class SettingsPage : Page
     private void OnOpenDataDir(object sender, RoutedEventArgs e) => ProcessRunner.ShellOpen(AppInfo.DataDir);
 
     private async void OnExportReport(object sender, RoutedEventArgs e) => await Shell.ExportProblemReportAsync();
+
+    // ───────────── v1.11.0：软件下载来源 / 已忽略的设备 / 系统锁定项 ─────────────
+
+    private void BuildV111Settings()
+    {
+        V111Host.Children.Clear();
+        V111Host.Children.Add(UiKit.Section("软件下载来源"));
+        V111Host.Children.Add(UiKit.Caption("装机必备和软件更新按下面的顺序尝试，一个来源失败自动换下一个。关掉的来源不会被使用。下载后都会校验官方 SHA-256 或数字签名发布者。"));
+        var order = Services.Sources.MultiSource.Order(AppSettings.Current.SourceOrder, Array.Empty<string>());
+        for (var i = 0; i < order.Count; i++)
+        {
+            var k = order[i];
+            var key = Services.Sources.MultiSource.Key(k);
+            var on = new Wpf.Ui.Controls.ToggleSwitch { IsChecked = !AppSettings.Current.DisabledSources.Contains(key), VerticalAlignment = VerticalAlignment.Center };
+            System.Windows.Automation.AutomationProperties.SetName(on, "启用来源 " + Services.Sources.MultiSource.Label(k));
+            on.Click += (_, _) =>
+            {
+                AppSettings.Current.DisabledSources.RemoveAll(x => x == key);
+                if (on.IsChecked != true) AppSettings.Current.DisabledSources.Add(key);
+                AppSettings.Current.Save();
+            };
+            var idx = i;
+            var up = UiKit.Btn("上移", Glyphs.Up, () => { Move(order, idx, -1); return Task.CompletedTask; }, BtnKind.Subtle);
+            up.IsEnabled = i > 0;
+            var right = UiKit.Row(up, on);
+            up.Margin = new Thickness(0, 0, 12, 0);
+            var desc = Services.Sources.MultiSource.Describe(k) + (k switch
+            {
+                Services.Sources.SourceKind.Winget => WingetLocator.Current.Ready ? $"（本机 {WingetLocator.Current.Version}）" : "（本机未检测到）",
+                Services.Sources.SourceKind.Scoop => Services.Sources.MultiSource.HasScoop ? "（本机已安装）" : "（本机未安装）",
+                Services.Sources.SourceKind.Choco => Services.Sources.MultiSource.HasChoco ? "（本机已安装）" : "（本机未安装）",
+                _ => "",
+            });
+            var row = UiKit.SettingRow(Glyphs.Download, $"{i + 1}. {Services.Sources.MultiSource.Label(k)}", desc, right);
+            if (k is Services.Sources.SourceKind.Scoop && !Services.Sources.MultiSource.HasScoop)
+                row.ToolTip = "Scoop 官网：https://scoop.sh/ （本程序不会替你安装）";
+            if (k is Services.Sources.SourceKind.Choco && !Services.Sources.MultiSource.HasChoco)
+                row.ToolTip = "Chocolatey 官网：https://chocolatey.org/install （本程序不会替你安装）";
+            V111Host.Children.Add(row);
+        }
+        var mirror = new Wpf.Ui.Controls.ToggleSwitch { IsChecked = AppSettings.Current.UseGithubMirror };
+        mirror.Click += (_, _) => { AppSettings.Current.UseGithubMirror = mirror.IsChecked == true; AppSettings.Current.Save(); };
+        V111Host.Children.Add(UiKit.SettingRow(Glyphs.Speed, "GitHub 下载加速（国内镜像）",
+            "只用于官方 GitHub 发布的文件：先从公开镜像（" + string.Join("、", GithubReleases.Mirrors.Select(m => new Uri(m).Host)) + "）下载，校验仍以 GitHub 官方 SHA-256 为准，不一致就丢弃并改从 github.com 下载。", mirror));
+        var links = UiKit.Row(UiKit.Btn("了解 Scoop", Glyphs.OpenInNewWindow, () => { ProcessRunner.ShellOpen("https://scoop.sh/"); return Task.CompletedTask; }, BtnKind.Subtle),
+            UiKit.Btn("了解 Chocolatey", Glyphs.OpenInNewWindow, () => { ProcessRunner.ShellOpen("https://chocolatey.org/install"); return Task.CompletedTask; }, BtnKind.Subtle));
+        links.Margin = new Thickness(0, 0, 0, 8);
+        V111Host.Children.Add(links);
+        if (AppSettings.Current.WingetHintDismissed)
+            V111Host.Children.Add(UiKit.SettingRow(Glyphs.Info, "「可安装 winget」提示已关闭", "恢复后，装机必备和软件更新页会重新显示这条提示。",
+                UiKit.Btn("恢复提示", Glyphs.Undo, () => { AppSettings.Current.WingetHintDismissed = false; AppSettings.Current.Save(); BuildV111Settings(); return Task.CompletedTask; }, BtnKind.Subtle)));
+
+        V111Host.Children.Add(UiKit.Section("已忽略与已锁定"));
+        var ign = AppSettings.Current.IgnoredDevices.Count;
+        V111Host.Children.Add(UiKit.SettingRow(Glyphs.Devices, $"已忽略的问题设备：{ign} 个", "在「驱动检测与更新」里点了「忽略此设备」的设备，不计入问题数和导航角标。",
+            ign == 0 ? null : UiKit.Btn("全部恢复", Glyphs.Undo, () =>
+            {
+                AppSettings.Current.IgnoredDevices.Clear(); AppSettings.Current.Save();
+                Shell.Toast.Success("已恢复", "重新打开「驱动检测与更新」或点「重新扫描」后会再次计入。");
+                BuildV111Settings(); return Task.CompletedTask;
+            }, BtnKind.Subtle)));
+        var locked = LockedSettings.Count;
+        V111Host.Children.Add(UiKit.SettingRow(Glyphs.Lock, $"系统已锁定的设置：{locked} 项", "Windows 拒绝第三方程序修改的项（如 24H2 的 UCPD 保护、组策略锁定）。体检不再为它们扣分。清除后下次会重新尝试修改。",
+            locked == 0 ? null : UiKit.Btn("清除记录", Glyphs.Delete, () => { LockedSettings.ClearAll(); BuildV111Settings(); return Task.CompletedTask; }, BtnKind.Subtle)));
+    }
+
+    private void Move(List<Services.Sources.SourceKind> order, int idx, int delta)
+    {
+        var j = idx + delta;
+        if (j < 0 || j >= order.Count) return;
+        (order[idx], order[j]) = (order[j], order[idx]);
+        AppSettings.Current.SourceOrder = order.Select(Services.Sources.MultiSource.Key).ToList();
+        AppSettings.Current.Save();
+        BuildV111Settings();
+    }
 }

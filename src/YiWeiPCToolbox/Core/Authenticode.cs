@@ -45,6 +45,25 @@ public static class Authenticode
         public string? T { get; set; }
     }
 
+    /// <summary>v1.11.0：签名者名称是否与期望的发布者一致（忽略大小写、逗号与多余空格；期望值可以是完整名称）。</summary>
+    public static bool PublisherMatches(string signer, IEnumerable<string> expected)
+    {
+        static string Norm(string s) => string.Join(" ", s.Replace(",", " ").Replace(".", " ").Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
+        var n = Norm(signer);
+        return n.Length > 0 && expected.Any(e => Norm(e) is { Length: > 0 } x && (n == x || n.StartsWith(x + " ")));
+    }
+
+    /// <summary>v1.11.0：检查下载的安装包：签名必须有效，且签名者是期望的发布者之一。返回 (是否通过, 说明)。</summary>
+    public static async Task<(bool Ok, string Text)> VerifyPublisherAsync(string path, IReadOnlyList<string> expected, CancellationToken ct = default)
+    {
+        Cache.TryRemove(path, out _);
+        var r = (await CheckAsync(new[] { path }, ct)).GetValueOrDefault(path) ?? new SignInfo(SignState.Unknown, "");
+        Cache.TryRemove(path, out _);
+        if (r.State != SignState.Valid) return (false, "数字签名" + r.Text.Replace("已签名：", "") + "，拒绝安装");
+        if (!PublisherMatches(r.Signer, expected)) return (false, $"签名发布者是「{r.Signer}」，与清单要求的「{string.Join(" / ", expected)}」不一致，拒绝安装");
+        return (true, "数字签名有效，发布者：" + r.Signer);
+    }
+
     public static async Task<Dictionary<string, SignInfo>> CheckAsync(IEnumerable<string> paths, CancellationToken ct = default)
     {
         var result = new Dictionary<string, SignInfo>(StringComparer.OrdinalIgnoreCase);

@@ -25,6 +25,8 @@ public sealed partial class SoftwareItem : ObservableObject
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private string _progress = "";
     [ObservableProperty] private bool _isSelected;
+    /// <summary>v1.11.0：可用的下载来源与版本（例如「来源：winget · 官网 4.2.1」）。</summary>
+    [ObservableProperty] private string _sourcesText = "";
 
     public string Initial => Name[..1];
     public string StateText => Installed switch
@@ -70,6 +72,8 @@ public static class WingetService
         new SoftwareItem { Id = "Anki.Anki", Name = "Anki", Category = "办公", Description = "开源记忆卡片", IsOpenSource = true, Homepage = "https://apps.ankiweb.net", IconUrl = "https://github.com/ankitects.png?size=64" },
         new SoftwareItem { Id = "DigitalScholar.Zotero", Name = "Zotero", Category = "办公", Description = "开源文献管理", IsOpenSource = true, Homepage = "https://www.zotero.org", IconUrl = "https://www.zotero.org/apple-touch-icon.png" },
         new SoftwareItem { Id = "Obsidian.Obsidian", Name = "Obsidian", Category = "办公", Description = "本地 Markdown 知识库（免费，非开源）", IsOpenSource = false, Homepage = "https://obsidian.md", IconUrl = "https://obsidian.md/apple-touch-icon.png" },
+        // v1.11.0：常用国产软件补充（微信、QQ 等原来就在目录里；官网直链来源见 data/software-sources.json）
+        new SoftwareItem { Id = "Tencent.WeType", Name = "微信输入法", Category = "输入法", Description = "腾讯微信输入法官方版", IsOpenSource = false, Homepage = "https://z.weixin.qq.com/", IconUrl = "" },
         new SoftwareItem { Id = "Kingsoft.WPSOffice.CN", Name = "WPS Office", Category = "办公", Description = "金山办公套件", IsOpenSource = false, Homepage = "https://www.wps.cn", IconUrl = "https://www.wps.cn/favicon.ico" },
         new SoftwareItem { Id = "AppFlowy.AppFlowy", Name = "AppFlowy", Category = "办公", Description = "开源笔记 / 看板 / 数据库，Notion 替代", IsOpenSource = true, Homepage = "https://appflowy.io", IconUrl = "https://appflowy.com/_next/static/media/appflowy.929cfa16.ico" },
         new SoftwareItem { Id = "B3log.SiYuan", Name = "思源笔记", Category = "办公", Description = "国产开源、本地优先的块级笔记", IsOpenSource = true, Homepage = "https://b3log.org/siyuan/", IconUrl = "https://b3log.org/images/brand/siyuan-128.png" },
@@ -278,24 +282,20 @@ public static class WingetService
 
     public static void RaiseAvailabilityChanged() => YiWeiPCToolbox.Shell.RunOnUi(() => AvailabilityChanged?.Invoke());
 
+    /// <summary>
+    /// v1.11.0：优先用 <see cref="WingetLocator"/> 的检测结果（实测「winget --version」能跑通的路径）；
+    /// 还没检测完时按旧办法快速看一下文件是否存在，并在后台开始检测。检测结论是「不可用」时返回 null。
+    /// </summary>
     public static string? FindWinget()
     {
+        var st = WingetLocator.Current;
+        if (st.State != WingetState.Unknown) return st.Ready ? st.Path : null;
+        _ = WingetLocator.DetectAsync();
         if (_wingetPath != null) return _wingetPath;
-        var candidates = new[]
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        foreach (var c in WingetLocator.QuickCandidates(Environment.GetEnvironmentVariable("PATH"), local, null))
         {
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WindowsApps\winget.exe"),
-        };
-        foreach (var c in candidates)
-            if (File.Exists(c)) return _wingetPath = c;
-        // 在 PATH 中查找
-        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';'))
-        {
-            try
-            {
-                var p = Path.Combine(dir.Trim(), "winget.exe");
-                if (File.Exists(p)) return _wingetPath = p;
-            }
-            catch { }
+            try { if (File.Exists(c)) return _wingetPath = c; } catch { }
         }
         return null;
     }
@@ -308,6 +308,8 @@ public static class WingetService
     /// </summary>
     public static string MissingHint => !WingetInstaller.IsSupported
         ? WingetInstaller.UnsupportedText
+        : WingetLocator.Current.State is WingetState.NotRegistered or WingetState.Broken
+            ? WingetLocator.Current.Detail
         : SystemActions.IsLtsc
             ? "当前是 LTSC 版系统，没有 Microsoft Store，所以默认没有 winget。可以点「安装官方 winget」，从微软官方 GitHub（microsoft/winget-cli）下载最新正式版并校验后安装（约 300 MB，需要能访问 GitHub）。"
             : "可以点「安装官方 winget」从微软官方 GitHub 下载安装，或在 Microsoft Store 安装 / 更新「应用安装程序（App Installer）」，装好后点「重新检测」。";

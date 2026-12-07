@@ -8,6 +8,7 @@ using YiWeiPCToolbox.Core;
 using YiWeiPCToolbox.Services;
 using YiWeiPCToolbox.Tweaks;
 using YiWeiPCToolbox.ViewModels;
+using YiWeiPCToolbox.Controls;
 using Wpf.Ui.Controls;
 using static YiWeiPCToolbox.Views.UiKit;
 using TextBlock = System.Windows.Controls.TextBlock;
@@ -89,6 +90,8 @@ public sealed class TaskbarEffectPage : ToolPage
         stateGrid.Children.Add(_stopBtn);
         Add(Card(stateGrid, padding: new Thickness(Sp.S4, Sp.S3, Sp.S4, Sp.S3)));
         Add(_notices);
+        // v1.11.0：Windows 11 22H2+ 用 TranslucentTB（开源，官方 GitHub 下载并校验）
+        if (TranslucentTbService.Applicable) BuildTranslucentTbSection();
 
         // ── 效果 ──
         Add(Section("效果"));
@@ -467,6 +470,92 @@ public sealed class TaskbarEffectPage : ToolPage
         if (TaskbarService.SystemTransparencyEnabled == false && mode is TaskbarMode.Acrylic or TaskbarMode.Blur)
             _notices.Children.Add(Info("系统「透明效果」已关闭", "亚克力和毛玻璃需要打开它才会生效，可在本页最下方打开；或者改用「半透明纯色」。", InfoBarSeverity.Warning));
         foreach (FrameworkElement n in _notices.Children) n.Margin = new Thickness(0, Sp.S2, 0, 0);
+    }
+
+    // ───────────── TranslucentTB（Windows 11 22H2+） ─────────────
+
+    private readonly ContentControl _ttbHost = Host();
+    private readonly OperationConsole _ttbConsole = new() { CollapsibleLog = true };
+
+    private void BuildTranslucentTbSection()
+    {
+        Add(Section("用 TranslucentTB 实现（推荐）"));
+        Add(_ttbHost);
+        Add(_ttbConsole);
+        TranslucentTbService.Changed += RenderTranslucentTb;
+        RenderTranslucentTb();
+    }
+
+    private void RenderTranslucentTb()
+    {
+        var installed = TranslucentTbService.IsInstalled;
+        var running = installed && TranslucentTbService.IsRunning;
+        var title = Text(!installed ? "TranslucentTB 未安装" : running ? "TranslucentTB 正在运行" : "TranslucentTB 已安装，未运行", Fs.Body, true);
+        var ver = TranslucentTbService.InstalledVersion;
+        var desc = Caption("开源免费（GPL-3.0）的任务栏美化工具，在资源管理器内实现全透明 / 亚克力 / 毛玻璃，支持 Windows 11 24H2。" +
+                           "点「一键安装」会从它的官方 GitHub 下载最新正式版便携包并校验 SHA-256，解压到本程序数据目录，不需要应用商店；本程序不内置、不修改它的文件。" +
+                           (installed ? $"\n已安装{(ver != null ? " " + ver : "")}：{TranslucentTbService.Dir}。效果在它的托盘图标菜单里调整。" : ""));
+        var buttons = new WrapPanel();
+        void AddBtn(FrameworkElement b) { b.Margin = new Thickness(0, 8, 8, 0); buttons.Children.Add(b); }
+        if (!installed)
+            AddBtn(Btn("一键安装（官方 GitHub）", Glyphs.Download, InstallTtbAsync, BtnKind.Primary));
+        else
+        {
+            if (running) AddBtn(Btn("停止", Glyphs.Pause, async () => { await TranslucentTbService.StopAsync(); RenderTranslucentTb(); }, BtnKind.Secondary));
+            else AddBtn(Btn("启动", Glyphs.Play, async () => { await TranslucentTbService.StartAsync(); await Task.Delay(1500); RenderTranslucentTb(); }, BtnKind.Primary));
+            AddBtn(Btn("更新到最新版", Glyphs.Refresh, InstallTtbAsync, BtnKind.Subtle));
+            AddBtn(Btn("卸载", Glyphs.Delete, UninstallTtbAsync, BtnKind.Subtle));
+            var auto = new Wpf.Ui.Controls.ToggleSwitch { Content = "开机自启", IsChecked = TranslucentTbService.AutoStart, VerticalAlignment = VerticalAlignment.Center };
+            auto.Click += async (_, _) =>
+            {
+                try { await TranslucentTbService.SetAutoStartAsync(auto.IsChecked == true); Shell.Toast.Success("TranslucentTB", auto.IsChecked == true ? "已设为开机自启（可在操作历史撤销）" : "已关闭开机自启"); }
+                catch (Exception e) { Shell.ShowError("TranslucentTB 开机自启", e); auto.IsChecked = TranslucentTbService.AutoStart; }
+            };
+            AddBtn(auto);
+        }
+        AddBtn(Btn("官方 GitHub", Glyphs.OpenInNewWindow, () => { ProcessRunner.ShellOpen(TranslucentTbService.RepoUrl); return Task.CompletedTask; }, BtnKind.Subtle));
+        _ttbHost.Content = Card(Stack(title, desc, buttons), padding: new Thickness(Sp.S4, Sp.S3, Sp.S4, Sp.S3));
+    }
+
+    private async Task InstallTtbAsync()
+    {
+        if (_ttbConsole.IsRunning) return;
+        if (!await Shell.Dialogs.ConfirmAsync("安装 TranslucentTB",
+                "将从 TranslucentTB 官方 GitHub（github.com/TranslucentTB/TranslucentTB）下载最新正式版便携包（约 2 MB），按 GitHub 提供的 SHA-256 校验后解压到：\n" + TranslucentTbService.Dir +
+                "\n\n如果缺少运行所需的 VCLibs / UI.Xaml 框架包或 VC++ 运行库，会一并从官方地址下载安装（同样校验）。\n可以在「操作历史」里撤销（卸载）。", "安装")) return;
+        var ct = _ttbConsole.Begin("安装 TranslucentTB");
+        try
+        {
+            var msg = await TranslucentTbService.InstallAsync(_ttbConsole.Append, ct);
+            _ttbConsole.End(true, "完成");
+            Shell.Toast.Success("TranslucentTB", msg);
+        }
+        catch (Exception e)
+        {
+            _ttbConsole.End(false, e.Message);
+            Shell.ShowError("安装 TranslucentTB", e);
+        }
+        RenderTranslucentTb();
+    }
+
+    private async Task UninstallTtbAsync()
+    {
+        if (!await Shell.Dialogs.ConfirmAsync("卸载 TranslucentTB", "将结束 TranslucentTB，删除开机自启项和 " + TranslucentTbService.Dir + "，任务栏恢复系统外观。", "卸载", danger: true)) return;
+        var entry = Tweaks.HistoryService.Entries.FirstOrDefault(e => e.Kind == TranslucentTbService.HistoryKind);
+        try
+        {
+            if (entry != null) await Tweaks.HistoryService.UndoAsync(entry);
+            else
+            {
+                await TranslucentTbService.StopAsync();
+                if (TranslucentTbService.AutoStart) await TranslucentTbService.SetAutoStartAsync(false);
+                if (Directory.Exists(TranslucentTbService.Dir)) Directory.Delete(TranslucentTbService.Dir, true);
+                Tweaks.HistoryService.Add(new Tweaks.HistoryEntry { Kind = "oneway", Title = "卸载 TranslucentTB", FromLabel = "已安装", ToLabel = "已删除" });
+            }
+            Shell.Toast.Success("TranslucentTB", "已卸载，任务栏已恢复系统外观。");
+        }
+        catch (Exception e) { Shell.ShowError("卸载 TranslucentTB", e); }
+        RenderTranslucentTb();
     }
 
     // ───────────── 注册表增强（只对 Windows 10 有效） ─────────────
