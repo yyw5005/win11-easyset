@@ -12,6 +12,37 @@ using TextBox = Wpf.Ui.Controls.TextBox;
 namespace YiWeiPCToolbox.Views;
 
 /// <summary>
+/// v1.8.0 字号令牌（与 Themes/Tokens.xaml 一致）。代码里拼的页面一律用这些常量，不再写 11 / 15 / 22 / 26 这类散值。
+/// 阶梯只有：12 / 13 / 14 / 16 / 20 / 28 / 36。
+/// </summary>
+public static class Fs
+{
+    /// <summary>说明、标签、时间（最小字号）。</summary>
+    public const double Caption = 12;
+    /// <summary>次要正文、表单标签、副标题。</summary>
+    public const double BodySmall = 13;
+    /// <summary>正文、卡片标题、列表行标题。</summary>
+    public const double Body = 14;
+    /// <summary>分组标题、卡片内的重点数值。</summary>
+    public const double Subtitle = 16;
+    /// <summary>结果标题（「发现 3 个问题」这类一句话结论）。</summary>
+    public const double Title = 20;
+    /// <summary>统计块大数字、页面标题。</summary>
+    public const double Stat = 28;
+    /// <summary>首页主视觉大字。</summary>
+    public const double Display = 36;
+}
+
+/// <summary>v1.8.0 间距令牌（4px 基准，与 Tokens.xaml 的 Space1..7 一致）。</summary>
+public static class Sp
+{
+    public const double S1 = 4, S2 = 8, S3 = 12, S4 = 16, S5 = 24, S6 = 32, S7 = 48;
+}
+
+/// <summary>v1.8.0 按钮层级：主要（每块区域最多一个）、次要、危险（删除 / 卸载 / 结束进程）、轻量（工具栏里的辅助操作）。</summary>
+public enum BtnKind { Secondary, Primary, Danger, Subtle }
+
+/// <summary>
 /// v1.1 新页面使用的界面构建工具：卡片、按钮、标题、统计块、进度条等，
 /// 统一 8px 栅格间距与主题资源，保证所有新页面风格一致。
 /// </summary>
@@ -34,15 +65,30 @@ public static class UiKit
     public static FontIcon Icon(string glyph, double size = 16) =>
         new() { Glyph = glyph, FontSize = size, FontFamily = new FontFamily(Glyphs.FontFamily) };
 
-    public static Button Btn(string text, string? glyph = null, Func<Task>? onClick = null, bool primary = false, bool danger = false)
+    public static Button Btn(string text, string? glyph = null, Func<Task>? onClick = null, bool primary = false, bool danger = false) =>
+        Btn(text, glyph, onClick, danger ? BtnKind.Danger : primary ? BtnKind.Primary : BtnKind.Secondary);
+
+    /// <summary>
+    /// 统一按钮（v1.8.0）：高 32、图标 14、图标与文字间距由 WPF-UI 控制；点击期间自动禁用，异常统一提示。
+    /// 层级：Primary 品牌蓝实底，Secondary 卡片底 + 细边框，Danger 红色实底，Subtle 透明底（悬停才显示底色）。
+    /// </summary>
+    public static Button Btn(string text, string? glyph, Func<Task>? onClick, BtnKind kind)
     {
         var b = new Button
         {
             Content = text,
-            Margin = new Thickness(0, 0, 8, 0),
-            Appearance = danger ? ControlAppearance.Danger : primary ? ControlAppearance.Primary : ControlAppearance.Secondary,
+            Margin = new Thickness(0, 0, Sp.S2, 0),
+            MinHeight = 32,
+            VerticalAlignment = VerticalAlignment.Center,
+            Appearance = kind switch
+            {
+                BtnKind.Primary => ControlAppearance.Primary,
+                BtnKind.Danger => ControlAppearance.Danger,
+                BtnKind.Subtle => ControlAppearance.Transparent,
+                _ => ControlAppearance.Secondary,
+            },
         };
-        if (glyph != null) b.Icon = Icon(glyph);
+        if (glyph != null) b.Icon = Icon(glyph, 14);
         if (onClick != null)
         {
             b.Click += async (_, _) =>
@@ -75,11 +121,35 @@ public static class UiKit
             TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
             TextTrimming = wrap ? TextTrimming.None : TextTrimming.CharacterEllipsis,
         };
+        // v1.8.0：多行中文正文 / 说明统一行高（正文 22、说明 18），避免换行后挤在一起；单行文字不设，保证垂直居中
+        if (wrap && size <= Fs.Body)
+        {
+            t.LineHeight = size <= Fs.Caption ? 18 : size <= Fs.BodySmall ? 20 : 22;
+            t.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+        }
+        // 长文字单行截断时，悬停显示全文
+        if (!wrap) t.ToolTip = text.Length > 24 ? text : null;
+        if (size >= Fs.Title) t.SetResourceReference(TextBlock.FontFamilyProperty, "NumberFont");
         t.SetResourceReference(TextBlock.ForegroundProperty, brush);
         return t;
     }
 
-    public static TextBlock Caption(string text, bool wrap = true) => Text(text, 12, false, "TextFillColorSecondaryBrush", wrap);
+    public static TextBlock Caption(string text, bool wrap = true) => Text(text, Fs.Caption, false, "TextFillColorSecondaryBrush", wrap);
+
+    /// <summary>给元素加左侧间距（图标与文字之间统一 12px），代替在文字前面塞空格。</summary>
+    public static T Gap<T>(T e, double left = Sp.S3) where T : FrameworkElement
+    {
+        e.Margin = new Thickness(left, e.Margin.Top, e.Margin.Right, e.Margin.Bottom);
+        e.VerticalAlignment = VerticalAlignment.Center;
+        return e;
+    }
+
+    /// <summary>一行「状态图标 + 一句话」的结果卡片（如「驱动都是最新的」）。</summary>
+    public static Border ResultLine(SymbolRegular symbol, Color color, string text, string? sub = null)
+    {
+        var body = sub == null ? (FrameworkElement)Text(text, Fs.Body) : Stack(Text(text, Fs.Body, true), Caption(sub));
+        return Card(Row(SymbolTile(symbol, color), Gap(body)), padding: new Thickness(Sp.S4, Sp.S3, Sp.S4, Sp.S3));
+    }
 
     public static TextBlock Section(string text)
     {
@@ -98,9 +168,9 @@ public static class UiKit
     /// </summary>
     public static StackPanel FormField(string label, FrameworkElement control)
     {
-        var l = Text(label, 13, false, "TextFillColorSecondaryBrush", false);
+        var l = Text(label, Fs.BodySmall, false, "TextFillColorSecondaryBrush", false);
         l.VerticalAlignment = VerticalAlignment.Center;
-        l.Margin = new Thickness(0, 0, 8, 0);
+        l.Margin = new Thickness(0, 0, Sp.S2, 0);
         control.VerticalAlignment = VerticalAlignment.Center;
         if (control is Control c && double.IsNaN(c.Height)) c.MinHeight = 32;
         var p = Row(l, control);
@@ -116,8 +186,11 @@ public static class UiKit
     public static Border IconTile(string glyph, double size = 36)
     {
         // v1.5.1：统一用 Fluent UI System Icons（线性、同一线宽），浅品牌蓝圆角底，圆角 = 尺寸的 28%
-        return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(Math.Round(size * 0.28)), Child = FluentIcons.Create(glyph, size * 0.5), VerticalAlignment = VerticalAlignment.Center, Background = Palette.Tint(Palette.Brand) };
+        return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(TileRadius(size)), Child = FluentIcons.Create(glyph, Math.Round(size * 0.5)), VerticalAlignment = VerticalAlignment.Center, Background = Palette.Tint(Palette.Brand) };
     }
+
+    /// <summary>图标块圆角：边长 × 0.28，取偶数（36 → 10、52 → 14），所有图标块同一比例。</summary>
+    public static double TileRadius(double size) => Math.Max(4, Math.Round(size * 0.28 / 2) * 2);
 
     public static StackPanel Row(params UIElement[] children)
     {
@@ -149,8 +222,10 @@ public static class UiKit
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.Children.Add(IconTile(glyph));
         descBlock = Caption(desc);
-        var mid = Stack(Text(title, 14, true), descBlock);
-        mid.Margin = new Thickness(16, 0, 16, 0);
+        descBlock.Margin = new Thickness(0, 2, 0, 0);
+        if (desc.Length == 0) descBlock.Visibility = Visibility.Collapsed;
+        var mid = Stack(Text(title, Fs.Body, true), descBlock);
+        mid.Margin = new Thickness(Sp.S4, 0, Sp.S4, 0);
         mid.VerticalAlignment = VerticalAlignment.Center;
         System.Windows.Controls.Grid.SetColumn(mid, 1);
         g.Children.Add(mid);
@@ -160,7 +235,8 @@ public static class UiKit
             System.Windows.Controls.Grid.SetColumn(right, 2);
             g.Children.Add(right);
         }
-        return Card(g, padding: new Thickness(16, 12, 16, 12));
+        g.MinHeight = 40;
+        return Card(g, padding: new Thickness(Sp.S4, Sp.S3, Sp.S4, Sp.S3));
     }
 
     public static Border SettingRow(string glyph, string title, string desc, UIElement? right) => SettingRow(glyph, title, desc, right, out _);
@@ -168,12 +244,13 @@ public static class UiKit
     /// <summary>统计块：小标题 + 大数字 + 说明。</summary>
     public static Border Stat(string caption, out TextBlock value, out TextBlock sub, string glyph = "")
     {
-        value = Text("—", 26, true);
+        value = Text("—", Fs.Stat, true, wrap: false);
+        value.Margin = new Thickness(0, Sp.S1, 0, 0);
         sub = Caption("");
-        var head = Row(glyph.Length > 0 ? Glyph(glyph, 14) : new TextBlock(), Caption(caption));
+        var head = Row(glyph.Length > 0 ? Glyph(glyph, 14) : new TextBlock(), Caption(caption, false));
         head.VerticalAlignment = VerticalAlignment.Center;
-        if (glyph.Length > 0) ((FrameworkElement)head.Children[0]).Margin = new Thickness(0, 0, 8, 0);
-        return Card(Stack(head, value, sub), new Thickness(4));
+        if (glyph.Length > 0) ((FrameworkElement)head.Children[0]).Margin = new Thickness(0, 0, Sp.S2, 0);
+        return Card(Stack(head, value, sub), new Thickness(Sp.S1), new Thickness(Sp.S4, Sp.S3, Sp.S4, Sp.S3));
     }
 
     /// <summary>用量条（0~100）。</summary>
@@ -200,7 +277,7 @@ public static class UiKit
 
     public static TextBox Search(string placeholder, Action<string> onChanged)
     {
-        var t = new TextBox { PlaceholderText = placeholder, Icon = Icon(Glyphs.Filter), Margin = new Thickness(0, 0, 0, 12) };
+        var t = new TextBox { PlaceholderText = placeholder, Icon = Icon(Glyphs.Search, 14), Margin = new Thickness(0, 0, 0, Sp.S3), MinHeight = 32 };
         t.TextChanged += (_, _) => onChanged(t.Text ?? "");
         return t;
     }
@@ -227,7 +304,7 @@ public static class UiKit
         else icon.Foreground = Palette.Brush(color);
         return new Border
         {
-            Width = size, Height = size, CornerRadius = new CornerRadius(8), Background = Palette.Tint(color),
+            Width = size, Height = size, CornerRadius = new CornerRadius(TileRadius(size)), Background = Palette.Tint(color),
             Child = icon, VerticalAlignment = VerticalAlignment.Center,
         };
     }
@@ -237,7 +314,7 @@ public static class UiKit
     {
         var t = new TextBlock { Text = text.Length > 0 ? text[..1].ToUpperInvariant() : "?", FontWeight = FontWeights.SemiBold, FontSize = size * 0.42, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         t.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
-        return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(8), Background = Palette.Tint(Palette.Brand), Child = t, VerticalAlignment = VerticalAlignment.Center, ToolTip = text };
+        return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(TileRadius(size)), Background = Palette.Tint(Palette.Brand), Child = t, VerticalAlignment = VerticalAlignment.Center, ToolTip = text };
     }
 
     /// <summary>

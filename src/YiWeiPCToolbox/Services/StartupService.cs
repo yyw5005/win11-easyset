@@ -263,8 +263,7 @@ public static class StartupService
                 // 只列「自动」的，以及被本程序改成手动的（有记录才能看见并恢复）
                 var parked = RegistryHelper.GetString(ParkServiceKey, name);
                 if (start != 2 && parked == null) continue;
-                var display = RegistryHelper.GetString(key, "DisplayName") ?? name;
-                if (display.StartsWith("@")) display = name;
+                var display = IndirectString.Resolve(RegistryHelper.GetString(key, "DisplayName"), name);
                 list.Add(new StartupItem
                 {
                     Name = display, Command = image, Kind = StartupKind.Service, Location = key,

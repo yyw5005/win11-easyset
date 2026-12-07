@@ -35,7 +35,7 @@ jobs:
           if ("${{ github.ref_type }}" -eq "tag") {
             $v = "${{ github.ref_name }}".TrimStart('v')
           } else {
-            $v = "1.7.1"
+            $v = "1.8.0"
           }
           # 仅保留 主.次.修订 用于程序集版本
           # 发布文件（v1.5.0 起）：只有一个 YiWeiPCToolbox-v{版本}.exe，SHA-256 由 GitHub 接口的 asset digest 提供，同时写进发布说明

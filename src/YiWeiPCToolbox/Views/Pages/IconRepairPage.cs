@@ -75,9 +75,9 @@ public sealed class IconRepairPage : ToolPage
     private void RefreshStatus()
     {
         _arrowStatus.Text = "当前：" + IconRepairService.ArrowStatus();
-        _arrowStatus.Margin = new Thickness(0, 0, 0, 6);
+        _arrowStatus.Margin = new Thickness(0, 0, 0, 8);
         _spacingStatus.Text = "当前：" + IconRepairService.SpacingStatus();
-        _spacingStatus.Margin = new Thickness(0, 0, 0, 6);
+        _spacingStatus.Margin = new Thickness(0, 0, 0, 8);
         _iconChecks.Children.Clear();
         var wrap = new WrapPanel();
         foreach (var (clsid, name) in IconRepairService.DesktopIcons)
@@ -133,7 +133,7 @@ public sealed class IconRepairPage : ToolPage
             var item = i;
             cb.Click += (_, _) => item.IsSelected = cb.IsChecked == true;
             g.Children.Add(cb);
-            var title = Row(Text(Path.GetFileNameWithoutExtension(i.Path), 14, true, wrap: false));
+            var title = Row(Text(Path.GetFileNameWithoutExtension(i.Path), Fs.Body, true, wrap: false));
             title.Children.Add(MakePill(i.KindText, i.Kind == "broken-target" ? PillTone.Caution : PillTone.Info));
             title.Children.Add(MakePill(i.Where, PillTone.Neutral));
             var sub = Caption((i.Kind == "broken-target" ? "目标：" + i.Target + "（不存在，将移入回收站）" : "图标：" + i.IconLocation + "（不存在，将改用程序自身图标）"), false);
@@ -143,7 +143,7 @@ public sealed class IconRepairPage : ToolPage
             mid.Margin = new Thickness(8, 0, 0, 0);
             Grid.SetColumn(mid, 1);
             g.Children.Add(mid);
-            panel.Children.Add(Card(g, new Thickness(0, 0, 0, 6), new Thickness(12, 8, 12, 8)));
+            panel.Children.Add(Card(g, new Thickness(0, 0, 0, 8), new Thickness(12, 8, 12, 8)));
         }
         var fix = Btn("修复选中的项目", Glyphs.Repair, async () =>
         {

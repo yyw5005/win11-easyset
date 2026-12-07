@@ -149,7 +149,8 @@
                     <WrapPanel Margin="0,8,0,0">
                         <ui:HyperlinkButton x:Name="RepoLink" Margin="0,0,8,0" Padding="4,2" Content="GitHub 仓库" />
                         <ui:HyperlinkButton x:Name="IssueLink" Margin="0,0,8,0" Padding="4,2" Content="反馈问题" />
-                        <ui:HyperlinkButton x:Name="DataDirLink" Padding="4,2" Click="OnOpenDataDir" Content="打开数据目录" />
+                        <ui:HyperlinkButton x:Name="DataDirLink" Margin="0,0,8,0" Padding="4,2" Click="OnOpenDataDir" Content="打开数据目录" />
+                        <ui:HyperlinkButton Padding="4,2" Click="OnExportReport" Content="导出问题报告…" ToolTip="把日志、系统信息和最近的操作打包到桌面，反馈问题时附上" />
                     </WrapPanel>
                     <TextBlock Margin="0,12,0,0" Style="{StaticResource CaptionText}"
                                Text="免责声明：本工具修改的均为 Windows 公开的注册表键、组策略与系统命令。修改系统设置存在一定风险，请在操作前创建还原点。因使用本工具造成的任何损失，作者不承担责任。" />

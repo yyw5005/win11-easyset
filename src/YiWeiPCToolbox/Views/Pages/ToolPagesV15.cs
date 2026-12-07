@@ -46,7 +46,7 @@ internal static class HeroKit
 public sealed class BootTimePage : ToolPage
 {
     private readonly ScanBadge _badge = new(150);
-    private readonly TextBlock _title = Text("读取中…", 22, true);
+    private readonly TextBlock _title = Text("读取中…", Fs.Title, true);
     private readonly TextBlock _sub = Caption("数据来自 Windows 自带的「诊断-性能」日志，每次开机由系统自动记录。");
     private readonly Sparkline _spark = new() { Height = 56, Maximum = 0, StrokeColor = Palette.Brand, Margin = new Thickness(0, 4, 0, 4) };
     private readonly StackPanel _boots = new();
@@ -136,7 +136,7 @@ public sealed class NetDiagPage : ToolPage
     private static readonly string[] StepNames = { "网卡", "连接", "IP 地址", "路由器（网关）", "DNS 域名解析", "访问网页", "代理设置" };
     private readonly List<(StepMark Mark, TextBlock Label)> _chain = new();
     private readonly StackPanel _detail = new();
-    private readonly TextBlock _title = Text("还没有诊断", 22, true);
+    private readonly TextBlock _title = Text("还没有诊断", Fs.Title, true);
     private readonly TextBlock _sub = Caption("从网卡到网页一步步检查，哪一步不通就停在哪一步，并给出对应的修复方法。");
     private bool _running;
 
@@ -148,13 +148,13 @@ public sealed class NetDiagPage : ToolPage
             var mark = new StepMark(30) { HorizontalAlignment = HorizontalAlignment.Center };
             var label = Caption(StepNames[i], false);
             label.HorizontalAlignment = HorizontalAlignment.Center;
-            label.Margin = new Thickness(0, 6, 0, 0);
+            label.Margin = new Thickness(0, 8, 0, 0);
             var cell = Stack(mark, label);
             cell.Width = 92;
             chain.Children.Add(cell);
             if (i < StepNames.Length - 1)
             {
-                var line = new Border { Width = 18, Height = 2, Margin = new Thickness(0, 14, 0, 0), VerticalAlignment = VerticalAlignment.Top, Background = Palette.Brush(Color.FromArgb(0x40, 0x80, 0x80, 0x80)) };
+                var line = new Border { Width = 18, Height = 2, Margin = new Thickness(0, 16, 0, 0), VerticalAlignment = VerticalAlignment.Top, Background = Palette.Brush(Color.FromArgb(0x40, 0x80, 0x80, 0x80)) };
                 chain.Children.Add(line);
             }
             _chain.Add((mark, label));
@@ -224,7 +224,7 @@ public sealed class NetDiagPage : ToolPage
 /// <summary>文件解锁：找出正在占用文件或文件夹的程序（Windows 重新启动管理器，只读），由你决定是否结束该程序。</summary>
 public sealed class FileUnlockPage : ToolPage
 {
-    private readonly TextBlock _path = Text("还没有选择文件", 15, true);
+    private readonly TextBlock _path = Text("还没有选择文件", Fs.Subtitle, true);
     private readonly TextBlock _sub = Caption("删不掉、改不了名、移不走？选中它，看看是哪个程序在用。");
     private readonly StackPanel _list = new();
     private string? _target;
@@ -325,7 +325,7 @@ public sealed class WifiPage : ToolPage
         if (profiles.Count == 0) _saved.Children.Add(Caption("没有已保存的 Wi-Fi（或无法读取，需要以管理员身份运行）。"));
         foreach (var p in profiles)
         {
-            var pwd = Text("••••••••", 13, false, "TextFillColorSecondaryBrush", false);
+            var pwd = Text("••••••••", Fs.BodySmall, false, "TextFillColorSecondaryBrush", false);
             pwd.VerticalAlignment = VerticalAlignment.Center;
             pwd.Margin = new Thickness(0, 0, 8, 0);
             var name = p.Name;
@@ -354,7 +354,7 @@ public sealed class WifiPage : ToolPage
             var bar = UsageBar(Math.Max(0, n.Signal), n.Signal < 40);
             bar.Width = 120;
             bar.VerticalAlignment = VerticalAlignment.Center;
-            var sig = Text(n.Signal < 0 ? "无法读取" : $"{n.Signal}%", 13, true, wrap: false);
+            var sig = Text(n.Signal < 0 ? "无法读取" : $"{n.Signal}%", Fs.BodySmall, true, wrap: false);
             sig.Margin = new Thickness(10, 0, 0, 0);
             sig.VerticalAlignment = VerticalAlignment.Center;
             var row = SettingRow(Glyphs.Wifi, n.Ssid, n.Auth.Length > 0 ? "加密方式：" + n.Auth : "加密方式：无法读取", Row(bar, sig));
@@ -376,7 +376,7 @@ public sealed class DiskBenchPage : ToolPage
     };
     private readonly ComboBox _drive = new() { MinWidth = 160, Margin = new Thickness(0, 0, 8, 0) };
     private readonly ComboBox _size = new() { MinWidth = 100, Margin = new Thickness(0, 0, 8, 0) };
-    private readonly TextBlock _title = Text("选择磁盘开始测速", 22, true);
+    private readonly TextBlock _title = Text("选择磁盘开始测速", Fs.Title, true);
     private readonly TextBlock _sub = Caption("测试会写入一个临时文件（默认 1 GB），测完立刻删除。固态硬盘偶尔测一次没有影响，不建议频繁测试。");
     private readonly StackPanel _results = new();
     private CancellationTokenSource? _cts;
@@ -435,7 +435,7 @@ public sealed class DiskBenchPage : ToolPage
                 var bar = UsageBar(r.MBps * 100 / max);
                 bar.Width = 200;
                 bar.VerticalAlignment = VerticalAlignment.Center;
-                var num = Text("0", 15, true, wrap: false);
+                var num = Text("0", Fs.Subtitle, true, wrap: false);
                 num.Margin = new Thickness(12, 0, 0, 0);
                 num.MinWidth = 110;
                 num.VerticalAlignment = VerticalAlignment.Center;

@@ -1,6 +1,9 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
+using System.Windows.Shapes;
+using System.Windows.Threading;
 using YiWeiPCToolbox.Core;
 using YiWeiPCToolbox.Services;
 using YiWeiPCToolbox.Tweaks;
@@ -11,126 +14,333 @@ using TextBlock = System.Windows.Controls.TextBlock;
 
 namespace YiWeiPCToolbox.Views.Pages;
 
-/// <summary>任务栏透明效果（自行实现，原理见 TaskbarService）。</summary>
+/// <summary>
+/// 任务栏透明效果（v1.8.0 重做）：效果卡片选择、真实预览（颜色 + 透明度 + 模糊示意）、分状态规则（最大化 / 开始菜单）、
+/// 保持频率、开机自启、运行状态。引擎原理见 <see cref="TaskbarEngine"/>。
+/// </summary>
 public sealed class TaskbarEffectPage : ToolPage
 {
-    private readonly List<System.Windows.Controls.RadioButton> _modes = new();
-    private readonly Slider _alpha = new() { Minimum = 0, Maximum = 255, Width = 240, TickFrequency = 1, IsSnapToTickEnabled = true };
-    private readonly TextBlock _alphaText = Caption("");
-    private readonly ComboBox _color = new() { MinWidth = 160 };
-    private readonly Border _preview = new() { Width = 120, Height = 28, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1) };
-    private readonly TextBlock _state = Caption("");
-    private readonly Wpf.Ui.Controls.ToggleSwitch _autostart = new();
-    private bool _suppress;
+    private static readonly TaskbarMode[] Modes = { TaskbarMode.Default, TaskbarMode.Clear, TaskbarMode.Acrylic, TaskbarMode.Blur, TaskbarMode.Tinted, TaskbarMode.Opaque };
 
-    private static readonly (string Name, uint Rgb)[] Colors =
+    private static readonly Dictionary<TaskbarMode, string> Descs = new()
     {
-        ("黑色", 0x000000), ("白色", 0xFFFFFF), ("深蓝", 0x1E3A8A), ("紫色", 0x5B21B6), ("深灰", 0x1F2937), ("墨绿", 0x064E3B),
+        [TaskbarMode.Default] = "不做修改，由 Windows 自己绘制",
+        [TaskbarMode.Clear] = "完全透明，只留图标",
+        [TaskbarMode.Acrylic] = "半透明 + 模糊，最耐看",
+        [TaskbarMode.Blur] = "经典毛玻璃模糊",
+        [TaskbarMode.Tinted] = "自选颜色和透明度，不模糊",
+        [TaskbarMode.Opaque] = "自选颜色，完全不透明",
     };
 
-    public TaskbarEffectPage() : base("任务栏透明", Glyphs.Taskbar, "让任务栏变成全透明、亚克力模糊、毛玻璃或自定义颜色（支持多显示器）")
+    private static readonly (string Name, uint Rgb)[] Swatches =
     {
-        Add(Info("使用前请了解", "资源管理器会不断重置任务栏外观，所以效果只在本程序运行期间有效：关闭主窗口后程序会缩到右下角托盘继续保持效果；" +
-                          "也可以打开下方「开机自动启动到托盘」。Windows 11 22H2 及以后的新任务栏由 XAML 绘制，部分版本上效果可能不完整或无效（未在 24H2 真机验证）。",
-            InfoBarSeverity.Warning));
+        ("黑色", 0x000000), ("深灰", 0x1F2937), ("白色", 0xFFFFFF), ("深蓝", 0x1E3A8A),
+        ("品牌蓝", 0x2563EB), ("墨绿", 0x064E3B), ("酒红", 0x7F1D1D), ("暖棕", 0x78350F),
+    };
 
+    private readonly Dictionary<TaskbarMode, Border> _modeTiles = new();
+    private readonly WrapPanel _swatchPanel = new();
+    private readonly Slider _alpha = new() { Minimum = 0, Maximum = 100, Width = 220, SmallChange = 1, LargeChange = 10, IsMoveToPointEnabled = true, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _alphaText = Text("", Fs.BodySmall, true, wrap: false);
+    private readonly TextBlock _colorHint = Caption("");
+    private readonly ComboBox _maxMode = new() { MinWidth = 200 };
+    private readonly ComboBox _startMode = new() { MinWidth = 200 };
+    private readonly ComboBox _keepAlive = new() { MinWidth = 240 };
+    private readonly Wpf.Ui.Controls.ToggleSwitch _autostart = new() { IsEnabled = false };
+    private readonly TextBlock _stateTitle = Text("", Fs.Subtitle, true, wrap: false);
+    private readonly TextBlock _stateSub = Caption("");
+    private readonly Border _stateTile = new();
+    private readonly StackPanel _notices = new();
+    private readonly Wpf.Ui.Controls.Button _stopBtn;
+    private readonly DispatcherTimer _statusTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+
+    // 预览
+    private readonly Grid _wall = new();
+    private readonly Rectangle _stripBlur = new();
+    private readonly Rectangle _stripTint = new();
+    private readonly TextBlock _previewLabel = Caption("", false);
+
+    private uint _rgb;
+    private bool _suppress;
+
+    private static readonly (string Key, string Text)[] StateChoices =
+    {
+        ("Same", "与平时相同"), ("Default", "系统默认外观"), ("Acrylic", "亚克力"), ("Blur", "毛玻璃"),
+        ("Tinted", "半透明纯色"), ("Opaque", "不透明纯色"), ("Clear", "全透明"),
+    };
+
+    public TaskbarEffectPage() : base("任务栏透明", Glyphs.Taskbar, "全透明、亚克力、毛玻璃或自定义颜色；最大化窗口和开始菜单可单独设置，支持多显示器")
+    {
+        // ── 运行状态 ──
+        _stopBtn = Btn("恢复系统默认", Glyphs.Undo, () => { SelectMode(TaskbarMode.Default); return Task.CompletedTask; }, BtnKind.Secondary);
+        var stateGrid = new Grid();
+        stateGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        stateGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        stateGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        stateGrid.Children.Add(_stateTile);
+        var mid = Stack(_stateTitle, _stateSub);
+        _stateSub.Margin = new Thickness(0, 2, 0, 0);
+        mid.Margin = new Thickness(Sp.S4, 0, Sp.S4, 0);
+        mid.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(mid, 1);
+        stateGrid.Children.Add(mid);
+        _stopBtn.Margin = new Thickness(0);
+        Grid.SetColumn(_stopBtn, 2);
+        stateGrid.Children.Add(_stopBtn);
+        Add(Card(stateGrid, padding: new Thickness(Sp.S4, Sp.S3, Sp.S4, Sp.S3)));
+        Add(_notices);
+
+        // ── 效果 ──
         Add(Section("效果"));
-        var modes = new[] { TaskbarMode.Default, TaskbarMode.Clear, TaskbarMode.Acrylic, TaskbarMode.Blur, TaskbarMode.Tinted };
-        var descs = new Dictionary<TaskbarMode, string>
+        var grid = CardGrid(200, 3);
+        foreach (var m in Modes) grid.Children.Add(ModeTile(m));
+        Add(grid);
+
+        // ── 颜色与透明度 + 预览 ──
+        Add(Section("颜色与透明度"));
+        var colorGrid = new Grid();
+        colorGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 280 });
+        colorGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Sp.S5) });
+        colorGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.1, GridUnitType.Star) });
+
+        var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        left.Children.Add(Text("颜色", Fs.BodySmall, false, "TextFillColorSecondaryBrush", false));
+        _swatchPanel.Margin = new Thickness(0, Sp.S2, 0, Sp.S4);
+        left.Children.Add(_swatchPanel);
+        left.Children.Add(Text("不透明度", Fs.BodySmall, false, "TextFillColorSecondaryBrush", false));
+        _alphaText.Margin = new Thickness(Sp.S3, 0, 0, 0);
+        _alphaText.MinWidth = 44;
+        _alphaText.VerticalAlignment = VerticalAlignment.Center;
+        var alphaRow = Row(_alpha, _alphaText);
+        alphaRow.Margin = new Thickness(0, Sp.S1, 0, Sp.S2);
+        left.Children.Add(alphaRow);
+        left.Children.Add(_colorHint);
+        colorGrid.Children.Add(left);
+
+        var preview = BuildPreview();
+        Grid.SetColumn(preview, 2);
+        colorGrid.Children.Add(preview);
+        Add(Card(colorGrid, padding: new Thickness(Sp.S5, Sp.S4, Sp.S5, Sp.S4)));
+
+        _alpha.ValueChanged += (_, _) =>
         {
-            [TaskbarMode.Default] = "不做任何修改，由 Windows 自己绘制",
-            [TaskbarMode.Clear] = "完全透明，只保留图标",
-            [TaskbarMode.Acrylic] = "半透明 + 高斯模糊（与开始菜单相同的质感），可设置颜色与透明度",
-            [TaskbarMode.Blur] = "经典毛玻璃模糊",
-            [TaskbarMode.Tinted] = "纯色 + 自定义透明度，不模糊",
+            _alphaText.Text = $"{_alpha.Value:0}%";
+            if (_suppress) return;
+            CommitColor(saveNow: false);
         };
-        var panel = new StackPanel();
-        foreach (var m in modes)
-        {
-            var rb = new System.Windows.Controls.RadioButton { GroupName = "tbmode", Tag = m, Content = TaskbarService.ModeText(m), MinWidth = 0, FontWeight = FontWeights.SemiBold };
-            rb.Checked += (_, _) => { if (!_suppress) Apply(); };
-            _modes.Add(rb);
-            panel.Children.Add(Stack(rb, Caption("　　" + descs[m])));
-            ((FrameworkElement)panel.Children[^1]).Margin = new Thickness(0, 0, 0, 8);
-        }
-        Add(Card(panel, padding: new Thickness(20, 16, 20, 8)));
+        // 松开滑块时立即写盘一次
+        _alpha.PreviewMouseLeftButtonUp += (_, _) => AppSettings.Current.SaveSoon();
 
-        Add(Section("颜色与透明度（亚克力 / 纯色模式）"));
-        foreach (var c in Colors) _color.Items.Add(c.Name);
-        _color.SelectionChanged += (_, _) => { if (!_suppress) Apply(); };
-        _alpha.ValueChanged += (_, _) => { _alphaText.Text = $"不透明度 {_alpha.Value * 100 / 255:0}%"; if (!_suppress) Apply(); };
-        _preview.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
-        Add(Card(Wrap(Row(Caption("颜色　"), _color), Row(Caption("　　不透明度　"), _alpha, _alphaText), Row(Caption("　　预览　"), _preview)), padding: new Thickness(20, 12, 20, 12)));
-        Add(_state);
+        // ── 分状态规则 ──
+        Add(Section("不同情况下的效果"));
+        foreach (var (k, t) in StateChoices) { _maxMode.Items.Add(new ComboBoxItem { Content = t, Tag = k }); _startMode.Items.Add(new ComboBoxItem { Content = t, Tag = k }); }
+        _maxMode.SelectionChanged += (_, _) => { if (!_suppress) SaveStateRule(_maxMode, v => AppSettings.Current.TaskbarMaximizedMode = v); };
+        _startMode.SelectionChanged += (_, _) => { if (!_suppress) SaveStateRule(_startMode, v => AppSettings.Current.TaskbarStartMode = v); };
+        Add(SettingRow(Glyphs.OpenInNewWindow, "有窗口最大化时", "每块显示器单独判断：只有最大化窗口所在屏幕的任务栏会切换。推荐「亚克力」，文字更清楚。", _maxMode));
+        Add(SettingRow(Glyphs.StartPoint, "开始菜单、搜索或通知中心打开时", "推荐「系统默认外观」：交给 Windows 绘制，打开开始菜单时不会闪。", _startMode));
 
+        // ── 后台运行 ──
         Add(Section("后台运行"));
-        _autostart.Click += async (_, _) => await ToggleAutostartAsync();
-        Add(SettingRow(Glyphs.PowerButton, "开机自动启动到托盘", "登录 Windows 后自动在后台启动本程序（只显示托盘图标），保持任务栏效果。使用「最高权限」的计划任务实现。", _autostart));
-
-        Add(Section("系统透明效果"));
-        var t = TweakCatalog.Find("appearance.transparency");
-        if (t != null)
+        foreach (var (ms, t) in TaskbarService.KeepAliveChoices) _keepAlive.Items.Add(new ComboBoxItem { Content = t, Tag = ms });
+        _keepAlive.SelectionChanged += (_, _) =>
         {
-            var vm = new TweakItemViewModel(t);
+            if (_suppress || _keepAlive.SelectedItem is not ComboBoxItem { Tag: int ms }) return;
+            AppSettings.Current.TaskbarKeepAliveMs = ms;
+            AppSettings.Current.Save();
+            if (TaskbarService.IsRunning) TaskbarService.UpdateConfig();
+        };
+        Add(SettingRow(Glyphs.Speed, "保持频率", "鼠标悬停在任务栏上时，Windows 会短暂改回原样，本程序按这个间隔重新设置。间隔越短越稳，CPU 占用也略高。", _keepAlive));
+        _autostart.Click += async (_, _) => await ToggleAutostartAsync();
+        Add(SettingRow(Glyphs.PowerButton, "开机自动启动到托盘", "登录 Windows 后在后台启动本程序（只显示托盘图标），保持任务栏效果。用「最高权限」计划任务实现，可随时关闭。", _autostart));
+
+        // ── 系统透明效果 ──
+        Add(Section("系统透明效果"));
+        var tw = TweakCatalog.Find("appearance.transparency");
+        if (tw != null)
+        {
+            var vm = new TweakItemViewModel(tw);
             var cc = new ContentControl { Content = vm };
             cc.SetResourceReference(ContentControl.ContentTemplateProperty, "TweakCardTemplate");
             Add(cc);
             _ = vm.LoadAsync();
         }
-        Add(Caption("「透明效果」是 Windows 自带的开关，控制窗口、开始菜单与任务栏的半透明材质；关闭后上面的亚克力 / 毛玻璃效果也可能失效。"));
+        Add(Caption("「透明效果」是 Windows 自带的开关；关闭后亚克力和毛玻璃会变成不透明。全透明、半透明纯色不受影响。"));
+
+        _statusTimer.Tick += (_, _) => UpdateState();
+        Loaded += (_, _) => { UpdateState(); _statusTimer.Start(); };
+        Unloaded += (_, _) => _statusTimer.Stop();
     }
 
-    protected override Task OnFirstShownAsync()
+    protected override async Task OnFirstShownAsync()
     {
         Load();
-        return Task.CompletedTask;
+        try
+        {
+            // 查询计划任务要启动 schtasks，放到后台，避免页面打开时卡一下
+            var on = await Task.Run(TaskbarService.IsAutoStartEnabledSync);
+            _suppress = true;
+            _autostart.IsChecked = on;
+            _suppress = false;
+        }
+        finally { _autostart.IsEnabled = true; }
     }
+
+    // ───────────── 构建 ─────────────
+
+    private Border ModeTile(TaskbarMode m)
+    {
+        var swatch = new Border { Width = 44, Height = 28, CornerRadius = new CornerRadius(6), ClipToBounds = true, VerticalAlignment = VerticalAlignment.Center };
+        swatch.Background = new LinearGradientBrush(Color.FromRgb(0x38, 0xBD, 0xF8), Color.FromRgb(0xF5, 0x9E, 0x0B), 30);
+        var bar = new Border { Height = 10, VerticalAlignment = VerticalAlignment.Bottom, Background = SampleBrush(m, 0x40000000) };
+        swatch.Child = bar;
+        var title = Text(TaskbarService.ModeText(m), Fs.Body, true, wrap: false);
+        var desc = Caption(Descs[m], false);
+        var mid = Stack(title, desc);
+        mid.Margin = new Thickness(Sp.S3, 0, 0, 0);
+        mid.VerticalAlignment = VerticalAlignment.Center;
+        var g = new Grid();
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        g.Children.Add(swatch);
+        Grid.SetColumn(mid, 1);
+        g.Children.Add(mid);
+        var card = Card(g, new Thickness(Sp.S1), new Thickness(Sp.S3, Sp.S3, Sp.S3, Sp.S3));
+        card.Tag = m;
+        Clickable(card, () => SelectMode(m), "任务栏效果：" + TaskbarService.ModeText(m));
+        // 悬停离开时 HoverLift 会把边框还原成普通描边，这里再按选中状态刷新一次
+        card.MouseLeave += (_, _) => RefreshVisuals();
+        _modeTiles[m] = card;
+        return card;
+    }
+
+    /// <summary>小色块里任务栏条的示意颜色。</summary>
+    private static Brush SampleBrush(TaskbarMode m, uint argb) => m switch
+    {
+        TaskbarMode.Clear => Brushes.Transparent,
+        TaskbarMode.Opaque => new SolidColorBrush(Color.FromRgb(0x1F, 0x29, 0x37)),
+        TaskbarMode.Default => new SolidColorBrush(Color.FromArgb(0xE6, 0x20, 0x20, 0x20)),
+        TaskbarMode.Acrylic or TaskbarMode.Blur => new SolidColorBrush(Color.FromArgb(0x80, 0xE5, 0xE7, 0xEB)),
+        _ => new SolidColorBrush(Color.FromArgb(0x66, 0x00, 0x00, 0x00)),
+    };
+
+    /// <summary>
+    /// 预览：一块示意「桌面」（彩色渐变 + 几个色块）+ 底部任务栏条。任务栏条 = 桌面底部的模糊副本（亚克力 / 毛玻璃时）+ 所选颜色与透明度 + 图标。
+    /// 颜色和透明度与实际设置的值完全一致；模糊强度由系统决定，这里只做示意。
+    /// </summary>
+    private FrameworkElement BuildPreview()
+    {
+        _wall.Background = new LinearGradientBrush(new GradientStopCollection
+        {
+            new(Color.FromRgb(0x0E, 0xA5, 0xE9), 0), new(Color.FromRgb(0x25, 0x63, 0xEB), 0.5), new(Color.FromRgb(0xF5, 0x9E, 0x0B), 1),
+        }, new Point(0, 0), new Point(1, 1));
+        void Blob(double x, double y, double d, Color c)
+        {
+            var e = new Ellipse { Width = d, Height = d, Fill = new SolidColorBrush(c), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(x, y, 0, 0) };
+            _wall.Children.Add(e);
+        }
+        Blob(30, 40, 90, Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF));
+        Blob(170, 70, 120, Color.FromArgb(0xCC, 0x16, 0xA3, 0x4A));
+        Blob(300, 20, 80, Color.FromArgb(0xCC, 0xDC, 0x26, 0x26));
+        var host = new Grid { Height = 150, ClipToBounds = true };
+        host.Children.Add(_wall);
+
+        var strip = new Grid { Height = 36, VerticalAlignment = VerticalAlignment.Bottom, ClipToBounds = true };
+        _stripBlur.Margin = new Thickness(-24);
+        _stripBlur.Effect = new BlurEffect { Radius = 24, KernelType = KernelType.Gaussian };
+        strip.Children.Add(_stripBlur);
+        strip.Children.Add(_stripTint);
+        var icons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        for (var i = 0; i < 6; i++)
+            icons.Children.Add(new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(4), Margin = new Thickness(5, 0, 5, 0), Background = new SolidColorBrush(Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF)) });
+        strip.Children.Add(icons);
+        host.Children.Add(strip);
+        // 桌面底部 36px 的副本，作为任务栏条的「背后」内容
+        host.SizeChanged += (_, e) =>
+        {
+            var w = Math.Max(1, e.NewSize.Width);
+            var h = Math.Max(1, e.NewSize.Height);
+            _stripBlur.Fill = new VisualBrush(_wall) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(-24, h - 36 - 24, w + 48, 36 + 48), Stretch = Stretch.Fill };
+        };
+
+        var frame = new Border { CornerRadius = new CornerRadius(10), ClipToBounds = true, Child = host, BorderThickness = new Thickness(1) };
+        frame.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
+        // 圆角裁剪
+        host.SizeChanged += (_, e) => host.Clip = new RectangleGeometry(new Rect(e.NewSize), 9, 9);
+        _previewLabel.Margin = new Thickness(0, Sp.S2, 0, 0);
+        return Stack(frame, _previewLabel);
+    }
+
+    // ───────────── 状态与交互 ─────────────
 
     private void Load()
     {
         _suppress = true;
         var s = AppSettings.Current;
-        var mode = Enum.TryParse<TaskbarMode>(s.TaskbarMode, true, out var m) ? m : TaskbarMode.Default;
-        foreach (var rb in _modes) rb.IsChecked = (TaskbarMode)rb.Tag == mode;
-        var rgb = s.TaskbarColor & 0xFFFFFF;
-        var idx = Array.FindIndex(Colors, c => c.Rgb == rgb);
-        _color.SelectedIndex = idx < 0 ? 0 : idx;
-        _alpha.Value = (s.TaskbarColor >> 24) & 0xFF;
-        _alphaText.Text = $"不透明度 {_alpha.Value * 100 / 255:0}%";
-        _autostart.IsChecked = TaskbarService.IsAutoStartEnabledSync();
-        UpdatePreview();
-        UpdateState();
+        _rgb = s.TaskbarColor & 0xFFFFFF;
+        BuildSwatches();
+        _alpha.Value = Math.Round(((s.TaskbarColor >> 24) & 0xFF) * 100.0 / 255);
+        _alphaText.Text = $"{_alpha.Value:0}%";
+        SelectCombo(_maxMode, s.TaskbarMaximizedMode);
+        SelectCombo(_startMode, s.TaskbarStartMode);
+        foreach (ComboBoxItem it in _keepAlive.Items) if (it.Tag is int ms && ms == s.TaskbarKeepAliveMs) _keepAlive.SelectedItem = it;
+        if (_keepAlive.SelectedItem == null) _keepAlive.SelectedIndex = 1;
         _suppress = false;
+        RefreshVisuals();
+        UpdateState();
+        UpdateNotices();
     }
 
-    private void UpdatePreview()
+    private static void SelectCombo(ComboBox cb, string key)
     {
-        var c = Colors[Math.Max(0, _color.SelectedIndex)].Rgb;
-        _preview.Background = new SolidColorBrush(Color.FromArgb((byte)_alpha.Value, (byte)(c >> 16), (byte)(c >> 8), (byte)c));
+        foreach (ComboBoxItem it in cb.Items)
+            if (string.Equals(it.Tag as string, key, StringComparison.OrdinalIgnoreCase)) { cb.SelectedItem = it; return; }
+        cb.SelectedIndex = 0;
     }
 
-    private void UpdateState()
+    private void BuildSwatches()
     {
-        _state.Text = TaskbarService.IsRunning
-            ? $"当前：{TaskbarService.ModeText(Enum.Parse<TaskbarMode>(AppSettings.Current.TaskbarMode, true))}（正在保持，关闭主窗口会缩到托盘）"
-            : "当前：系统默认";
+        _swatchPanel.Children.Clear();
+        var list = Swatches.ToList();
+        if (!list.Any(c => c.Rgb == _rgb)) list.Add(("自定义（已保存的颜色）", _rgb));
+        foreach (var (name, rgb) in list)
+        {
+            var c = Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+            var dot = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(14), Background = new SolidColorBrush(c), BorderThickness = new Thickness(1) };
+            dot.SetResourceReference(Border.BorderBrushProperty, "ControlStrokeColorDefaultBrush");
+            var ring = new Border { Width = 36, Height = 36, CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(2), Child = dot, Margin = new Thickness(0, 0, Sp.S1, Sp.S1), Tag = rgb, ToolTip = name, Cursor = System.Windows.Input.Cursors.Hand, Focusable = true, Background = Brushes.Transparent };
+            ring.SetResourceReference(FrameworkElement.FocusVisualStyleProperty, "BrandFocusVisual");
+            System.Windows.Automation.AutomationProperties.SetName(ring, "颜色：" + name);
+            void Pick() { _rgb = rgb; CommitColor(saveNow: true); }
+            ring.MouseLeftButtonUp += (_, _) => Pick();
+            ring.KeyDown += (_, e) => { if (e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space) { e.Handled = true; Pick(); } };
+            _swatchPanel.Children.Add(ring);
+        }
     }
 
-    private void Apply()
+    private uint CurrentArgb => ((uint)Math.Round(_alpha.Value * 255 / 100) << 24) | _rgb;
+
+    /// <summary>颜色或透明度变化：内存里的设置和引擎立即更新（任务栏马上变），写盘节流（拖动滑块时不会每个刻度写一次文件）。</summary>
+    private void CommitColor(bool saveNow)
     {
-        var mode = _modes.FirstOrDefault(r => r.IsChecked == true)?.Tag as TaskbarMode? ?? TaskbarMode.Default;
-        var c = Colors[Math.Max(0, _color.SelectedIndex)].Rgb;
+        var s = AppSettings.Current;
+        s.TaskbarColor = CurrentArgb;
+        if (saveNow) s.Save(); else s.SaveSoon();
+        if (TaskbarService.IsRunning) TaskbarService.UpdateConfig();
+        RefreshVisuals();
+    }
+
+    private void SelectMode(TaskbarMode mode)
+    {
         var s = AppSettings.Current;
         s.TaskbarMode = mode.ToString();
-        s.TaskbarColor = ((uint)_alpha.Value << 24) | c;
+        s.TaskbarColor = CurrentArgb;
         s.Save();
-        UpdatePreview();
         try
         {
             if (mode == TaskbarMode.Default)
             {
                 TaskbarService.Stop();
-                if (!s.KeepInTray) TrayIcon.Hide();
+                if (!s.KeepInTray && !FloatingMonitor.IsOpen) TrayIcon.Hide();
             }
             else
             {
@@ -139,12 +349,116 @@ public sealed class TaskbarEffectPage : ToolPage
             }
         }
         catch (Exception e) { Shell.ShowError("任务栏效果", e); }
+        RefreshVisuals();
         UpdateState();
+        UpdateNotices();
+    }
+
+    private void SaveStateRule(ComboBox cb, Action<string> set)
+    {
+        if (cb.SelectedItem is not ComboBoxItem { Tag: string key }) return;
+        set(key);
+        AppSettings.Current.Save();
+        if (TaskbarService.IsRunning) TaskbarService.UpdateConfig();
+    }
+
+    private void RefreshVisuals()
+    {
+        var mode = TaskbarService.DesktopMode;
+        foreach (var (m, tile) in _modeTiles)
+        {
+            var sel = m == mode;
+            tile.BorderThickness = new Thickness(sel ? 2 : 1);
+            tile.Padding = sel ? new Thickness(Sp.S3 - 1) : new Thickness(Sp.S3);
+            if (sel) tile.SetResourceReference(Border.BorderBrushProperty, "AccentFillColorDefaultBrush");
+            else tile.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
+            tile.SetResourceReference(Border.BackgroundProperty, sel ? "CardBackgroundFillColorSecondaryBrush" : "CardBackgroundFillColorDefaultBrush");
+        }
+        foreach (Border ring in _swatchPanel.Children)
+        {
+            var sel = ring.Tag is uint v && v == _rgb;
+            if (sel) ring.SetResourceReference(Border.BorderBrushProperty, "AccentFillColorDefaultBrush");
+            else ring.BorderBrush = Brushes.Transparent;
+        }
+
+        // 颜色对当前模式是否有意义
+        var usesColor = mode is TaskbarMode.Acrylic or TaskbarMode.Blur or TaskbarMode.Tinted or TaskbarMode.Opaque;
+        _alpha.IsEnabled = mode is not TaskbarMode.Opaque and not TaskbarMode.Clear;
+        _colorHint.Text = mode switch
+        {
+            TaskbarMode.Default => "当前是系统默认外观，颜色和不透明度会在选择其他效果后生效。",
+            TaskbarMode.Clear => "全透明不使用颜色；最大化等其他情况选了亚克力 / 纯色时仍会用这里的颜色。",
+            TaskbarMode.Opaque => "不透明纯色会忽略不透明度。",
+            TaskbarMode.Acrylic => "亚克力的不透明度最低按 1% 处理（0% 会导致任务栏拖动卡顿）。",
+            _ => usesColor ? "改动会立即作用到任务栏。" : "",
+        };
+
+        // 预览：颜色、透明度与设置完全一致
+        var a = (byte)Math.Round(_alpha.Value * 255 / 100);
+        var c = Color.FromRgb((byte)(_rgb >> 16), (byte)(_rgb >> 8), (byte)_rgb);
+        _stripBlur.Visibility = mode is TaskbarMode.Acrylic or TaskbarMode.Blur ? Visibility.Visible : Visibility.Collapsed;
+        _stripTint.Fill = mode switch
+        {
+            TaskbarMode.Clear => Brushes.Transparent,
+            TaskbarMode.Opaque => new SolidColorBrush(c),
+            TaskbarMode.Default => new SolidColorBrush(Color.FromArgb(0xE6, 0x20, 0x20, 0x20)),
+            TaskbarMode.Acrylic => new SolidColorBrush(Color.FromArgb(Math.Max(a, (byte)1), c.R, c.G, c.B)),
+            _ => new SolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B)),
+        };
+        _previewLabel.Text = mode == TaskbarMode.Default
+            ? "预览：系统默认外观（示意）"
+            : $"预览：{TaskbarService.ModeText(mode)}" + (usesColor && mode != TaskbarMode.Opaque ? $" · 不透明度 {_alpha.Value:0}%" : "") + (mode is TaskbarMode.Acrylic or TaskbarMode.Blur ? " · 模糊强度由系统决定，此处为示意" : "");
+    }
+
+    private void UpdateState()
+    {
+        var running = TaskbarService.IsRunning;
+        var mode = TaskbarService.DesktopMode;
+        var st = TaskbarEngine.Status;
+        if (_shownRunning != running || _stateTile.Child == null)
+        {
+            _shownRunning = running;
+            _stateTile.Child = running ? SymbolTile(SymbolRegular.CheckmarkCircle24, Palette.Success) : SymbolTile(SymbolRegular.Info24, Palette.Brand);
+        }
+        _stopBtn.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
+        if (running)
+        {
+            _stateTitle.Text = $"正在保持：{TaskbarService.ModeText(mode)}";
+            var parts = new List<string> { st.TaskbarCount > 0 ? $"已接管 {st.TaskbarCount} 条任务栏" : "正在查找任务栏…" };
+            if (st.MaximizedMonitors > 0) parts.Add($"{st.MaximizedMonitors} 块屏幕有最大化窗口");
+            if (st.StartOpen) parts.Add("开始菜单 / 搜索已打开");
+            parts.Add("关闭主窗口会缩到托盘继续保持");
+            _stateSub.Text = string.Join(" · ", parts);
+        }
+        else
+        {
+            _stateTitle.Text = "未启用（系统默认外观）";
+            _stateSub.Text = "在下方选择一种效果即可开始。效果需要本程序在后台运行（托盘图标）。";
+        }
+    }
+
+    private bool? _shownRunning;
+
+    /// <summary>兼容提示：只在真的有问题时出现（打开页面和切换效果时刷新，不随每秒的状态刷新重建）。</summary>
+    private void UpdateNotices()
+    {
+        var mode = TaskbarService.DesktopMode;
+        // 兼容提示：只在真的有问题时出现
+        _notices.Children.Clear();
+        if (TaskbarService.IsXamlTaskbar)
+            _notices.Children.Add(Info("这台电脑上可能无效", $"Windows 11 22H2 及以后（当前内部版本 {SystemActions.OsBuild}）的任务栏由新界面框架绘制，本程序不注入资源管理器，所以效果可能完全看不到或只在部分区域生效。", InfoBarSeverity.Warning));
+        else if (SystemActions.OsBuild >= 22000)
+            _notices.Children.Add(Info("Windows 11 提示", "Windows 11 21H2 上效果可能不完整（未在真机验证）。", InfoBarSeverity.Informational));
+        if (TaskbarService.SystemTransparencyEnabled == false && mode is TaskbarMode.Acrylic or TaskbarMode.Blur)
+            _notices.Children.Add(Info("系统「透明效果」已关闭", "亚克力和毛玻璃需要打开它才会生效，可在本页最下方打开；或者改用「半透明纯色」。", InfoBarSeverity.Warning));
+        foreach (FrameworkElement n in _notices.Children) n.Margin = new Thickness(0, Sp.S2, 0, 0);
     }
 
     private async Task ToggleAutostartAsync()
     {
+        if (_suppress) return;
         var on = _autostart.IsChecked == true;
+        _autostart.IsEnabled = false;
         try
         {
             await TaskbarService.SetAutoStartAsync(on);
@@ -154,8 +468,10 @@ public sealed class TaskbarEffectPage : ToolPage
         {
             Shell.ShowError("开机自动启动", e);
         }
+        var now = await Task.Run(TaskbarService.IsAutoStartEnabledSync);
         _suppress = true;
-        _autostart.IsChecked = TaskbarService.IsAutoStartEnabledSync();
+        _autostart.IsChecked = now;
         _suppress = false;
+        _autostart.IsEnabled = true;
     }
 }

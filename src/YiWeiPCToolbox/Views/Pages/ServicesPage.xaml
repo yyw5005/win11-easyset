@@ -56,7 +56,7 @@
                                     <c:Pill Margin="0,2,4,2" Text="{Binding Status}" Tone="Info" />
                                 </WrapPanel>
                                 <TextBlock Margin="0,4,0,0" Style="{StaticResource CaptionText}" Text="{Binding Impact}" />
-                                <TextBlock Margin="0,4,0,0" FontSize="11" Foreground="{DynamicResource TextFillColorTertiaryBrush}">
+                                <TextBlock Margin="0,4,0,0" FontSize="{StaticResource FontCaption}" Foreground="{DynamicResource TextFillColorTertiaryBrush}">
                                     <Run Text="{Binding Name, Mode=OneWay}" />
                                     <Run Text=" · Windows 默认：" />
                                     <Run Text="{Binding DefaultText, Mode=OneWay}" />

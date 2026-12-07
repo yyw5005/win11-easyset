@@ -113,19 +113,19 @@ public sealed class SystemManagerPage : ToolPage
         r.Margin = new Thickness(12, 0, 0, 0);
         Grid.SetColumn(r, 1);
         g.Children.Add(r);
-        return Card(g, new Thickness(0, 0, 0, 6), new Thickness(16, 10, 16, 10));
+        return Card(g, new Thickness(0, 0, 0, 8), new Thickness(16, 12, 16, 12));
     }
 
     private static Button SmallBtn(string text, Func<Task> onClick, bool danger = false)
     {
         var b = Btn(text, null, onClick, danger: danger);
-        b.Margin = new Thickness(6, 0, 0, 0);
+        b.Margin = new Thickness(8, 0, 0, 0);
         return b;
     }
 
     private static TextBlock Metric(string value, string caption, double width)
     {
-        var t = Text(value, 13, true, wrap: false);
+        var t = Text(value, Fs.BodySmall, true, wrap: false);
         t.Width = width;
         t.TextAlignment = TextAlignment.Right;
         t.ToolTip = caption;
@@ -190,7 +190,7 @@ public sealed class SystemManagerPage : ToolPage
         }
         foreach (var p in rows.Take(MaxRows))
         {
-            var title = Row(Text(p.Desc.Length > 0 ? p.Desc : p.Name, 14, true, wrap: false));
+            var title = Row(Text(p.Desc.Length > 0 ? p.Desc : p.Name, Fs.Body, true, wrap: false));
             if (p.Desc.Length > 0 && !p.Desc.Equals(p.Name, StringComparison.OrdinalIgnoreCase)) title.Children.Add(MakePill(p.Name, PillTone.Neutral));
             if (SystemManagerService.IsCritical(p)) title.Children.Add(MakePill("系统关键", PillTone.Info));
             if (p.Path.Length > 0 && _signs.TryGetValue(p.Path, out var si)) title.Children.Add(MakePill(si.Text, si.Tone));
@@ -219,7 +219,7 @@ public sealed class SystemManagerPage : ToolPage
     private async Task KillAsync(ProcRow p)
     {
         var tree = new CheckBox { Content = "同时结束它启动的子进程", Margin = new Thickness(0, 12, 0, 0) };
-        var body = Stack(Text($"确定要结束「{(p.Desc.Length > 0 ? p.Desc : p.Name)}」（{p.Name}，PID {p.Pid}）吗？", 14),
+        var body = Stack(Text($"确定要结束「{(p.Desc.Length > 0 ? p.Desc : p.Name)}」（{p.Name}，PID {p.Pid}）吗？", Fs.Body),
             Caption("它没保存的内容会丢失。结束进程无法撤销，只会记在操作历史里。"), tree);
         if (await Shell.Dialogs.ShowAsync("结束进程", body, "结束进程") != ContentDialogResult.Primary) return;
         await SystemManagerService.KillAsync(p, tree.IsChecked == true);
@@ -277,10 +277,10 @@ public sealed class SystemManagerPage : ToolPage
         foreach (var s in rows.Take(MaxRows))
         {
             var row = s;
-            var title = Row(Text(s.Display, 14, true, wrap: false),
+            var title = Row(Text(s.Display, Fs.Body, true, wrap: false),
                 MakePill(s.Status, s.Status == "正在运行" ? PillTone.Success : PillTone.Neutral));
             if (s.ThirdParty) title.Children.Add(MakePill("第三方", PillTone.Info));
-            var left = Stack(title, Caption($"服务名 {s.Name}{(s.Desc.Length > 0 ? "　" + s.Desc : "")}", false));
+            var left = Stack(title, Caption($"服务名 {s.Name}{(s.Desc.Length > 0 ? " · " + s.Desc : "")}", false));
             left.ToolTip = s.ImagePath.Length > 0 ? s.ImagePath : null;
             var mode = new System.Windows.Controls.ComboBox { MinWidth = 150, VerticalAlignment = VerticalAlignment.Center };
             foreach (var m in new[] { StartMode.Auto, StartMode.DelayedAuto, StartMode.Manual, StartMode.Disabled }) mode.Items.Add(ServiceOptimizer.ModeText(m));
@@ -358,9 +358,9 @@ public sealed class SystemManagerPage : ToolPage
         foreach (var t in rows.Take(MaxRows))
         {
             var row = t;
-            var title = Row(Text(t.Name, 14, true, wrap: false), MakePill(t.StateText, t.Enabled ? PillTone.Success : PillTone.Neutral));
+            var title = Row(Text(t.Name, Fs.Body, true, wrap: false), MakePill(t.StateText, t.Enabled ? PillTone.Success : PillTone.Neutral));
             if (t.IsMicrosoft) title.Children.Add(MakePill("Microsoft", PillTone.Info));
-            var sub = $"{t.Folder}{(t.Author.Length > 0 ? "　作者 " + t.Author : "")}";
+            var sub = $"{t.Folder}{(t.Author.Length > 0 ? " · 作者 " + t.Author : "")}";
             var left = Stack(title, Caption(sub, false), Caption(t.Exec.Length > 0 ? t.Exec : "（没有可显示的命令）", false));
             left.ToolTip = t.Desc.Length > 0 ? t.Desc : null;
             var sw = new ToggleSwitch { IsChecked = t.Enabled, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), ToolTip = "启用 / 禁用" };
@@ -427,7 +427,7 @@ public sealed class SystemManagerPage : ToolPage
                     valueView = sp;
                 }
                 else valueView = Caption(e.Value, false);
-                var left = Stack(Row(Text(e.Name, 14, true, wrap: false), e.Expand ? MakePill("可展开", PillTone.Neutral) : new TextBlock()), valueView);
+                var left = Stack(Row(Text(e.Name, Fs.Body, true, wrap: false), e.Expand ? MakePill("可展开", PillTone.Neutral) : new TextBlock()), valueView);
                 var buttons = new List<UIElement> { SmallBtn("编辑", () => EditEnvAsync(row)) };
                 if (e.Name.Equals("Path", StringComparison.OrdinalIgnoreCase)) buttons.Add(SmallBtn("清理无效项", () => CleanPathAsync(row)));
                 else buttons.Add(SmallBtn("删除", () => DeleteEnvAsync(row), danger: true));

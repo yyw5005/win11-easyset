@@ -46,7 +46,7 @@ public sealed class WallpaperPage : ToolPage
         // 分类
         foreach (var c in WallpaperService.Categories)
         {
-            var b = new Button { Content = c.Title, Icon = new SymbolIcon { Symbol = ChipSymbol(c.Key), FontSize = 15 }, Margin = new Thickness(0, 0, 8, 4), Padding = new Thickness(12, 6, 12, 6), Tag = c.Key };
+            var b = new Button { Content = c.Title, Icon = new SymbolIcon { Symbol = ChipSymbol(c.Key), FontSize = Fs.Subtitle }, Margin = new Thickness(0, 0, 8, 4), Padding = new Thickness(12, 8, 12, 8), Tag = c.Key };
             b.Click += async (_, _) => await SwitchAsync(c.Key);
             _chips.Children.Add(b);
         }
@@ -88,7 +88,7 @@ public sealed class WallpaperPage : ToolPage
         bar.Children.Add(fitRow);
         bar.Children.Add(monRow);
         bar.Children.Add(daily);
-        Add(Card(bar, padding: new Thickness(16, 10, 16, 10)));
+        Add(Card(bar, padding: new Thickness(16, 12, 16, 12)));
 
         _hint.Margin = new Thickness(2, 4, 0, 0);
         Add(_hint);
@@ -316,7 +316,7 @@ public sealed class WallpaperPage : ToolPage
             {
                 Background = new SolidColorBrush(Color.FromArgb(0xB0, 0, 0, 0)), CornerRadius = new CornerRadius(4), Padding = new Thickness(6, 1, 6, 1),
                 Margin = new Thickness(8), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
-                Child = new TextBlock { Text = item.BadgeText, Foreground = Brushes.White, FontSize = 11, FontWeight = FontWeights.SemiBold },
+                Child = new TextBlock { Text = item.BadgeText, Foreground = Brushes.White, FontSize = Fs.Caption, FontWeight = FontWeights.SemiBold },
             };
             imgHost.Children.Add(badge);
         }
@@ -342,7 +342,7 @@ public sealed class WallpaperPage : ToolPage
         item.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(WallpaperItem.IsBusy)) busy.Visibility = item.IsBusy ? Visibility.Visible : Visibility.Collapsed; };
 
         // 文字区：标题 + 来源 / 作者 + 收藏
-        var fav = new Button { Appearance = ControlAppearance.Transparent, Padding = new Thickness(6), VerticalAlignment = VerticalAlignment.Top, ToolTip = "收藏" };
+        var fav = new Button { Appearance = ControlAppearance.Transparent, Padding = new Thickness(8), VerticalAlignment = VerticalAlignment.Top, ToolTip = "收藏" };
         void UpdateFav()
         {
             var icon = new SymbolIcon { Symbol = SymbolRegular.Heart24, Filled = item.IsFavorite };
@@ -361,7 +361,7 @@ public sealed class WallpaperPage : ToolPage
         var textGrid = new Grid { Margin = new Thickness(10, 8, 4, 10) };
         textGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         textGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var title = Text(item.Title, 13, true, wrap: false);
+        var title = Text(item.Title, Fs.BodySmall, true, wrap: false);
         title.ToolTip = item.Title;
         var credit = Caption($"{item.SourceText} · {item.Credit}", false);
         credit.ToolTip = $"{item.SourceText}\n{item.Credit}{(item.Record.PageUrl.Length > 0 ? "\n" + item.Record.PageUrl : "")}";
@@ -369,7 +369,7 @@ public sealed class WallpaperPage : ToolPage
         Grid.SetColumn(fav, 1);
         textGrid.Children.Add(fav);
 
-        var card = new Border { Margin = new Thickness(6), Padding = new Thickness(0), Child = Stack(imgHost, textGrid) };
+        var card = new Border { Margin = new Thickness(8), Padding = new Thickness(0), Child = Stack(imgHost, textGrid) };
         card.SetResourceReference(StyleProperty, "CardBorder");
         card.Padding = new Thickness(0);
         return HoverLift(card);
@@ -390,7 +390,7 @@ public sealed class WallpaperPage : ToolPage
         var b = Btn(text, glyph, onClick, primary);
         b.Padding = new Thickness(10, 4, 10, 4);
         b.Margin = new Thickness(3, 0, 3, 0);
-        b.FontSize = 12;
+        b.FontSize = Fs.Caption;
         return b;
     }
 
@@ -466,7 +466,7 @@ public sealed class WallpaperPage : ToolPage
         imgHost.Children.Add(img);
         imgHost.Children.Add(ring);
         var info = Stack(
-            Text(item.Title, 14, true),
+            Text(item.Title, Fs.Body, true),
             Caption($"来源：{item.SourceText}{(item.ResolutionText.Length > 0 ? "  ·  分辨率 " + item.ResolutionText : "")}"),
             Caption("署名：" + item.Credit));
         info.Margin = new Thickness(0, 12, 0, 0);

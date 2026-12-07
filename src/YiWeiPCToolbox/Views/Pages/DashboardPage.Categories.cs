@@ -83,14 +83,14 @@ public partial class DashboardPage
         var tile = SymbolTile(symbol, Palette.Brand, 38);
         tile.CornerRadius = new CornerRadius(19);
         g.Children.Add(tile);
-        var mainT = Text(main, 14, true, wrap: false);
+        var mainT = Text(main, Fs.Body, true, wrap: false);
         var sub = Caption("", false);
         var t = Stack(Caption(title, false), mainT, sub);
         t.Margin = new Thickness(12, 0, 4, 0);
         t.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(t, 1);
         g.Children.Add(t);
-        var card = Card(g, new Thickness(0, 0, 10, 0), new Thickness(14, 10, 14, 10));
+        var card = Card(g, new Thickness(0, 0, 8, 0), new Thickness(16, 12, 16, 12));
         card.CornerRadius = new CornerRadius(14);
         return (Clickable(card, () => Shell.Navigate(page), title), mainT, sub);
     }
@@ -124,7 +124,7 @@ public partial class DashboardPage
     {
         var icon = SymbolTile(symbol, Palette.Brand, 48);
         icon.HorizontalAlignment = HorizontalAlignment.Center;
-        var label = Text(title, 13, false, wrap: false);
+        var label = Text(title, Fs.BodySmall, false, wrap: false);
         label.HorizontalAlignment = HorizontalAlignment.Center;
         label.Margin = new Thickness(0, 8, 0, 0);
         var b = new Button { Content = Stack(icon, label), ToolTip = title };
@@ -159,15 +159,15 @@ public partial class DashboardPage
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.Children.Add(SymbolTile(symbol, color, 44));
-        var t = Stack(Caption(title, false), Text(main, 16, true, wrap: false), Caption(sub, false));
-        t.Margin = new Thickness(14, 0, 8, 0);
+        var t = Stack(Caption(title, false), Text(main, Fs.Subtitle, true, wrap: false), Caption(sub, false));
+        t.Margin = new Thickness(16, 0, 8, 0);
         t.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(t, 1);
         g.Children.Add(t);
         var arrow = Glyph(Glyphs.ChevronRight, 12, "TextFillColorSecondaryBrush");
         Grid.SetColumn(arrow, 2);
         g.Children.Add(arrow);
-        var card = Card(g, new Thickness(4), new Thickness(16, 14, 16, 14));
+        var card = Card(g, new Thickness(4), new Thickness(16, 12, 16, 12));
         return Clickable(card, () => Shell.Navigate(page), $"{title}：{main}");
     }
 }

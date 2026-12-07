@@ -106,8 +106,8 @@ internal static class QuickToolsV16
     {
         var drivers = await V16Services.PrinterDriversAsync();
         if (drivers.Count == 0) throw new FriendlyException("本机没有可用的打印机驱动。请先到打印机厂商官网下载安装驱动，再回来添加。");
-        var ip = new System.Windows.Controls.TextBox { MinWidth = 340, Margin = new Thickness(0, 0, 0, 6) };
-        var name = new System.Windows.Controls.TextBox { MinWidth = 340, Margin = new Thickness(0, 0, 0, 6), Text = "网络打印机" };
+        var ip = new System.Windows.Controls.TextBox { MinWidth = 340, Margin = new Thickness(0, 0, 0, 8) };
+        var name = new System.Windows.Controls.TextBox { MinWidth = 340, Margin = new Thickness(0, 0, 0, 8), Text = "网络打印机" };
         var drv = new ComboBox { MinWidth = 340 };
         foreach (var d in drivers) drv.Items.Add(d);
         drv.SelectedIndex = 0;
@@ -127,9 +127,9 @@ internal static class QuickToolsV16
 
     private static async Task<string?> ConnectShareAsync()
     {
-        System.Windows.Controls.TextBox Box(string tip) => new() { MinWidth = 340, Margin = new Thickness(0, 0, 0, 6), ToolTip = tip };
+        System.Windows.Controls.TextBox Box(string tip) => new() { MinWidth = 340, Margin = new Thickness(0, 0, 0, 8), ToolTip = tip };
         var path = Box(@"例如 \\192.168.1.10\share"); var user = Box("NAS / 共享电脑上的用户名");
-        var pwd = new System.Windows.Controls.PasswordBox { MinWidth = 340, Margin = new Thickness(0, 0, 0, 6) };
+        var pwd = new System.Windows.Controls.PasswordBox { MinWidth = 340, Margin = new Thickness(0, 0, 0, 8) };
         var panel = Stack(Caption(@"共享路径（\\设备名或IP\共享文件夹）："), path, Caption("用户名："), user, Caption("密码："), pwd,
             Caption("密码只交给 Windows 的 net use 命令，由系统保存在「凭据管理器」里，本程序不保存。连接后下次开机自动重连。"));
         if (await Shell.Dialogs.ShowAsync("用账号密码连接共享", panel, "连接") != ContentDialogResult.Primary) return null;

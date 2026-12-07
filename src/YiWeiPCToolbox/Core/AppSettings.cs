@@ -15,8 +15,14 @@ public sealed class AppSettings
     public Dictionary<string, string> PowerPlanGuids { get; set; } = new();
 
     // v1.1：任务栏效果
-    public string TaskbarMode { get; set; } = "Default";   // Default | Clear | Acrylic | Blur | Tinted
+    public string TaskbarMode { get; set; } = "Default";   // Default | Clear | Acrylic | Blur | Tinted | Opaque（桌面 / 普通状态）
     public uint TaskbarColor { get; set; } = 0x40000000;    // ARGB，默认 25% 不透明黑色
+    /// <summary>v1.8.0：该屏有最大化窗口时的效果（Same = 与普通状态相同）。默认亚克力，保证文字可读。</summary>
+    public string TaskbarMaximizedMode { get; set; } = "Acrylic";
+    /// <summary>v1.8.0：开始菜单 / 搜索 / 通知中心打开时的效果（默认交回系统，避免与资源管理器争抢造成闪烁）。</summary>
+    public string TaskbarStartMode { get; set; } = "Default";
+    /// <summary>v1.8.0：兜底保持间隔（毫秒）：30 / 50 / 100。</summary>
+    public int TaskbarKeepAliveMs { get; set; } = 50;
     /// <summary>关闭主窗口时最小化到托盘（任务栏效果运行时总是如此）。</summary>
     public bool KeepInTray { get; set; }
 
@@ -65,6 +71,9 @@ public sealed class AppSettings
     /// <summary>v1.7.0：不透明度 0.4 ~ 1。</summary>
     public double FloatingOpacity { get; set; } = 1.0;
 
+    /// <summary>v1.8.0：上次提示「程序意外退出」的时间（只提示比它新的崩溃记录）。</summary>
+    public DateTime? LastCrashNotified { get; set; }
+
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     private static AppSettings? _current;
     public static AppSettings Current => _current ??= Load();
@@ -83,9 +92,42 @@ public sealed class AppSettings
         return new AppSettings();
     }
 
+    private static readonly object SaveLock = new();
+    private static System.Threading.Timer? _debounce;
+
+    /// <summary>立即保存（先写临时文件再替换，断电或崩溃时不会把设置文件写坏）。</summary>
     public void Save()
     {
-        try { File.WriteAllText(AppInfo.SettingsFile, JsonSerializer.Serialize(this, Json)); }
-        catch (Exception e) { Logger.Warn("保存程序设置失败：" + e.Message); }
+        lock (SaveLock)
+        {
+            _debounce?.Dispose();
+            _debounce = null;
+            try
+            {
+                var json = JsonSerializer.Serialize(this, Json);
+                var tmp = AppInfo.SettingsFile + ".tmp";
+                File.WriteAllText(tmp, json);
+                File.Move(tmp, AppInfo.SettingsFile, true);
+            }
+            catch (Exception e) { Logger.Warn("保存程序设置失败：" + e.Message); }
+        }
+    }
+
+    /// <summary>v1.8.0：节流保存（滑块拖动等高频修改用），最后一次修改后 400ms 才写盘。</summary>
+    public void SaveSoon()
+    {
+        lock (SaveLock)
+        {
+            _debounce?.Dispose();
+            _debounce = new System.Threading.Timer(_ => Save(), null, 400, System.Threading.Timeout.Infinite);
+        }
+    }
+
+    /// <summary>退出前调用：把还没写盘的节流保存立即写入。</summary>
+    public static void Flush()
+    {
+        bool pending;
+        lock (SaveLock) pending = _debounce != null;
+        if (pending) _current?.Save();
     }
 }

@@ -83,20 +83,60 @@ public static class HistoryService
         }
         catch (Exception e)
         {
-            Logger.Warn("读取操作历史失败：" + e.Message);
+            // v1.8.0：文件损坏时先另存一份，避免下次保存把旧历史覆盖掉
+            try { File.Copy(AppInfo.HistoryFile, AppInfo.HistoryFile + $".损坏-{DateTime.Now:yyyyMMdd-HHmmss}.bak", true); } catch { }
+            Logger.Warn("读取操作历史失败（已备份原文件）：" + e.Message);
         }
     }
 
+    private static readonly object WriteLock = new();
+    private static List<HistoryEntry>? _pending;
+    private static bool _writerScheduled;
+
+    /// <summary>
+    /// v1.8.0：后台合并保存。调用方（界面线程）只复制一份列表引用，序列化和写盘在后台进行；
+    /// 500 毫秒内的多次修改只写一次；先写临时文件再替换，断电或崩溃不会把 history.json 写坏。
+    /// </summary>
     public static void Save()
     {
-        try
+        List<HistoryEntry> snapshot;
+        try { snapshot = Entries.Take(1000).ToList(); }
+        catch (Exception e) { Logger.Warn("保存操作历史失败：" + e.Message); return; }
+        lock (WriteLock)
         {
-            var snapshot = Entries.Take(1000).ToList();
-            File.WriteAllText(AppInfo.HistoryFile, JsonSerializer.Serialize(snapshot, Json));
+            _pending = snapshot;
+            if (_writerScheduled) return;
+            _writerScheduled = true;
         }
-        catch (Exception e)
+        _ = Task.Run(async () =>
         {
-            Logger.Warn("保存操作历史失败：" + e.Message);
+            await Task.Delay(500);
+            WritePending();
+        });
+    }
+
+    /// <summary>立即写入还没写盘的历史（退出、崩溃时调用）。</summary>
+    public static void Flush() => WritePending();
+
+    private static void WritePending()
+    {
+        List<HistoryEntry>? snapshot;
+        lock (WriteLock)
+        {
+            snapshot = _pending;
+            _pending = null;
+            _writerScheduled = false;
+            if (snapshot == null) return;
+            try
+            {
+                var tmp = AppInfo.HistoryFile + ".tmp";
+                File.WriteAllText(tmp, JsonSerializer.Serialize(snapshot, Json));
+                File.Move(tmp, AppInfo.HistoryFile, true);
+            }
+            catch (Exception e)
+            {
+                Logger.Warn("保存操作历史失败：" + e.Message);
+            }
         }
     }
 
@@ -145,7 +185,9 @@ public static class HistoryService
         }
         else
         {
-            throw new FriendlyException($"「{entry.Title}」修改前的状态未知，无法自动撤销，请手动还原默认值。");
+            throw new FriendlyException(entry.Kind != "tweak" && entry.Snapshot == null
+                ? $"「{entry.Title}」这条记录的类型（{entry.Kind}）在当前版本里没有撤销方法，可能来自更新版本或已移除的功能，请手动还原。"
+                : $"「{entry.Title}」修改前的状态未知，无法自动撤销，请手动还原默认值。");
         }
 
         void Mark()

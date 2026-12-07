@@ -78,7 +78,7 @@ public sealed class BatteryPage : ToolPage
                     bar.VerticalAlignment = VerticalAlignment.Center;
                     Grid.SetColumn(bar, 1);
                     g.Children.Add(bar);
-                    var t = Text($"{p.FullMWh:N0} mWh（{p.FullMWh * 100.0 / p.DesignMWh:0}%）", 13, wrap: false);
+                    var t = Text($"{p.FullMWh:N0} mWh（{p.FullMWh * 100.0 / p.DesignMWh:0}%）", Fs.BodySmall, wrap: false);
                     Grid.SetColumn(t, 2);
                     g.Children.Add(t);
                     list.Children.Add(g);
@@ -97,7 +97,7 @@ public sealed class BatteryPage : ToolPage
 
     private static Border StatCard(string caption, string value, string sub)
     {
-        var v = Text(value, 22, true, wrap: false);
+        var v = Text(value, Fs.Title, true, wrap: false);
         v.ToolTip = value;
         return Card(Stack(Caption(caption, false), v, Caption(sub)), new Thickness(4), new Thickness(16, 12, 16, 12));
     }
@@ -127,9 +127,9 @@ public sealed class CrashLogPage : ToolPage
             var panel = new StackPanel();
             var days30 = events.Where(e => e.Time > DateTime.Now.AddDays(-30)).ToList();
             panel.Children.Add(Cols(3,
-                Card(Stack(Caption("近 30 天蓝屏"), Text(days30.Count(e => e.EventId == 1001).ToString(), 26, true)), new Thickness(4), new Thickness(16, 12, 16, 12)),
-                Card(Stack(Caption("近 30 天异常重启 / 意外关机"), Text(days30.Count(e => e.EventId != 1001).ToString(), 26, true)), new Thickness(4), new Thickness(16, 12, 16, 12)),
-                Card(Stack(Caption("蓝屏转储文件"), Text(dumps.Count.ToString(), 26, true)), new Thickness(4), new Thickness(16, 12, 16, 12))));
+                Card(Stack(Caption("近 30 天蓝屏"), Text(days30.Count(e => e.EventId == 1001).ToString(), Fs.Stat, true)), new Thickness(4), new Thickness(16, 12, 16, 12)),
+                Card(Stack(Caption("近 30 天异常重启 / 意外关机"), Text(days30.Count(e => e.EventId != 1001).ToString(), Fs.Stat, true)), new Thickness(4), new Thickness(16, 12, 16, 12)),
+                Card(Stack(Caption("蓝屏转储文件"), Text(dumps.Count.ToString(), Fs.Stat, true)), new Thickness(4), new Thickness(16, 12, 16, 12))));
 
             panel.Children.Add(Section("事件记录"));
             if (events.Count == 0)
@@ -141,7 +141,7 @@ public sealed class CrashLogPage : ToolPage
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                g.Children.Add(Text(e.Time == DateTime.MinValue ? "时间未知" : e.Time.ToString("yyyy-MM-dd HH:mm"), 13, wrap: false));
+                g.Children.Add(Text(e.Time == DateTime.MinValue ? "时间未知" : e.Time.ToString("yyyy-MM-dd HH:mm"), Fs.BodySmall, wrap: false));
                 var pill = MakePill(e.Kind, tone);
                 pill.Margin = new Thickness(0, 0, 12, 0);
                 Grid.SetColumn(pill, 1);
@@ -151,7 +151,7 @@ public sealed class CrashLogPage : ToolPage
                 d.VerticalAlignment = VerticalAlignment.Center;
                 Grid.SetColumn(d, 2);
                 g.Children.Add(d);
-                panel.Children.Add(Card(g, new Thickness(0, 0, 0, 6), new Thickness(16, 10, 16, 10)));
+                panel.Children.Add(Card(g, new Thickness(0, 0, 0, 8), new Thickness(16, 12, 16, 12)));
             }
 
             panel.Children.Add(Section("蓝屏转储文件（C:\\Windows\\Minidump）"));
@@ -225,7 +225,7 @@ public sealed class EmptyFoldersPage : ToolPage
             foreach (var p in list.Take(2000))
             {
                 var box = new CheckBox { IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
-                var name = Text(p, 13, wrap: false);
+                var name = Text(p, Fs.BodySmall, wrap: false);
                 name.ToolTip = p;
                 var g = new Grid();
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -235,7 +235,7 @@ public sealed class EmptyFoldersPage : ToolPage
                 Grid.SetColumn(name, 1);
                 g.Children.Add(name);
                 _rows.Add((p, box));
-                panel.Children.Add(Card(g, new Thickness(0, 0, 0, 4), new Thickness(12, 6, 12, 6)));
+                panel.Children.Add(Card(g, new Thickness(0, 0, 0, 4), new Thickness(12, 8, 12, 8)));
             }
             if (list.Count > 2000) panel.Children.Add(Caption($"只显示前 2000 个（共 {list.Count} 个）。"));
             _host.Content = panel;
@@ -288,7 +288,7 @@ public sealed class SleepDiagPage : ToolPage
                 var mono = new TextBlock
                 {
                     Text = s.Lines.Count == 0 ? "（没有输出）" : string.Join("\n", s.Lines),
-                    FontFamily = new FontFamily("Cascadia Mono, Consolas, Microsoft YaHei UI"), FontSize = 12,
+                    FontFamily = new FontFamily("Cascadia Mono, Consolas, Microsoft YaHei UI"), FontSize = Fs.Caption,
                     TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0),
                 };
                 mono.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
@@ -326,7 +326,7 @@ public sealed class DeviceTestPage : ToolPage
     private readonly TextBlock _last = Caption("点一下下面的键盘区域，然后按键测试。");
     private readonly TextBlock _count = Caption("");
     private readonly HashSet<string> _tested = new();
-    private readonly StackPanel _progress = new() { Margin = new Thickness(0, 6, 0, 0) };
+    private readonly StackPanel _progress = new() { Margin = new Thickness(0, 8, 0, 0) };
 
     public DeviceTestPage() : base("屏幕与键盘检测", Glyphs.Display, "全屏纯色检查屏幕坏点、漏光；按键检测确认每个键都能正常响应")
     {
@@ -338,11 +338,11 @@ public sealed class DeviceTestPage : ToolPage
         var board = new StackPanel();
         foreach (var row in KeyRows)
         {
-            var wrap = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
+            var wrap = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
             foreach (var k in row)
             {
                 var label = k switch { "LShift" or "RShift" => "Shift", "LCtrl" or "RCtrl" => "Ctrl", "LAlt" or "RAlt" => "Alt", "LWin" => "Win", "Back" => "退格", "Caps" => "大写", "Space" => "空格", _ => k };
-                var t = new TextBlock { Text = label, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                var t = new TextBlock { Text = label, FontSize = Fs.Caption, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
                 t.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
                 var key = new Border
                 {
@@ -419,7 +419,7 @@ public sealed class ScreenTestWindow : Window
         (Color.FromRgb(0, 255, 0), "绿色"), (Color.FromRgb(0, 0, 255), "蓝色"), (Color.FromRgb(128, 128, 128), "灰色"),
     };
     private int _i;
-    private readonly TextBlock _hint = new() { FontSize = 16, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 48) };
+    private readonly TextBlock _hint = new() { FontSize = Fs.Subtitle, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 48) };
 
     public ScreenTestWindow()
     {

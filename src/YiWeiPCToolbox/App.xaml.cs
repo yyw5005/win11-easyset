@@ -20,11 +20,20 @@ public partial class App : Application
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         TaskScheduler.UnobservedTaskException += (_, args) =>
         {
-            Logger.Error("后台任务异常：" + args.Exception.GetBaseException().Message);
+            Logger.Error("后台任务异常：" + args.Exception.GetBaseException());
             args.SetObserved();
         };
+        // v1.8.0：后台线程的未处理异常会直接结束进程，这里先把完整异常写进崩溃记录，并把任务栏交回系统，下次启动时提示导出问题报告
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
             Logger.Error("未处理异常：" + (args.ExceptionObject as Exception)?.ToString());
+            ProblemReport.WriteCrash(args.ExceptionObject as Exception, args.IsTerminating ? "后台线程（程序已退出）" : "后台线程");
+            if (args.IsTerminating)
+            {
+                try { TaskbarEngine.Stop(); } catch { }
+                try { HistoryService.Flush(); AppSettings.Flush(); } catch { }
+            }
+        };
 
         base.OnStartup(e);
         AppFonts.Apply(this);
@@ -72,6 +81,24 @@ public partial class App : Application
         if (AppSettings.Current.CheckSoftwareUpdatesOnStartup) _ = SoftwareUpdateService.BackgroundCheckAsync();
         if (AppSettings.Current.WallpaperDailyBing) WallpaperService.StartDailyTimer();
         Views.FloatingMonitor.RestoreIfEnabled();
+        if (!StartInTray) NotifyPreviousCrash();
+    }
+
+    /// <summary>上次运行崩溃过：提示一次，可直接导出问题报告。</summary>
+    private static void NotifyPreviousCrash()
+    {
+        try
+        {
+            var s = AppSettings.Current;
+            var crashes = ProblemReport.CrashesSince(s.LastCrashNotified);
+            s.LastCrashNotified = DateTime.Now;
+            s.Save();
+            if (crashes.Count == 0) return;
+            Current.Dispatcher.BeginInvoke(() => Shell.Toast.Warning("上次程序意外退出",
+                $"已记录错误信息（{crashes[0].LastWriteTime:MM-dd HH:mm}）。反馈问题时可以附上问题报告，方便定位。",
+                "导出问题报告", Shell.ExportProblemReportAsync), DispatcherPriority.ApplicationIdle);
+        }
+        catch { }
     }
 
     /// <summary>以 --tray 参数启动（开机自启）：只显示托盘图标，不打开主窗口。</summary>
@@ -90,7 +117,11 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        // 退出时：任务栏交回系统默认外观；把节流中的设置与操作历史立即写盘
+        try { TaskbarEngine.Stop(); } catch { }
         TrayIcon.Hide();
+        try { HistoryService.Flush(); } catch { }
+        try { AppSettings.Flush(); } catch { }
         base.OnExit(e);
     }
 
@@ -133,9 +164,21 @@ public partial class App : Application
         finally { _applyingAccent = false; }
     }
 
+    private static readonly Queue<DateTime> RecentErrors = new();
+
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         e.Handled = true;
+        // 同一个错误在布局 / 定时器里反复出现时，10 秒内最多提示 3 次，其余只写日志，避免满屏提示
+        var now = DateTime.Now;
+        while (RecentErrors.Count > 0 && now - RecentErrors.Peek() > TimeSpan.FromSeconds(10)) RecentErrors.Dequeue();
+        RecentErrors.Enqueue(now);
+        if (RecentErrors.Count == 1) ProblemReport.WriteCrash(e.Exception, "界面线程（已拦截，程序继续运行）");
+        if (RecentErrors.Count > 3)
+        {
+            Logger.Error(e.Exception.ToString());
+            return;
+        }
         try
         {
             Shell.ShowError("出现意外错误", e.Exception);

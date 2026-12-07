@@ -151,7 +151,7 @@ public sealed class HardwarePage : ToolPage
                     g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(160) });
                     g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     g.Children.Add(Caption(k));
-                    var t = Text(v, 13);
+                    var t = Text(v, Fs.BodySmall);
                     Grid.SetColumn(t, 1);
                     g.Children.Add(t);
                     body.Children.Add(g);
@@ -192,7 +192,7 @@ public sealed class HardwarePage : ToolPage
         if (temps.Count == 0)
             _temps.Children.Add(SettingRow(Glyphs.Info, "无法读取温度", "这台电脑没有通过 WMI（Windows 管理接口）公开温度传感器。CPU / 显卡温度通常需要驱动级程序读取，本工具不安装驱动，因此不显示估算值。", null));
         else
-            _temps.Children.Add(Cols(Math.Min(4, temps.Count), temps.Select(t => (UIElement)Card(Stack(Caption(t.Name), Text(t.Value, 22, true)), new Thickness(4))).ToArray()));
+            _temps.Children.Add(Cols(Math.Min(4, temps.Count), temps.Select(t => (UIElement)Card(Stack(Caption(t.Name), Text(t.Value, Fs.Title, true)), new Thickness(4))).ToArray()));
         _temps.Children.Add(Caption("CPU 核心温度与显卡温度：Windows 没有统一的公开接口，若上方未列出即表示「不支持」。"));
     }
 

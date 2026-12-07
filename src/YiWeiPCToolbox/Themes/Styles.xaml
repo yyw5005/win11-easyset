@@ -25,6 +25,7 @@
     <c:InverseBoolConverter x:Key="InverseBool" />
     <c:RiskToToneConverter x:Key="RiskToTone" />
     <c:RiskToTextConverter x:Key="RiskToText" />
+    <c:GlyphToIconConverter x:Key="GlyphToIcon" />
 
     <Style x:Key="IconText" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
@@ -59,12 +60,8 @@
         <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
         <Setter Property="Padding" Value="{StaticResource CardPaddingUniform}" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
-        <Style.Triggers>
-            <!--  悬停时边框略微加深，让卡片有可交互的层次感  -->
-            <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorSecondaryBrush}" />
-            </Trigger>
-        </Style.Triggers>
+        <Setter Property="UseLayoutRounding" Value="True" />
+        <!--  v1.8.0：静态卡片不做悬停变化（以前所有卡片悬停都加深边框，看起来像能点但其实点不了）。可点击卡片由 UiKit.Clickable / HoverLift 负责悬停态。  -->
     </Style>
 
     <!--  页面内容容器：统一左右 32、上 24、下 32 的留白，并限制最大宽度，超宽屏下居中  -->
@@ -92,8 +89,8 @@
                             Height="52"
                             VerticalAlignment="Center"
                             Background="{StaticResource BrandTintBrush}"
-                            CornerRadius="{StaticResource RadiusLarge}">
-                            <ContentPresenter Content="{TemplateBinding IconElement}" />
+                            CornerRadius="{StaticResource RadiusHeaderTile}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Content="{TemplateBinding IconElement}" />
                         </Border>
                         <StackPanel
                             Grid.Column="1"
@@ -109,7 +106,7 @@
                             <TextBlock
                                 Margin="0,4,0,0"
                                 Style="{StaticResource CaptionText}"
-                                FontSize="13"
+                                FontSize="{StaticResource FontBodySmall}"
                                 LineHeight="20"
                                 TextTrimming="CharacterEllipsis"
                                 TextWrapping="NoWrap"
@@ -137,18 +134,18 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
+                <!--  v1.8.0：图标块与其他页面统一（圆角 10、Fluent 线性图标 18px，Win10 上不会显示成方框）  -->
                 <Border
                     Width="36"
                     Height="36"
                     Margin="0,2,0,0"
                     VerticalAlignment="Top"
                     Background="{StaticResource BrandTintBrush}"
-                    CornerRadius="{StaticResource RadiusCard}">
-                    <TextBlock
-                        FontSize="18"
-                        Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
-                        Style="{StaticResource IconText}"
-                        Text="{Binding Glyph}" />
+                    CornerRadius="{StaticResource RadiusIconTile}">
+                    <ContentPresenter
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Content="{Binding Glyph, Converter={StaticResource GlyphToIcon}}" />
                 </Border>
 
                 <StackPanel Grid.Column="1" Margin="16,0,16,0" VerticalAlignment="Center">
@@ -156,7 +153,7 @@
                         <TextBlock
                             Margin="0,0,8,0"
                             VerticalAlignment="Center"
-                            FontSize="14"
+                            FontSize="{StaticResource FontBody}"
                             FontWeight="SemiBold"
                             Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                             Text="{Binding Title}" />
@@ -182,12 +179,13 @@
                     </WrapPanel>
                     <TextBlock
                         Margin="0,4,0,0"
-                        LineHeight="19"
+                        LineHeight="18"
+                        LineStackingStrategy="BlockLineHeight"
                         Style="{StaticResource CaptionText}"
                         Text="{Binding Description}" />
                     <TextBlock
                         Margin="0,4,0,0"
-                        FontSize="12"
+                        FontSize="{StaticResource FontCaption}"
                         Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                         Text="{Binding StatusText}"
                         TextWrapping="Wrap"
@@ -471,7 +469,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Padding="14" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="12">
+                    <Border x:Name="Bd" Padding="16,12" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusCard}">
                         <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>

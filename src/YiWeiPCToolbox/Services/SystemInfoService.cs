@@ -38,7 +38,7 @@ public sealed class SystemInfoService : IDisposable
     private ulong _lastIdle, _lastKernel, _lastUser;
     private List<PerformanceCounter>? _gpuCounters;
     private DateTime _gpuCountersAt;
-    private bool _gpuUnavailable;
+    private volatile bool _gpuUnavailable;
     private double? _lastGpu;
     private long _lastRx, _lastTx;
     private DateTime _lastNetAt;
@@ -164,25 +164,52 @@ public sealed class SystemInfoService : IDisposable
         }
     }
 
-    /// <summary>GPU 占用：汇总「GPU Engine」性能计数器中 3D 引擎的利用率（与任务管理器口径一致）。</summary>
+    private volatile List<PerformanceCounter>? _gpuPending;
+    private volatile bool _gpuBuilding;
+
+    /// <summary>
+    /// GPU 占用：汇总「GPU Engine」性能计数器中 3D 引擎的利用率（与任务管理器口径一致）。
+    /// v1.8.0 修复：枚举计数器实例（进程多时上百个）以前在界面线程上每 10 秒做一次，首页和悬浮监控会周期性卡顿；
+    /// 现在放到后台线程重建，重建期间沿用上一次读数。
+    /// </summary>
     private double? SampleGpu()
     {
         if (_gpuUnavailable) return null;
         try
         {
-            if (_gpuCounters == null || (DateTime.UtcNow - _gpuCountersAt).TotalSeconds > 10)
+            // 后台已建好新的计数器：换上，旧的释放
+            if (_gpuPending is { } fresh)
             {
+                _gpuPending = null;
                 _gpuCounters?.ForEach(c => c.Dispose());
-                var cat = new PerformanceCounterCategory("GPU Engine");
-                _gpuCounters = cat.GetInstanceNames()
-                    .Where(n => n.EndsWith("engtype_3D", StringComparison.OrdinalIgnoreCase))
-                    .Select(n => new PerformanceCounter("GPU Engine", "Utilization Percentage", n, true))
-                    .ToList();
-                foreach (var c in _gpuCounters) c.NextValue();
+                _gpuCounters = fresh;
                 _gpuCountersAt = DateTime.UtcNow;
-                // v1.7.0：重建计数器的那一秒沿用上一次读数，避免首页 / 悬浮窗每 10 秒闪一下「无法读取」
-                return _lastGpu;
+                return _lastGpu; // 新计数器第一次 NextValue 没有意义，下一秒再读
             }
+            if (!_gpuBuilding && (_gpuCounters == null || (DateTime.UtcNow - _gpuCountersAt).TotalSeconds > 10))
+            {
+                _gpuBuilding = true;
+                _gpuCountersAt = DateTime.UtcNow;
+                _ = Task.Run(() =>
+                {
+                    try
+                    {
+                        var cat = new PerformanceCounterCategory("GPU Engine");
+                        var list = cat.GetInstanceNames()
+                            .Where(n => n.EndsWith("engtype_3D", StringComparison.OrdinalIgnoreCase))
+                            .Select(n => new PerformanceCounter("GPU Engine", "Utilization Percentage", n, true))
+                            .ToList();
+                        foreach (var c in list) { try { c.NextValue(); } catch { } }
+                        _gpuPending = list;
+                    }
+                    catch
+                    {
+                        _gpuUnavailable = true;
+                    }
+                    finally { _gpuBuilding = false; }
+                });
+            }
+            if (_gpuCounters == null) return _lastGpu;
             double sum = 0;
             foreach (var c in _gpuCounters)
             {
@@ -201,7 +228,11 @@ public sealed class SystemInfoService : IDisposable
     /// <summary>本机没有「GPU Engine」性能计数器（无法读取 GPU 占用）。</summary>
     public bool GpuUnavailable => _gpuUnavailable;
 
-    public void Dispose() => _gpuCounters?.ForEach(c => c.Dispose());
+    public void Dispose()
+    {
+        _gpuCounters?.ForEach(c => c.Dispose());
+        _gpuPending?.ForEach(c => c.Dispose());
+    }
 
     public static string FormatBytes(double bytes)
     {

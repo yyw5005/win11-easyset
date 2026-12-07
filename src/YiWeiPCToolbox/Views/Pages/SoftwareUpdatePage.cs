@@ -184,7 +184,7 @@ public sealed class SoftwareUpdatePage : ToolPage
     {
         if (_updates.Count == 0)
         {
-            _updateHost.Content = Card(Row(SymbolTile(SymbolRegular.CheckmarkCircle24, Palette.Health), Text("  所有能通过 winget 管理的软件都是最新版本。", 14)), padding: new Thickness(16, 12, 16, 12));
+            _updateHost.Content = ResultLine(SymbolRegular.CheckmarkCircle24, Palette.Health, "软件都是最新版本", "只统计能通过 winget 管理的软件");
             return;
         }
         var panel = new StackPanel();
@@ -224,13 +224,13 @@ public sealed class SoftwareUpdatePage : ToolPage
         tile.Margin = new Thickness(4, 0, 0, 0);
         Grid.SetColumn(tile, 1);
         g.Children.Add(tile);
-        var title = Row(Text(u.Name, 14, true, wrap: false));
+        var title = Row(Text(u.Name, Fs.Body, true, wrap: false));
         title.Children.Add(MakePill("来源：" + u.SourceText, u.Source == "msstore" ? PillTone.Info : PillTone.Neutral));
         var status = Caption("");
         status.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
         u.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(SoftwareUpdateItem.Status)) status.Text = u.Status; };
         var mid = Stack(title, Caption($"{u.VersionText}{(u.Id.Length > 0 ? "  ·  " + u.Id : "")}{(u.Publisher.Length > 0 ? "  ·  " + u.Publisher : "")}"), status);
-        mid.Margin = new Thickness(14, 0, 12, 0);
+        mid.Margin = new Thickness(16, 0, 12, 0);
         Grid.SetColumn(mid, 2);
         g.Children.Add(mid);
         var actions = Row();
@@ -254,7 +254,7 @@ public sealed class SoftwareUpdatePage : ToolPage
             }));
         Grid.SetColumn(actions, 3);
         g.Children.Add(actions);
-        return HoverLift(Card(g, new Thickness(0, 0, 0, 6), new Thickness(14, 10, 14, 10)));
+        return HoverLift(Card(g, new Thickness(0, 0, 0, 8), new Thickness(16, 12, 16, 12)));
     }
 
     private async Task UpgradeOneAsync(SoftwareUpdateItem u)
@@ -353,7 +353,7 @@ public sealed class SoftwareUpdatePage : ToolPage
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.Children.Add(new AppIcon { Source = p.IconSrc, Text = p.Name, Size = 30 });
-            var title = Row(Text(p.Name, 13, true, wrap: false));
+            var title = Row(Text(p.Name, Fs.BodySmall, true, wrap: false));
             var up = byName.FirstOrDefault(u => u.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase));
             if (up != null) title.Children.Add(MakePill("可更新到 " + up.AvailableVersion, PillTone.Accent));
             var mid = Stack(title, Caption(p.SubText.Length > 0 ? p.SubText : "版本：无法读取", false));

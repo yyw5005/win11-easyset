@@ -59,7 +59,7 @@ public sealed class DisksPage : ToolPage
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         head.Children.Add(IconTile(p.Media == "SSD" ? Glyphs.Ram : Glyphs.HardDrive, 44));
-        var t = Stack(Text(p.Name, 15, true), Caption($"{p.MediaText} · {p.Bus} 接口 · {Bytes(p.Size)}" + (string.IsNullOrWhiteSpace(p.Firmware) ? "" : $" · 固件 {p.Firmware}")));
+        var t = Stack(Text(p.Name, Fs.Subtitle, true), Caption($"{p.MediaText} · {p.Bus} 接口 · {Bytes(p.Size)}" + (string.IsNullOrWhiteSpace(p.Firmware) ? "" : $" · 固件 {p.Firmware}")));
         t.Margin = new Thickness(16, 0, 16, 0);
         Grid.SetColumn(t, 1);
         head.Children.Add(t);
@@ -67,7 +67,7 @@ public sealed class DisksPage : ToolPage
         Grid.SetColumn(pill, 2);
         head.Children.Add(pill);
 
-        UIElement Cell(string k, string v) => Stack(Caption(k), Text(v, 15, true));
+        UIElement Cell(string k, string v) => Stack(Caption(k), Text(v, Fs.Subtitle, true));
         var cells = Cols(6,
             Cell("当前温度", p.TempText),
             Cell("最高温度", p.TempMax is > 0 ? $"{p.TempMax:0} °C" : "无法读取"),
@@ -78,15 +78,15 @@ public sealed class DisksPage : ToolPage
         cells.Margin = new Thickness(0, 16, 0, 0);
         var body = Stack(head, cells);
         if (!string.IsNullOrWhiteSpace(p.Op) && p.Op != "OK") body.Children.Add(Caption("运行状态：" + p.Op));
-        return Card(body, padding: new Thickness(20, 16, 20, 16));
+        return Card(body, padding: new Thickness(24, 16, 24, 16));
     }
 
     private static Border DiskCard(DiskInfoDto d, List<PartitionDto> parts)
     {
         var body = new StackPanel();
         var style = d.Style switch { "GPT" => "GPT 分区表", "MBR" => "MBR 分区表", "RAW" => "未初始化", _ => d.Style };
-        body.Children.Add(Row(Text($"磁盘 {d.Number}：{d.Name}", 14, true), new Pill { Text = style, Margin = new Thickness(8, 0, 0, 0) },
-            d.Boot ? new Pill { Text = "启动盘", Tone = PillTone.Accent, Margin = new Thickness(6, 0, 0, 0) } : new TextBlock()));
+        body.Children.Add(Row(Text($"磁盘 {d.Number}：{d.Name}", Fs.Body, true), new Pill { Text = style, Margin = new Thickness(8, 0, 0, 0) },
+            d.Boot ? new Pill { Text = "启动盘", Tone = PillTone.Accent, Margin = new Thickness(8, 0, 0, 0) } : new TextBlock()));
         body.Children.Add(Caption($"容量 {Bytes(d.Size)} · {parts.Count} 个分区"));
 
         // 分区布局条（按容量比例）
@@ -99,7 +99,7 @@ public sealed class DisksPage : ToolPage
             var p = parts[i];
             var seg = new Border { Margin = new Thickness(i == 0 ? 0 : 2, 0, 0, 0), CornerRadius = new CornerRadius(4), ToolTip = $"{p.LetterText} {p.TypeText} {Bytes(p.Size)}" };
             seg.SetResourceReference(Border.BackgroundProperty, p.LetterText.Length > 0 ? "AccentFillColorDefaultBrush" : "ControlStrongFillColorDefaultBrush");
-            seg.Child = new TextBlock { Text = p.LetterText, Foreground = Brushes.White, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            seg.Child = new TextBlock { Text = p.LetterText, Foreground = Brushes.White, FontSize = Fs.Caption, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(seg, i);
             bar.Children.Add(seg);
         }
@@ -107,12 +107,12 @@ public sealed class DisksPage : ToolPage
 
         foreach (var p in parts)
         {
-            var g = new Grid { Margin = new Thickness(0, 6, 0, 0) };
+            var g = new Grid { Margin = new Thickness(0, 8, 0, 0) };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
             var label = p.LetterText.Length > 0 ? $"{p.LetterText} {(string.IsNullOrWhiteSpace(p.Label) ? "本地磁盘" : p.Label)}" : $"分区 {p.Num}";
-            g.Children.Add(Stack(Text(label, 13, true), Caption($"{p.TypeText}{(string.IsNullOrEmpty(p.Fs) ? "" : " · " + p.Fs)}")));
+            g.Children.Add(Stack(Text(label, Fs.BodySmall, true), Caption($"{p.TypeText}{(string.IsNullOrEmpty(p.Fs) ? "" : " · " + p.Fs)}")));
             if (p.Free is { } free && p.Size > 0)
             {
                 var used = p.Size - free;
@@ -135,7 +135,7 @@ public sealed class DisksPage : ToolPage
             }
             body.Children.Add(g);
         }
-        return Card(body, padding: new Thickness(20, 16, 20, 16));
+        return Card(body, padding: new Thickness(24, 16, 24, 16));
     }
 }
 
@@ -204,8 +204,8 @@ public sealed class SpaceAnalyzerPage : ToolPage
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                g.Children.Add(Stack(Row(Glyph(f.IsFilesBucket ? Glyphs.Copy : Glyphs.Folder, 14), Text("  " + f.Name, 13, true)), UsageBar(pct, false, 6), Caption($"{f.Files} 个文件")));
-                var size = Stack(Text(Bytes(f.Size), 14, true), Caption($"{pct:0.0}%"));
+                g.Children.Add(Stack(Row(Glyph(f.IsFilesBucket ? Glyphs.Copy : Glyphs.Folder, 14), Gap(Text(f.Name, Fs.BodySmall, true, wrap: false), Sp.S2)), UsageBar(pct, false, 6), Caption($"{f.Files} 个文件")));
+                var size = Stack(Text(Bytes(f.Size), Fs.Body, true), Caption($"{pct:0.0}%"));
                 size.HorizontalAlignment = HorizontalAlignment.Right;
                 size.Margin = new Thickness(16, 0, 8, 0);
                 System.Windows.Controls.Grid.SetColumn(size, 1);
@@ -216,7 +216,7 @@ public sealed class SpaceAnalyzerPage : ToolPage
                 if (f.IsFilesBucket) ((UIElement)ops.Children[0]).Visibility = Visibility.Collapsed;
                 System.Windows.Controls.Grid.SetColumn(ops, 2);
                 g.Children.Add(ops);
-                panel.Children.Add(Card(g, new Thickness(0, 4, 0, 0), new Thickness(16, 10, 12, 10)));
+                panel.Children.Add(Card(g, new Thickness(0, 4, 0, 0), new Thickness(16, 12, 12, 12)));
             }
             _host.Content = panel;
             FadeIn(panel);
@@ -242,8 +242,8 @@ public sealed class SpaceAnalyzerPage : ToolPage
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                g.Children.Add(Stack(Text(f.Name, 13, true, wrap: false), Caption(f.Folder, false), Caption("修改于 " + (f.Modified == DateTime.MinValue ? "未知" : f.Modified.ToString("yyyy-MM-dd")))));
-                var size = Text(Bytes(f.Size), 14, true);
+                g.Children.Add(Stack(Text(f.Name, Fs.BodySmall, true, wrap: false), Caption(f.Folder, false), Caption("修改于 " + (f.Modified == DateTime.MinValue ? "未知" : f.Modified.ToString("yyyy-MM-dd")))));
+                var size = Text(Bytes(f.Size), Fs.Body, true);
                 size.HorizontalAlignment = HorizontalAlignment.Right;
                 size.VerticalAlignment = VerticalAlignment.Center;
                 size.Margin = new Thickness(0, 0, 12, 0);
@@ -261,7 +261,7 @@ public sealed class SpaceAnalyzerPage : ToolPage
                     }));
                 System.Windows.Controls.Grid.SetColumn(ops, 2);
                 g.Children.Add(ops);
-                card = Card(g, new Thickness(0, 4, 0, 0), new Thickness(16, 10, 12, 10));
+                card = Card(g, new Thickness(0, 4, 0, 0), new Thickness(16, 12, 12, 12));
                 panel.Children.Add(card);
             }
             _host.Content = list.Count == 0 ? new EmptyState { Glyph = Glyphs.Completed, Title = "没有找到大于 1 MB 的文件" } : panel;
@@ -278,7 +278,7 @@ public sealed class DuplicatesPage : ToolPage
     private readonly TextBlock _status = Caption("");
     private readonly ComboBox _min = new() { MinWidth = 140, Margin = new Thickness(0, 0, 8, 0) };
     private string _folder = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-    private readonly TextBlock _folderText = Text("", 13, true);
+    private readonly TextBlock _folderText = Text("", Fs.BodySmall, true);
     private CancellationTokenSource? _cts;
     private List<(DuplicateGroup Group, List<(FileEntry File, System.Windows.Controls.CheckBox Box)> Items)> _rows = new();
 
@@ -321,13 +321,13 @@ public sealed class DuplicatesPage : ToolPage
             foreach (var g in groups.Take(300))
             {
                 var items = new List<(FileEntry, System.Windows.Controls.CheckBox)>();
-                var body = Stack(Text($"{g.Files.Count} 个相同文件 · 每个 {Bytes(g.Size)} · 可释放 {Bytes(g.Wasted)}", 13, true));
+                var body = Stack(Text($"{g.Files.Count} 个相同文件 · 每个 {Bytes(g.Size)} · 可释放 {Bytes(g.Wasted)}", Fs.BodySmall, true));
                 for (var i = 0; i < g.Files.Count; i++)
                 {
                     var f = g.Files[i];
                     var cb = new System.Windows.Controls.CheckBox
                     {
-                        IsChecked = i > 0, MinWidth = 0, Margin = new Thickness(0, 6, 0, 0),
+                        IsChecked = i > 0, MinWidth = 0, Margin = new Thickness(0, 8, 0, 0),
                         Content = $"{f.Path}　（修改于 {f.Modified:yyyy-MM-dd}）",
                     };
                     items.Add((f, cb));

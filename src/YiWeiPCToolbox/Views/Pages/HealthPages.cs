@@ -16,7 +16,7 @@ public sealed class HealthCheckPage : ToolPage, IHighlightable
 {
     /// <summary>体检徽章：扫描中有旋转光束和波纹，结束后分数从 0 滚动到实际得分（系统关闭动画效果时直接显示）。</summary>
     private readonly ScanBadge _badge = new(156);
-    private readonly TextBlock _title = Text("还没有体检", 26, true);
+    private readonly TextBlock _title = Text("还没有体检", Fs.Stat, true);
     private readonly TextBlock _sub = Caption("点击「立即体检」，读取本机的真实状态并打分。");
     private readonly Wpf.Ui.Controls.Button _start, _fixAll;
     private readonly StackPanel _list = new();
@@ -83,18 +83,18 @@ public sealed class HealthCheckPage : ToolPage, IHighlightable
         mark.Margin = new Thickness(0, 0, 12, 0);
         g.Children.Add(lead);
 
-        var title = Text(i.Title, 14, true);
+        var title = Text(i.Title, Fs.Body, true);
         var pill = new Pill { Margin = new Thickness(8, 0, 0, 0) };
         pill.SetBinding(Pill.TextProperty, new Binding(nameof(HealthItem.StatusText)) { Source = i });
         var measured = Caption("");
         measured.SetBinding(TextBlock.TextProperty, new Binding(nameof(HealthItem.Measured)) { Source = i });
-        var rule = Text("扣分规则：" + i.Rule, 11, false, "TextFillColorTertiaryBrush");
+        var rule = Text("扣分规则：" + i.Rule, Fs.Caption, false, "TextFillColorTertiaryBrush");
         var mid = Stack(Row(title, pill), measured, rule);
         mid.Margin = new Thickness(16, 0, 16, 0);
         System.Windows.Controls.Grid.SetColumn(mid, 1);
         g.Children.Add(mid);
 
-        var ded = Text("", 14, true);
+        var ded = Text("", Fs.Body, true);
         ded.HorizontalAlignment = HorizontalAlignment.Right;
         ded.VerticalAlignment = VerticalAlignment.Center;
         ded.SetBinding(TextBlock.TextProperty, new Binding(nameof(HealthItem.DeductionText)) { Source = i });
@@ -225,7 +225,7 @@ public sealed class AdBlockPage : ToolPage
 {
     private readonly StackPanel _ads = new();
     private readonly StackPanel _notifs = new();
-    private readonly TextBlock _browser = Text("读取中…", 14, true);
+    private readonly TextBlock _browser = Text("读取中…", Fs.Body, true);
     private readonly TextBlock _browserNote = Caption("");
     private bool _suppress;
 

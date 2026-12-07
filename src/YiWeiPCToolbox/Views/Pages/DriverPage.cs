@@ -97,7 +97,7 @@ public sealed class DriverPage : ToolPage
     {
         if (problems.Count == 0)
         {
-            _problemHost.Content = Card(Row(SymbolTile(SymbolRegular.CheckmarkCircle24, Palette.Health), Text("  没有发现有问题的设备。", 14)), padding: new Thickness(16, 12, 16, 12));
+            _problemHost.Content = ResultLine(SymbolRegular.CheckmarkCircle24, Palette.Health, "没有发现有问题的设备。");
             return;
         }
         var panel = new StackPanel();
@@ -151,14 +151,14 @@ public sealed class DriverPage : ToolPage
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.Children.Add(SymbolTile(ClassSymbol(d.DeviceClass), d.HasProblem ? Palette.Hardware : Palette.Driver, 34));
-        var title = Row(Text(d.Device, 14, true, wrap: false));
+        var title = Row(Text(d.Device, Fs.Body, true, wrap: false));
         if (d.HasProblem) title.Children.Add(MakePill("有问题", PillTone.Critical));
         if (d.IsSigned == false) title.Children.Add(MakePill("未签名", PillTone.Caution));
         var mid = Stack(title, Caption(d.SubText), Caption(d.HasProblem ? d.ProblemText : $"{d.SignerText}{(d.Inf.Length > 0 ? " · " + d.Inf : "")}"));
-        mid.Margin = new Thickness(14, 0, 12, 0);
+        mid.Margin = new Thickness(16, 0, 12, 0);
         Grid.SetColumn(mid, 1);
         g.Children.Add(mid);
-        return HoverLift(Card(g, new Thickness(0, 0, 0, 6), new Thickness(14, 10, 14, 10)));
+        return HoverLift(Card(g, new Thickness(0, 0, 0, 8), new Thickness(16, 12, 16, 12)));
     }
 
     private static SymbolRegular ClassSymbol(string cls) => cls.Trim().ToUpperInvariant() switch
@@ -207,7 +207,7 @@ public sealed class DriverPage : ToolPage
     {
         if (_updates.Count == 0)
         {
-            _updateHost.Content = Card(Row(SymbolTile(SymbolRegular.CheckmarkCircle24, Palette.Health), Text("  驱动都是最新的（以 Windows 更新提供的版本为准）。", 14)), padding: new Thickness(16, 12, 16, 12));
+            _updateHost.Content = ResultLine(SymbolRegular.CheckmarkCircle24, Palette.Health, "驱动都是最新的", "以 Windows 更新提供的版本为准");
             return;
         }
         var panel = new StackPanel();
@@ -215,7 +215,7 @@ public sealed class DriverPage : ToolPage
         {
             var cb = new CheckBox { IsChecked = u.IsChecked, VerticalAlignment = VerticalAlignment.Center, MinWidth = 0 };
             cb.Click += (_, _) => u.IsChecked = cb.IsChecked == true;
-            var status = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), FontSize = 12 };
+            var status = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), FontSize = Fs.Caption };
             status.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
             u.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(DriverUpdate.Status)) status.Text = u.Status; };
             var g = new Grid();
@@ -228,16 +228,16 @@ public sealed class DriverPage : ToolPage
             tile.Margin = new Thickness(4, 0, 0, 0);
             Grid.SetColumn(tile, 1);
             g.Children.Add(tile);
-            var title = Row(Text(u.Title, 14, true));
+            var title = Row(Text(u.Title, Fs.Body, true));
             if (u.RebootRequired) title.Children.Add(MakePill("需重启", PillTone.Caution));
             var mid = Stack(title, Caption(u.SubText));
             if (u.Description.Length > 0 && u.Description != u.Title) mid.Children.Add(Caption(u.Description));
-            mid.Margin = new Thickness(14, 0, 12, 0);
+            mid.Margin = new Thickness(16, 0, 12, 0);
             Grid.SetColumn(mid, 2);
             g.Children.Add(mid);
             Grid.SetColumn(status, 3);
             g.Children.Add(status);
-            panel.Children.Add(HoverLift(Card(g, new Thickness(0, 0, 0, 6), new Thickness(14, 10, 14, 10))));
+            panel.Children.Add(HoverLift(Card(g, new Thickness(0, 0, 0, 8), new Thickness(16, 12, 16, 12))));
         }
         _updateHost.Content = panel;
         FadeIn(panel);

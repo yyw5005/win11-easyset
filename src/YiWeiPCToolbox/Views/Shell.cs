@@ -47,9 +47,30 @@ public static class Shell
                 Logger.Error($"{title}：{e.Message}");
                 break;
             default:
-                Toast.Error(title, e.Message);
+                // 意料之外的错误：给出「导出问题报告」，方便用户反馈
+                Toast.Error(title, e.Message, "导出问题报告", ExportProblemReportAsync);
                 Logger.Error($"{title}：{e}");
                 break;
+        }
+    }
+
+    /// <summary>v1.8.0：列出包含的内容 → 确认 → 打包到桌面 → 在资源管理器中选中。</summary>
+    public static async Task ExportProblemReportAsync()
+    {
+        if (!await Dialogs.ConfirmAsync("导出问题报告", "将在桌面生成一个 zip 文件，包含：\n\n" + ProblemReport.Contents, "导出到桌面", "取消")) return;
+        try
+        {
+            var path = await ProblemReport.ExportAsync();
+            Toast.Success("问题报告已导出", Path.GetFileName(path) + "（已放到桌面）", "打开所在位置", () =>
+            {
+                ProcessRunner.ShellOpen("explorer.exe", $"/select,\"{path}\"");
+                return Task.CompletedTask;
+            });
+        }
+        catch (Exception ex)
+        {
+            Toast.Error("导出问题报告失败", ex.Message);
+            Logger.Error("导出问题报告失败：" + ex);
         }
     }
 

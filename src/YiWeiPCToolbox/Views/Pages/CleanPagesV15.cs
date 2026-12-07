@@ -13,7 +13,7 @@ namespace YiWeiPCToolbox.Views.Pages;
 public sealed class SlimPage : ToolPage
 {
     private readonly ScanBadge _badge = new(150);
-    private readonly TextBlock _title = Text("还没有分析", 22, true);
+    private readonly TextBlock _title = Text("还没有分析", Fs.Title, true);
     private readonly TextBlock _sub = Caption("分析系统盘里普通清理不会动的大块空间：旧系统、休眠文件、保留存储、系统压缩、显卡缓存和旧日志。");
     private readonly StackPanel _list = new();
     private readonly OperationConsole _console = new() { Margin = new Thickness(0, 8, 0, 8) };
@@ -139,7 +139,7 @@ public sealed class FolderMovePage : ToolPage
     public FolderMovePage() : base("用户文件夹迁移", Glyphs.FolderOpen, "把桌面、文档、下载、图片、音乐、视频搬到其他盘，给 C 盘腾空间；也可以一键恢复默认位置")
     {
         Add(Info("搬移前请先关闭正在使用这些文件夹的程序", "搬移使用 Windows 自带的 robocopy，复制成功后才删除原文件；被占用的文件会留在原处。修改记录在「操作历史」里，撤销时改回原位置并把文件搬回去。", InfoBarSeverity.Informational));
-        Add(Card(_move, padding: new Thickness(16, 10, 16, 10)));
+        Add(Card(_move, padding: new Thickness(16, 12, 16, 12)));
         Add(_list);
         Add(_console);
     }

@@ -46,7 +46,7 @@ public sealed class ToolCenterPage : ToolPage, IHighlightable
         var cats = new[] { "全部" }.Concat(QuickToolCatalog.All.Select(t => t.Category).Distinct());
         foreach (var c in cats)
         {
-            var b = new Button { Content = c, Margin = new Thickness(0, 0, 8, 8), Padding = new Thickness(14, 6, 14, 6), Tag = c };
+            var b = new Button { Content = c, Margin = new Thickness(0, 0, 8, 8), Padding = new Thickness(12, 8, 12, 8), Tag = c };
             b.Click += (_, _) => { _cat = c; Render(); };
             _cats.Children.Add(b);
         }
@@ -82,7 +82,7 @@ public sealed class ToolCenterPage : ToolPage, IHighlightable
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         head.Children.Add(SymbolTile(t.Icon, Palette.Brand, 40));
-        var title = Text(t.Title, 14, true);
+        var title = Text(t.Title, Fs.Body, true);
         var desc = Caption(t.Desc);
         var info = Stack(title, desc);
         if (t.Status != null)
@@ -119,7 +119,7 @@ public sealed class ToolCenterPage : ToolPage, IHighlightable
             b.Padding = new Thickness(12, 5, 12, 5);
             actions.Children.Add(b);
         }
-        var card = Card(Stack(head, actions), new Thickness(4), new Thickness(16, 14, 16, 10));
+        var card = Card(Stack(head, actions), new Thickness(4), new Thickness(16, 12, 16, 12));
         _cards[t.Id] = card;
         return HoverLift(card);
     }
@@ -228,12 +228,12 @@ internal static class ToolDialogs
         var list = new StackPanel { MaxWidth = 620 };
         foreach (var d in dumps)
         {
-            var head = Text($"{d.Time:yyyy-MM-dd HH:mm}  ·  {Path.GetFileName(d.File)}", 13, true);
+            var head = Text($"{d.Time:yyyy-MM-dd HH:mm}  ·  {Path.GetFileName(d.File)}", Fs.BodySmall, true);
             list.Children.Add(head);
             if (d.Error != null) { list.Children.Add(Caption("无法读取：" + d.Error)); }
             else
             {
-                list.Children.Add(Text($"停止代码 0x{d.Code:X8}{(d.Name.Length > 0 ? "  " + d.Name : "")}", 13));
+                list.Children.Add(Text($"停止代码 0x{d.Code:X8}{(d.Name.Length > 0 ? "  " + d.Name : "")}", Fs.BodySmall));
                 list.Children.Add(Caption(d.Meaning));
                 list.Children.Add(Caption("参数：" + string.Join("，", d.Params.Select(p => "0x" + p.ToString("X")))));
             }
@@ -318,7 +318,7 @@ internal static class ToolDialogs
             var g = new Grid { Margin = new Thickness(0, 4, 0, 4) };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var left = Stack(Text(c.Name, 13, true), Caption(c.Detail + (c.Note != null ? "  ·  " + c.Note : "")));
+            var left = Stack(Text(c.Name, Fs.BodySmall, true), Caption(c.Detail + (c.Note != null ? "  ·  " + c.Note : "")));
             g.Children.Add(left);
             var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             if (c.Installed == true) right.Children.Add(MakePill("已安装", PillTone.Success));

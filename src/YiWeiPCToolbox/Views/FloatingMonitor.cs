@@ -64,7 +64,7 @@ public sealed class FloatingMonitor : Window
 
     private static TextBlock Line() => new()
     {
-        FontSize = 12, Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI"),
+        FontSize = Fs.Caption, Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI"),
         Margin = new Thickness(0, 1, 0, 1), MinWidth = 72,
     };
 
@@ -99,7 +99,7 @@ public sealed class FloatingMonitor : Window
         _card = new Border
         {
             Child = row,
-            Padding = new Thickness(12, 6, 12, 6),
+            Padding = new Thickness(12, 8, 12, 8),
             CornerRadius = new CornerRadius(10),
             Background = new SolidColorBrush(Color.FromArgb(0xD9, 0x1D, 0x4E, 0xD8)), // 品牌蓝，85% 不透明
             BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)),
@@ -109,12 +109,20 @@ public sealed class FloatingMonitor : Window
 
         var s = AppSettings.Current;
         Opacity = Math.Clamp(s.FloatingOpacity, 0.4, 1.0);
-        var wa = SystemParameters.WorkArea;
-        if (s.FloatingX is { } x && s.FloatingY is { } y && x >= wa.Left - 50 && x <= wa.Right - 40 && y >= wa.Top - 10 && y <= wa.Bottom - 20)
+        // v1.8.0 修复：以前只和主屏工作区比较，放在副屏上的悬浮窗每次启动都被判为「出界」跳回主屏。
+        // 现在先按整个虚拟屏幕（所有显示器）判断，显示后再用 MonitorFromWindow 确认确实落在某块显示器上；
+        // 只有那块显示器被拔掉时才回到主屏右下角。
+        var vx = SystemParameters.VirtualScreenLeft;
+        var vy = SystemParameters.VirtualScreenTop;
+        var vw = SystemParameters.VirtualScreenWidth;
+        var vh = SystemParameters.VirtualScreenHeight;
+        if (s.FloatingX is { } x && s.FloatingY is { } y && !double.IsNaN(x) && !double.IsNaN(y)
+            && x >= vx - 50 && x <= vx + vw - 40 && y >= vy - 10 && y <= vy + vh - 20)
         {
             Left = x; Top = y;
         }
-        else { Left = wa.Right - 300; Top = wa.Bottom - 80; }
+        else MoveToDefault();
+        Loaded += (_, _) => EnsureOnScreen();
 
         MouseLeftButtonDown += (_, e) =>
         {
@@ -132,6 +140,31 @@ public sealed class FloatingMonitor : Window
         _timer.Tick += (_, _) => Tick();
         Loaded += (_, _) => { Tick(); _timer.Start(); };
         Closed += (_, _) => { _timer.Stop(); _info.Dispose(); if (_instance == this) _instance = null; };
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+
+    private void MoveToDefault()
+    {
+        var wa = SystemParameters.WorkArea;
+        Left = wa.Right - 300;
+        Top = wa.Bottom - 80;
+    }
+
+    /// <summary>窗口显示后确认它确实落在某块显示器上（MONITOR_DEFAULTTONULL）；不在任何显示器上才挪回主屏。</summary>
+    private void EnsureOnScreen()
+    {
+        try
+        {
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            if (hwnd != IntPtr.Zero && MonitorFromWindow(hwnd, 0) == IntPtr.Zero)
+            {
+                MoveToDefault();
+                Logger.Info("悬浮监控原来所在的显示器已不存在，已移回主屏幕右下角");
+            }
+        }
+        catch { }
     }
 
     private ContextMenu BuildMenu()
@@ -204,7 +237,7 @@ public sealed class FloatingMonitor : Window
         _up.Text = "↑ " + Speed(s.NetUpBps);
         _cpu.Text = $"CPU {s.Cpu:0}%";
         _mem.Text = $"内存 {s.Memory:0}%";
-        _gpu.Text = s.Gpu is { } g ? $"GPU {g:0}%" : _info.GpuUnavailable ? "GPU 无法读取" : "GPU —";
+        _gpu.Text = s.Gpu is { } g ? $"GPU {g:0}%" : _info.GpuUnavailable ? "GPU 无法读取" : "GPU 读取中…";
         _memUsed.Text = s.MemTotal > 0 ? $"{s.MemUsed / 1073741824.0:0.0}/{s.MemTotal / 1073741824.0:0} GB" : "内存 无法读取";
     }
 }

@@ -134,7 +134,7 @@ internal static class QuickToolsV15
         var combo = new ComboBox { MinWidth = 340 };
         foreach (var n in nics) combo.Items.Add(new ComboBoxItem { Content = $"{n.Name}（{(n.Dhcp ? "自动获取" : "静态")} {n.Ip}）", Tag = n });
         combo.SelectedIndex = 0;
-        System.Windows.Controls.TextBox Box() => new() { MinWidth = 340, Margin = new Thickness(0, 0, 0, 6) };
+        System.Windows.Controls.TextBox Box() => new() { MinWidth = 340, Margin = new Thickness(0, 0, 0, 8) };
         var ip = Box(); var prefix = Box(); var gw = Box(); var dns1 = Box(); var dns2 = Box();
         void Fill()
         {

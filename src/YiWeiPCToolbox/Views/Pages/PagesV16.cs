@@ -48,8 +48,8 @@ public sealed class GovFontsPage : ToolPage
             else if (f.Substitute != null && mapped) pill = MakePill($"已映射到「{f.Substitute}」", PillTone.Info);
             else if (f.Substitute != null && installed.Contains(f.Substitute)) pill = MakePill($"可用「{f.Substitute}」代替", PillTone.Caution);
             else pill = MakePill("未安装", PillTone.Critical);
-            var title = Row(Text(f.Name, 14, true, wrap: false), pill);
-            _list.Children.Add(Card(Stack(title, Caption($"用途：{f.Use}。{f.Source}")), new Thickness(0, 0, 0, 6), new Thickness(16, 10, 16, 10)));
+            var title = Row(Text(f.Name, Fs.Body, true, wrap: false), pill);
+            _list.Children.Add(Card(Stack(title, Caption($"用途：{f.Use}。{f.Source}")), new Thickness(0, 0, 0, 8), new Thickness(16, 12, 16, 12)));
         }
     }
 
@@ -111,12 +111,12 @@ public sealed class AppCompatPage : ToolPage
         var g = new Grid();
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var t = Text(System.IO.Path.GetFileName(exe), 14, true, wrap: false);
+        var t = Text(System.IO.Path.GetFileName(exe), Fs.Body, true, wrap: false);
         g.Children.Add(Stack(t, Caption(desc), Caption(exe, false)));
         if (right is FrameworkElement fe) fe.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(right, 1);
         g.Children.Add(right);
-        return Card(g, new Thickness(0, 0, 0, 6), new Thickness(16, 10, 16, 10));
+        return Card(g, new Thickness(0, 0, 0, 8), new Thickness(16, 12, 16, 12));
     }
 
     private static string? PickExe()
@@ -285,7 +285,7 @@ public sealed class DiskPartitionsPage : ToolPage
         foreach (var d in disks)
         {
             var media = d.Media switch { "SSD" => "固态硬盘", "HDD" => "机械硬盘", "" or "Unspecified" => "类型无法读取", _ => d.Media };
-            var head = Row(Text($"磁盘 {d.Number}：{d.Model}", 15, true, wrap: false), MakePill(d.Style.Length > 0 ? d.Style : "未初始化", PillTone.Info), MakePill(media, PillTone.Neutral),
+            var head = Row(Text($"磁盘 {d.Number}：{d.Model}", Fs.Subtitle, true, wrap: false), MakePill(d.Style.Length > 0 ? d.Style : "未初始化", PillTone.Info), MakePill(media, PillTone.Neutral),
                 MakePill(d.Health is "Healthy" ? "健康" : d.Health.Length > 0 ? d.Health : "健康状态无法读取", d.Health is "Healthy" ? PillTone.Success : PillTone.Caution));
             var body = Stack(head, Caption($"总容量 {Bytes(d.Size)} · 接口 {d.Bus}"));
             foreach (var p in d.Parts)
@@ -293,9 +293,9 @@ public sealed class DiskPartitionsPage : ToolPage
                 var name = p.Letter.Length > 0 ? $"{p.Letter}:" : TypeName(p.Type);
                 var align = p.Aligned1M ? "1 MB 对齐" : p.Aligned4K ? "4K 对齐" : "未 4K 对齐";
                 var used = p.Size > 0 && p.Free > 0 ? $" · 可用 {Bytes(p.Free)}" : "";
-                var line = Row(Text($"{name} {p.Label}", 13, true, wrap: false),
+                var line = Row(Text($"{name} {p.Label}", Fs.BodySmall, true, wrap: false),
                     MakePill(align, p.Aligned4K ? PillTone.Success : PillTone.Critical));
-                line.Margin = new Thickness(0, 10, 0, 0);
+                line.Margin = new Thickness(0, 12, 0, 0);
                 body.Children.Add(line);
                 body.Children.Add(Caption($"分区 {p.Number} · {(p.FileSystem.Length > 0 ? p.FileSystem : "无文件系统 / 无法读取")} · {Bytes(p.Size)}{used} · 起始位置 {p.Offset:N0} 字节"));
             }

@@ -188,4 +188,6 @@ public partial class SettingsPage : Page
     }
 
     private void OnOpenDataDir(object sender, RoutedEventArgs e) => ProcessRunner.ShellOpen(AppInfo.DataDir);
+
+    private async void OnExportReport(object sender, RoutedEventArgs e) => await Shell.ExportProblemReportAsync();
 }

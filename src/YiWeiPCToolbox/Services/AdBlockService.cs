@@ -120,7 +120,7 @@ public static class AdBlockService
                      ?? RegistryHelper.GetString(@"HKCU\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\http\UserChoice", "ProgId");
         if (string.IsNullOrEmpty(progId)) return new DefaultBrowserInfo("", "无法读取", "没有找到用户选择的默认浏览器记录。");
         var appName = RegistryHelper.GetString($@"HKCR\{progId}\Application", "ApplicationName");
-        if (appName != null && appName.StartsWith("@")) appName = null; // 资源字符串，无法直接显示
+        if (appName != null && IndirectString.IsIndirect(appName)) appName = IndirectString.Resolve(appName) is { Length: > 0 } r0 ? r0 : null; // v1.8.0：资源字符串解析成文字
         var name = appName ?? progId switch
         {
             "MSEdgeHTM" => "Microsoft Edge",

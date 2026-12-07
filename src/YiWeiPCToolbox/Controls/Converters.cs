@@ -76,3 +76,12 @@ public sealed class PercentToWidthConverter : IMultiValueConverter
     }
     public object[] ConvertBack(object value, Type[] targetTypes, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }
+
+/// <summary>v1.8.0：Segoe 字形码 → Fluent UI System Icons 图标元素（设置项卡片的图标块用，与代码拼的页面一致）。</summary>
+public sealed class GlyphToIconConverter : IValueConverter
+{
+    public double Size { get; set; } = 18;
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is string g && g.Length > 0 ? YiWeiPCToolbox.FluentIcons.Create(g, Size) : null;
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+}

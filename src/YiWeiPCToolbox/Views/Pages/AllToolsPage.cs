@@ -60,7 +60,7 @@ public sealed class AllToolsPage : ToolPage
 
     private static FrameworkElement SectionHeader(string title, SymbolRegular icon)
     {
-        var i = new SymbolIcon { Symbol = icon, FontSize = 18, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+        var i = new SymbolIcon { Symbol = icon, FontSize = Fs.Subtitle, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
         i.SetResourceReference(ForegroundProperty, "AccentTextFillColorPrimaryBrush");
         var t = new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center };
         t.SetResourceReference(StyleProperty, "SectionTitle");
@@ -77,7 +77,7 @@ public sealed class AllToolsPage : ToolPage
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.Children.Add(SymbolTile(icon, Palette.Brand, 40));
-        var t = Stack(Text(title, 14, true, wrap: false), Caption(desc, false));
+        var t = Stack(Text(title, Fs.Body, true, wrap: false), Caption(desc, false));
         foreach (var tb in t.Children.OfType<TextBlock>()) tb.TextTrimming = TextTrimming.CharacterEllipsis;
         t.Margin = new Thickness(12, 0, 0, 0);
         t.VerticalAlignment = VerticalAlignment.Center;

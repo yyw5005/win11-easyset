@@ -64,22 +64,11 @@ public static class ContextMenuService
         "open", "opennewwindow", "explore", "find", "runas", "cmd", "Powershell", "properties", "pintohome", "opennewprocess", "opennewtab",
     };
 
-    [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
-    private static extern int SHLoadIndirectString(string pszSource, StringBuilder pszOutBuf, int cchOutBuf, IntPtr ppvReserved);
-
     private static string Resolve(string? s)
     {
         if (string.IsNullOrWhiteSpace(s)) return "";
-        if (!s.StartsWith('@')) return s.Replace("&", "");
-        var sb = new StringBuilder(512);
-        try
-        {
-            return SHLoadIndirectString(s, sb, sb.Capacity, IntPtr.Zero) == 0 ? sb.ToString().Replace("&", "") : s;
-        }
-        catch
-        {
-            return s;
-        }
+        // v1.8.0：间接字符串统一由 Core/IndirectString 解析（带缓存）
+        return IndirectString.Resolve(s, s).Replace("&", "");
     }
 
     public static Task<List<ContextMenuEntry>> LoadAsync() => Task.Run(() =>

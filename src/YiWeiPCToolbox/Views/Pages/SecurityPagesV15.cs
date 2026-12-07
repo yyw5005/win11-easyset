@@ -17,7 +17,7 @@ namespace YiWeiPCToolbox.Views.Pages;
 public sealed class VirusScanPage : ToolPage
 {
     private readonly RadarScan _radar = new(190);
-    private readonly TextBlock _title = Text("准备就绪", 24, true);
+    private readonly TextBlock _title = Text("准备就绪", Fs.Stat, true);
     private readonly TextBlock _sub = Caption("选择扫描方式开始。扫描由 Microsoft Defender 完成，本程序只负责调用和展示结果。");
     private readonly TextBlock _elapsed = Caption("");
     private readonly StackPanel _status = new();
@@ -46,7 +46,7 @@ public sealed class VirusScanPage : ToolPage
         var right = Stack(_title, _sub, _elapsed, _buttons);
         right.Margin = new Thickness(28, 0, 0, 0);
         right.VerticalAlignment = VerticalAlignment.Center;
-        _buttons.Margin = new Thickness(0, 14, 0, 0);
+        _buttons.Margin = new Thickness(0, 16, 0, 0);
         Grid.SetColumn(right, 1);
         hero.Children.Add(right);
         var heroCard = Card(hero, padding: new Thickness(24, 20, 24, 20));
@@ -80,7 +80,7 @@ public sealed class VirusScanPage : ToolPage
             StatCard("上次扫描", d.QuickScanEnd is { } q ? $"快速 {q:MM-dd HH:mm}" : "没有快速扫描记录", d.FullScanEnd is { } f ? $"全盘 {f:MM-dd HH:mm}" : "没有全盘扫描记录")));
     }
 
-    private static Border StatCard(string cap, string main, string sub) => Card(Stack(Caption(cap), Text(main, 16, true), Caption(sub)), new Thickness(4));
+    private static Border StatCard(string cap, string main, string sub) => Card(Stack(Caption(cap), Text(main, Fs.Subtitle, true), Caption(sub)), new Thickness(4));
 
     private async Task ScanAsync(int type, string? path)
     {
@@ -158,7 +158,7 @@ public sealed class HijackCheckPage : ToolPage
 {
     private readonly StackPanel _list = new();
     private readonly ScanBadge _badge = new(150);
-    private readonly TextBlock _title = Text("还没有检测", 22, true);
+    private readonly TextBlock _title = Text("还没有检测", Fs.Title, true);
     private readonly TextBlock _sub = Caption("检查快捷方式被追加网址、程序被替换启动、登录时被插入程序、系统代理和 hosts 被修改等常见劫持。只读扫描，修复前会让你确认。");
 
     public HijackCheckPage() : base("系统劫持检测", Glyphs.Shield, "找出被恶意软件或捆绑软件篡改的系统设置，确认后一键恢复")
@@ -246,7 +246,7 @@ public sealed class PrivacyUsagePage : ToolPage
             _list.Children.Add(Section(g.Key));
             foreach (var u in g.Take(20))
             {
-                var when = u.InUse ? "正在使用" : $"最近使用 {u.LastStart:yyyy-MM-dd HH:mm}" + (u.LastStop is { } s && u.LastStart is { } st ? $"，用了 {Dur(s - st)}" : "");
+                var when = u.InUse ? "正在使用" : (u.LastStart is { } ls0 ? $"最近使用 {ls0:yyyy-MM-dd HH:mm}" : "最近使用时间无法读取") + (u.LastStop is { } s && u.LastStart is { } st ? $"，用了 {Dur(s - st)}" : "");
                 _list.Children.Add(SettingRow(g.Key == "摄像头" ? Glyphs.View : g.Key == "麦克风" ? Glyphs.Ringer : Glyphs.Globe, u.App, when,
                     u.InUse ? MakePill("正在使用", PillTone.Caution) : null));
             }
@@ -276,7 +276,7 @@ public sealed class ActivationPage : ToolPage
         Add(Card(Stack(
             Caption("适用于：购买了零售版密钥、电脑贴有正版标签、或升级到专业版的情况。更换密钥会把当前密钥替换掉，且无法自动换回（需要重新输入原来的完整密钥）。"),
             Wrap(_key, Btn("安装密钥并激活", Glyphs.Accept, InstallAsync, primary: true))), padding: new Thickness(16, 12, 16, 12)));
-        ((FrameworkElement)((StackPanel)((Border)Root.Children[^1]).Child).Children[1]).Margin = new Thickness(0, 10, 0, 0);
+        ((FrameworkElement)((StackPanel)((Border)Root.Children[^1]).Child).Children[1]).Margin = new Thickness(0, 12, 0, 0);
         Add(Section("数字许可证与疑难解答"));
         Add(SettingRow(Glyphs.Contact, "绑定微软账户", "数字许可证激活的电脑，建议在「设置 → 账户」登录微软账户。以后更换主板等硬件时，可在激活疑难解答里选「我最近更改了此设备上的硬件」找回激活。",
             Btn("打开账户设置", Glyphs.Settings, () => ProcessRunner.ShellOpen("ms-settings:yourinfo"))));
@@ -299,7 +299,7 @@ public sealed class ActivationPage : ToolPage
         catch (Exception e) { _oem.Content = Info("无法读取", "读取主板内置密钥失败：" + e.Message, InfoBarSeverity.Warning); return; }
         if (o.Key == null)
         {
-            _oem.Content = Card(Stack(Text("这台电脑的主板里没有内置 Windows 密钥", 14, true),
+            _oem.Content = Card(Stack(Text("这台电脑的主板里没有内置 Windows 密钥", Fs.Body, true),
                 Caption("只有出厂预装正版 Windows 的品牌台式机 / 笔记本才有（写在主板固件里）。组装机、后来自己装的系统没有，请用下面的产品密钥激活。")), padding: new Thickness(16, 12, 16, 12));
             return;
         }
@@ -328,9 +328,9 @@ public sealed class ActivationPage : ToolPage
         var ok = a.LicenseStatus == 1;
         var expire = a.GraceMinutes > 0 ? $"剩余 {a.GraceMinutes / 1440} 天" : ok ? "永久（无到期时间）或见 /xpr" : "—";
         _info.Children.Add(Cols(3,
-            Card(Stack(Caption("系统版本"), Text(a.Os, 15, true), Caption(a.Name)), new Thickness(4)),
-            Card(Stack(Caption("激活状态"), Row(Text(a.StatusText, 15, true), MakePill(ok ? "正版已激活" : "需要处理", ok ? PillTone.Success : PillTone.Caution)), Caption("到期：" + expire)), new Thickness(4)),
-            Card(Stack(Caption("许可证类型"), Text(SystemExtras.ChannelText(a.Channel), 13, true), Caption(a.PartialKey.Length > 0 ? "密钥末 5 位：" + a.PartialKey : "")), new Thickness(4))));
+            Card(Stack(Caption("系统版本"), Text(a.Os, Fs.Subtitle, true), Caption(a.Name)), new Thickness(4)),
+            Card(Stack(Caption("激活状态"), Row(Text(a.StatusText, Fs.Subtitle, true), MakePill(ok ? "正版已激活" : "需要处理", ok ? PillTone.Success : PillTone.Caution)), Caption("到期：" + expire)), new Thickness(4)),
+            Card(Stack(Caption("许可证类型"), Text(SystemExtras.ChannelText(a.Channel), Fs.BodySmall, true), Caption(a.PartialKey.Length > 0 ? "密钥末 5 位：" + a.PartialKey : "")), new Thickness(4))));
         if (a.Error != null) _info.Children.Add(Info("读取失败", a.Error, InfoBarSeverity.Warning));
         if (ok && a.Channel is "Retail" or "OEM:DM")
             _info.Children.Add(Info("可能是数字许可证", "零售或 OEM 预装渠道激活的电脑通常带有数字许可证。是否显示「已使用数字许可证激活」以「设置 → 系统 → 激活」页面为准，建议绑定微软账户。", InfoBarSeverity.Success));

@@ -7,142 +7,104 @@ using YiWeiPCToolbox.Core;
 
 namespace YiWeiPCToolbox.Services;
 
-/// <summary>任务栏效果模式。</summary>
-public enum TaskbarMode { Default, Clear, Acrylic, Blur, Tinted }
-
 /// <summary>
-/// 任务栏透明（自行实现）：对 Shell_TrayWnd 与 Shell_SecondaryTrayWnd（多显示器）调用 SetWindowCompositionAttribute 设置 ACCENT_POLICY。
-/// 资源管理器会在很多时机重置任务栏外观，所以本程序需要保持运行（可最小化到托盘），定时重新应用，
-/// 并在资源管理器重启（收到 TaskbarCreated 广播消息）时立即重新应用。
+/// 任务栏透明（自行实现）的对外入口：读写设置、启动 / 停止后台引擎（<see cref="TaskbarEngine"/>）、开机自启。
+/// 资源管理器会在很多时机重置任务栏外观，所以本程序需要保持运行（关闭主窗口会缩到托盘）。
 /// 注意：Windows 11 22H2 及以后的新任务栏由 XAML 绘制，此方式可能只对部分区域生效或完全无效。
 /// </summary>
 public static class TaskbarService
 {
-    [StructLayout(LayoutKind.Sequential)]
-    private struct AccentPolicy
-    {
-        public int AccentState;
-        public int AccentFlags;
-        public uint GradientColor; // AABBGGRR
-        public int AnimationId;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct WindowCompositionAttributeData
-    {
-        public int Attribute;
-        public IntPtr Data;
-        public int SizeOfData;
-    }
-
-    private const int WCA_ACCENT_POLICY = 19;
-    private const int ACCENT_DISABLED = 0, ACCENT_ENABLE_TRANSPARENTGRADIENT = 2, ACCENT_ENABLE_BLURBEHIND = 3, ACCENT_ENABLE_ACRYLICBLURBEHIND = 4;
-
-    [DllImport("user32.dll")]
-    private static extern int SetWindowCompositionAttribute(IntPtr hwnd, ref WindowCompositionAttributeData data);
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern IntPtr FindWindow(string cls, string? title);
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string? title);
-
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern uint RegisterWindowMessage(string msg);
 
-    private static readonly DispatcherTimer Timer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private static HwndSource? _watcher;
     private static uint _taskbarCreated;
 
-    public static bool IsRunning => Timer.IsEnabled;
+    public static bool IsRunning => TaskbarEngine.IsRunning;
+
+    /// <summary>「保持频率」可选值（毫秒）。</summary>
+    public static readonly (int Ms, string Text)[] KeepAliveChoices =
+    {
+        (30, "最稳（30 毫秒，CPU 略高）"),
+        (50, "推荐（50 毫秒）"),
+        (100, "省电（100 毫秒，悬停时可能闪一下）"),
+    };
 
     public static string ModeText(TaskbarMode m) => m switch
     {
         TaskbarMode.Clear => "全透明",
-        TaskbarMode.Acrylic => "亚克力模糊",
+        TaskbarMode.Acrylic => "亚克力",
         TaskbarMode.Blur => "毛玻璃",
-        TaskbarMode.Tinted => "纯色 + 透明度",
+        TaskbarMode.Tinted => "半透明纯色",
+        TaskbarMode.Opaque => "不透明纯色",
         _ => "系统默认",
     };
 
-    private static IEnumerable<IntPtr> TaskbarWindows()
+    public static TaskbarMode ParseMode(string? s, TaskbarMode fallback = TaskbarMode.Default) =>
+        Enum.TryParse<TaskbarMode>(s, true, out var m) && Enum.IsDefined(m) ? m : fallback;
+
+    /// <summary>当前设置里「桌面 / 普通」状态的模式。</summary>
+    public static TaskbarMode DesktopMode => ParseMode(AppSettings.Current.TaskbarMode);
+
+    /// <summary>
+    /// 把设置转换成引擎配置。最大化 / 开始菜单两种状态的值为 "Same" 时与桌面状态相同。
+    /// 颜色只有一套（ARGB），各状态共用；「不透明纯色」忽略透明度。
+    /// </summary>
+    public static TaskbarConfig BuildConfig(AppSettings s)
     {
-        var main = FindWindow("Shell_TrayWnd", null);
-        if (main != IntPtr.Zero) yield return main;
-        var h = IntPtr.Zero;
-        while ((h = FindWindowEx(IntPtr.Zero, h, "Shell_SecondaryTrayWnd", null)) != IntPtr.Zero) yield return h;
+        var desktop = new TaskbarRule(ParseMode(s.TaskbarMode), s.TaskbarColor);
+        TaskbarRule Rule(string v) => string.Equals(v, "Same", StringComparison.OrdinalIgnoreCase) ? desktop : new TaskbarRule(ParseMode(v), s.TaskbarColor);
+        var keep = KeepAliveChoices.Any(c => c.Ms == s.TaskbarKeepAliveMs) ? s.TaskbarKeepAliveMs : 50;
+        return new TaskbarConfig(desktop, Rule(s.TaskbarMaximizedMode), Rule(s.TaskbarStartMode), keep);
     }
 
-    /// <summary>对所有任务栏窗口应用一次。返回处理的窗口数。</summary>
-    public static int ApplyOnce(TaskbarMode mode, uint argb)
-    {
-        var a = (argb >> 24) & 0xFF;
-        var r = (argb >> 16) & 0xFF;
-        var g = (argb >> 8) & 0xFF;
-        var b = argb & 0xFF;
-        var abgr = (a << 24) | (b << 16) | (g << 8) | r;
-        var policy = mode switch
-        {
-            TaskbarMode.Clear => new AccentPolicy { AccentState = ACCENT_ENABLE_TRANSPARENTGRADIENT, AccentFlags = 2, GradientColor = 0 },
-            TaskbarMode.Acrylic => new AccentPolicy { AccentState = ACCENT_ENABLE_ACRYLICBLURBEHIND, AccentFlags = 2, GradientColor = abgr == 0 ? 0x01000000 : abgr },
-            TaskbarMode.Blur => new AccentPolicy { AccentState = ACCENT_ENABLE_BLURBEHIND, AccentFlags = 0 },
-            TaskbarMode.Tinted => new AccentPolicy { AccentState = ACCENT_ENABLE_TRANSPARENTGRADIENT, AccentFlags = 2, GradientColor = abgr },
-            _ => new AccentPolicy { AccentState = ACCENT_DISABLED },
-        };
-        var n = 0;
-        var size = Marshal.SizeOf<AccentPolicy>();
-        var ptr = Marshal.AllocHGlobal(size);
-        try
-        {
-            Marshal.StructureToPtr(policy, ptr, false);
-            var data = new WindowCompositionAttributeData { Attribute = WCA_ACCENT_POLICY, Data = ptr, SizeOfData = size };
-            foreach (var hwnd in TaskbarWindows())
-            {
-                SetWindowCompositionAttribute(hwnd, ref data);
-                n++;
-            }
-        }
-        finally
-        {
-            Marshal.FreeHGlobal(ptr);
-        }
-        return n;
-    }
-
-    /// <summary>按程序设置启动（或停止）持续应用。</summary>
+    /// <summary>按程序设置启动（或停止）后台引擎。</summary>
     public static void Start()
     {
         var s = AppSettings.Current;
-        var mode = Enum.TryParse<TaskbarMode>(s.TaskbarMode, true, out var m) ? m : TaskbarMode.Default;
-        if (mode == TaskbarMode.Default)
+        if (ParseMode(s.TaskbarMode) == TaskbarMode.Default)
         {
             Stop();
             return;
         }
         EnsureWatcher();
-        ApplyOnce(mode, s.TaskbarColor);
-        if (!Timer.IsEnabled)
-        {
-            Timer.Tick -= OnTick;
-            Timer.Tick += OnTick;
-            Timer.Start();
-        }
-        Logger.Info($"任务栏效果：{ModeText(mode)}（保持本程序运行以维持效果）");
+        var wasRunning = TaskbarEngine.IsRunning;
+        TaskbarEngine.Start(BuildConfig(s));
+        if (!wasRunning) Logger.Info($"任务栏效果：{ModeText(ParseMode(s.TaskbarMode))}（后台保持，关闭主窗口会缩到托盘）");
     }
 
+    /// <summary>设置变化后（拖动滑块、换颜色）只更新引擎配置，不重启。</summary>
+    public static void UpdateConfig()
+    {
+        if (TaskbarEngine.IsRunning) TaskbarEngine.Update(BuildConfig(AppSettings.Current));
+        else Start();
+    }
+
+    /// <summary>停止并把任务栏交回系统默认外观。</summary>
     public static void Stop()
     {
-        Timer.Stop();
-        ApplyOnce(TaskbarMode.Default, 0);
+        if (TaskbarEngine.IsRunning) Logger.Info("任务栏效果已停止，任务栏恢复系统默认外观");
+        TaskbarEngine.Stop();
     }
 
-    private static void OnTick(object? sender, EventArgs e)
+    /// <summary>Windows 11 22H2 及以后：新任务栏由 XAML 绘制，本方式大多无效。</summary>
+    public static bool IsXamlTaskbar => SystemActions.OsBuild >= 22621;
+
+    /// <summary>Windows「透明效果」开关（关闭时亚克力 / 毛玻璃不生效）。读不到返回 null。</summary>
+    public static bool? SystemTransparencyEnabled
     {
-        var s = AppSettings.Current;
-        if (Enum.TryParse<TaskbarMode>(s.TaskbarMode, true, out var m) && m != TaskbarMode.Default) ApplyOnce(m, s.TaskbarColor);
+        get
+        {
+            try
+            {
+                var v = RegistryHelper.GetDword(@"HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency");
+                return v == null ? true : v != 0;
+            }
+            catch { return null; }
+        }
     }
 
-    /// <summary>隐藏的顶层窗口，用于接收资源管理器重启时广播的 TaskbarCreated 消息。</summary>
+    /// <summary>隐藏的顶层窗口，用于接收资源管理器重启时广播的 TaskbarCreated 消息、显示器与工作区变化。</summary>
     private static void EnsureWatcher()
     {
         if (_watcher != null) return;
@@ -150,12 +112,17 @@ public static class TaskbarService
         _watcher = new HwndSource(new HwndSourceParameters("YiWeiPCToolbox_TaskbarWatcher") { Width = 0, Height = 0, WindowStyle = 0 });
         _watcher.AddHook((IntPtr hwnd, int msg, IntPtr w, IntPtr l, ref bool handled) =>
         {
+            const int WM_DISPLAYCHANGE = 0x007E, WM_SETTINGCHANGE = 0x001A;
             if (_taskbarCreated != 0 && msg == (int)_taskbarCreated)
             {
                 // 资源管理器刚重启，任务栏需要一点时间创建完成
                 var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
-                t.Tick += (_, _) => { t.Stop(); OnTick(null, EventArgs.Empty); TrayIcon.Readd(); };
+                t.Tick += (_, _) => { t.Stop(); TaskbarEngine.Refresh(); TrayIcon.Readd(); };
                 t.Start();
+            }
+            else if (msg is WM_DISPLAYCHANGE or WM_SETTINGCHANGE)
+            {
+                TaskbarEngine.Refresh();
             }
             return IntPtr.Zero;
         });

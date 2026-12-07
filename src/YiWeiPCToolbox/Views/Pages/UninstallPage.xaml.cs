@@ -318,12 +318,12 @@ public partial class UninstallPage : Page
             var cb = new System.Windows.Controls.CheckBox { IsChecked = l.IsChecked, MinWidth = 0, VerticalAlignment = VerticalAlignment.Center };
             cb.Checked += (_, _) => l.IsChecked = true;
             cb.Unchecked += (_, _) => l.IsChecked = false;
-            var g = new Grid { Margin = new Thickness(0, 0, 0, 6) };
+            var g = new Grid { Margin = new Thickness(0, 0, 0, 8) };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(32) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.Children.Add(cb);
-            var info = UiKit.Stack(UiKit.Text(l.Path, 13, false, wrap: true), UiKit.Caption($"{l.KindText} · {l.Reason}{(l.IsRegistry ? "" : " · " + l.SizeText)}"));
+            var info = UiKit.Stack(UiKit.Text(l.Path, Fs.BodySmall, false, wrap: true), UiKit.Caption($"{l.KindText} · {l.Reason}{(l.IsRegistry ? "" : " · " + l.SizeText)}"));
             Grid.SetColumn(info, 1);
             g.Children.Add(info);
             var pill = new Pill { Text = "可信度 " + l.Confidence, Tone = l.Confidence == "高" ? PillTone.Success : PillTone.Caution, Margin = new Thickness(8, 0, 0, 0) };

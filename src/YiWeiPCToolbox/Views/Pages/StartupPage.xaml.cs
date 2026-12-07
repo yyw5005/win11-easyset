@@ -88,7 +88,7 @@ public partial class StartupPage : Page, IRefreshable
             var box = new ComboBox { MinWidth = 160, SelectedIndex = 1 };
             foreach (var s in new[] { 15, 30, 60, 120, 300 }) box.Items.Add(new ComboBoxItem { Content = s < 60 ? $"{s} 秒" : $"{s / 60} 分钟", Tag = s });
             var panel = UiKit.Stack(
-                UiKit.Text($"「{item.Name}」将不再随开机立即启动，改为登录后等一会儿再启动，让开机时先把桌面和常用程序准备好。", 14),
+                UiKit.Text($"「{item.Name}」将不再随开机立即启动，改为登录后等一会儿再启动，让开机时先把桌面和常用程序准备好。", Fs.Body),
                 UiKit.Caption("做法：在任务计划程序里建一个「登录时 + 延迟」的任务运行同一条命令，并按任务管理器的方式禁用原启动项（不删除）。可在操作历史里一键撤销。"),
                 UiKit.FormField("登录后等待", box));
             panel.Children[1].SetValue(MarginProperty, new Thickness(0, 8, 0, 12));

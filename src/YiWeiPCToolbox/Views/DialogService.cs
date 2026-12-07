@@ -101,13 +101,13 @@ public sealed class DialogService
 
             var name = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             name.Children.Add(new TextBlock { Text = c.Title, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-            var cat = new TextBlock { Text = c.CategoryTitle, FontSize = 12 };
+            var cat = new TextBlock { Text = c.CategoryTitle, FontSize = Fs.Caption };
             cat.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
             name.Children.Add(cat);
             Grid.SetColumn(name, 1);
             g.Children.Add(name);
 
-            var change = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, FontSize = 13 };
+            var change = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, FontSize = Fs.BodySmall };
             var from = new System.Windows.Documents.Run(c.FromLabel);
             from.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "TextFillColorSecondaryBrush");
             change.Inlines.Add(from);
@@ -135,7 +135,7 @@ public sealed class DialogService
         var tip = new TextBlock
         {
             Text = "修改前会自动把相关注册表导出备份，所有修改都可以在「操作历史」中撤销。鼠标悬停可查看具体修改内容。",
-            TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 12, 0, 0),
+            TextWrapping = TextWrapping.Wrap, FontSize = Fs.Caption, Margin = new Thickness(0, 12, 0, 0),
         };
         tip.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         root.Children.Add(tip);
@@ -154,7 +154,7 @@ public sealed class DialogService
 
     private static void AddCell(Grid g, string text, int col, bool header)
     {
-        var tb = new TextBlock { Text = text, FontSize = 12, FontWeight = header ? FontWeights.SemiBold : FontWeights.Normal };
+        var tb = new TextBlock { Text = text, FontSize = Fs.Caption, FontWeight = header ? FontWeights.SemiBold : FontWeights.Normal };
         tb.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         Grid.SetColumn(tb, col);
         g.Children.Add(tb);

@@ -25,25 +25,25 @@
             <Border Margin="4" Style="{StaticResource CardBorder}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource CaptionText}" Text="桌面程序" />
-                    <TextBlock x:Name="Win32Count" FontSize="26" FontWeight="SemiBold" Text="—" />
+                    <TextBlock x:Name="Win32Count" FontSize="{StaticResource FontStat}" FontWeight="SemiBold" Text="—" />
                 </StackPanel>
             </Border>
             <Border Margin="4" Style="{StaticResource CardBorder}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource CaptionText}" Text="应用商店应用" />
-                    <TextBlock x:Name="StoreCount" FontSize="26" FontWeight="SemiBold" Text="—" />
+                    <TextBlock x:Name="StoreCount" FontSize="{StaticResource FontStat}" FontWeight="SemiBold" Text="—" />
                 </StackPanel>
             </Border>
             <Border Margin="4" Style="{StaticResource CardBorder}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource CaptionText}" Text="占用空间（有实测用实测）" />
-                    <TextBlock x:Name="TotalSize" FontSize="26" FontWeight="SemiBold" Text="—" />
+                    <TextBlock x:Name="TotalSize" FontSize="{StaticResource FontStat}" FontWeight="SemiBold" Text="—" />
                 </StackPanel>
             </Border>
             <Border Margin="4" Style="{StaticResource CardBorder}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource CaptionText}" Text="损坏的条目（卸载程序丢失）" />
-                    <TextBlock x:Name="BrokenCount" FontSize="26" FontWeight="SemiBold" Text="—" />
+                    <TextBlock x:Name="BrokenCount" FontSize="{StaticResource FontStat}" FontWeight="SemiBold" Text="—" />
                 </StackPanel>
             </Border>
         </UniformGrid>

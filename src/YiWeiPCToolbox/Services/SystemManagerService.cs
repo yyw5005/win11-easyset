@@ -210,8 +210,8 @@ public static class SystemManagerService
                                 && !exe.StartsWith(@"\SystemRoot\", StringComparison.OrdinalIgnoreCase)
                                 && !exe.StartsWith(@"system32\", StringComparison.OrdinalIgnoreCase)
                                 && !IsMicrosoftSecurityPath(exe) && !IsGuarded(sc.ServiceName);
-                    var desc = RegistryHelper.GetString(key, "Description") ?? "";
-                    if (desc.StartsWith("@")) desc = "";
+                    // v1.8.0：系统服务的描述多数是「@xxx.dll,-123」，解析成当前语言的文字；解析不了才留空
+                    var desc = IndirectString.Resolve(RegistryHelper.GetString(key, "Description"));
                     string status;
                     bool canStop;
                     try
@@ -229,7 +229,7 @@ public static class SystemManagerService
                     }
                     catch { status = "无法读取"; canStop = false; }
                     string display;
-                    try { display = sc.DisplayName; } catch { display = sc.ServiceName; }
+                    try { display = IndirectString.Resolve(sc.DisplayName, sc.ServiceName); } catch { display = sc.ServiceName; }
                     list.Add(new SvcRow(sc.ServiceName, display, status, ServiceOptimizer.ReadMode(sc.ServiceName), image, desc, third, canStop));
                 }
                 catch { /* 单个服务读不到就跳过 */ }
@@ -324,8 +324,9 @@ public static class SystemManagerService
         if (json.StartsWith("{")) json = "[" + json + "]";
         if (!json.StartsWith("[")) throw new FriendlyException("读取计划任务失败：" + ProcessRunner.Shorten(r.Combined));
         var rows = JsonSerializer.Deserialize<List<TaskDto>>(json) ?? new();
-        return rows.Select(t => new TaskRow((t.P ?? "\\") + t.N, t.N ?? "", t.P ?? "\\", t.S, (t.A ?? "").Trim(), (t.E ?? "").Trim(), (t.D ?? "").Trim()))
-            .OrderBy(t => t.IsMicrosoft).ThenBy(t => t.Path, StringComparer.CurrentCultureIgnoreCase).ToList();
+        // 描述 / 作者里的间接字符串要从系统 DLL 读取，放到后台线程，避免界面卡顿
+        return await Task.Run(() => rows.Select(t => new TaskRow((t.P ?? "\\") + t.N, t.N ?? "", t.P ?? "\\", t.S, IndirectString.Resolve(t.A), (t.E ?? "").Trim(), IndirectString.Resolve(t.D)))
+            .OrderBy(t => t.IsMicrosoft).ThenBy(t => t.Path, StringComparer.CurrentCultureIgnoreCase).ToList());
     }
 
     /// <summary>启用 / 禁用计划任务（与启动项共用「task」撤销记录）。</summary>

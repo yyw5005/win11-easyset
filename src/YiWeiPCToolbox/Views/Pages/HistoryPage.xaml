@@ -62,7 +62,7 @@
                                                 <Run Text="  →  " />
                                                 <Run FontWeight="SemiBold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Text="{Binding ToLabel, Mode=OneWay}" />
                                             </TextBlock>
-                                            <TextBlock Margin="0,2,0,0" FontSize="11" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Text="{Binding BackupFile}" TextTrimming="CharacterEllipsis"
+                                            <TextBlock Margin="0,2,0,0" FontSize="{StaticResource FontCaption}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Text="{Binding BackupFile}" TextTrimming="CharacterEllipsis"
                                                        Visibility="{Binding BackupFile, Converter={StaticResource EmptyToVis}}" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" VerticalAlignment="Center" Orientation="Horizontal">

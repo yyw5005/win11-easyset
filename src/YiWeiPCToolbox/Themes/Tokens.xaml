@@ -7,7 +7,8 @@
         一维PC工具箱 设计令牌（Design Tokens）。完整说明见 docs/design-system.md。
         规则：页面与控件只引用这里的令牌和 WPF-UI 主题资源，不要在页面里随手写颜色、字号和间距。
         • 只有一个强调色：品牌蓝。分类颜色只出现在图标块里，不用于文字和边框。
-        • 层次靠「表面阶梯 + 1px 细边框」；v1.5 起可点击卡片悬停时抬升 3px 并出现极淡的品牌蓝投影，首页主视觉使用柔和光晕。不用紫色渐变。
+        • 层次靠「表面阶梯 + 1px 细边框」；只有可点击卡片在悬停时抬升并出现极淡投影（v1.5）。
+          v1.8.0：静态卡片不再有悬停效果（避免让人以为能点）；含文字的卡片不加 DropShadowEffect（效果层会关闭 ClearType，125% / 150% 缩放下中文发虚）。
         • 文字对比度 ≥ 4.5:1；键盘焦点始终可见（2px 品牌蓝描边）。
     -->
 
@@ -73,12 +74,17 @@
     <Thickness x:Key="CardPadding">16,12,16,12</Thickness>
     <Thickness x:Key="CardPaddingLarge">24,20,24,20</Thickness>
     <Thickness x:Key="CardGap">0,0,0,8</Thickness>
+    <!-- v1.8.0：列表行之间 8（以前 6 不在 4/8 栅格上） -->
+    <Thickness x:Key="ListRowGap">0,0,0,8</Thickness>
     <Thickness x:Key="PageMargin">32,24,32,32</Thickness>
     <Thickness x:Key="SectionTitleMargin">0,24,0,8</Thickness>
     <Thickness x:Key="HeroPadding">32,28,32,28</Thickness>
 
     <!-- ───── 圆角 ───── -->
+    <!-- v1.8.0 圆角体系：控件 6 → 图标块 10（36px 图标块）→ 卡片 12 → 页面标题图标块 14 → 大块 16；内层圆角不大于外层 -->
     <CornerRadius x:Key="RadiusSmall">6</CornerRadius>
+    <CornerRadius x:Key="RadiusIconTile">10</CornerRadius>
+    <CornerRadius x:Key="RadiusHeaderTile">14</CornerRadius>
     <CornerRadius x:Key="RadiusTile">10</CornerRadius>
     <CornerRadius x:Key="RadiusCard">12</CornerRadius>
     <CornerRadius x:Key="RadiusLarge">16</CornerRadius>
@@ -99,6 +105,8 @@
     <sys:Double x:Key="FontSubtitle">16</sys:Double>
     <sys:Double x:Key="FontTitle">20</sys:Double>
     <sys:Double x:Key="FontPageTitle">28</sys:Double>
+    <!-- v1.8.0：统计块大数字（与页面标题同级，代码里是 Fs.Stat） -->
+    <sys:Double x:Key="FontStat">28</sys:Double>
     <sys:Double x:Key="FontDisplay">36</sys:Double>
     <!-- 行高：正文 1.6 倍，标题 1.3 倍 -->
     <sys:Double x:Key="LineBody">22</sys:Double>

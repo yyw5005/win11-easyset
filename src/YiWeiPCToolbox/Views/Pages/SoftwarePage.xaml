@@ -96,7 +96,7 @@
                                                     <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
                                                 </DockPanel>
                                                 <TextBlock Style="{StaticResource CaptionText}" Text="{Binding Description}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Description}" />
-                                                <ui:HyperlinkButton Padding="0" HorizontalAlignment="Left" Click="OnHomepage" Content="项目主页" FontSize="11" />
+                                                <ui:HyperlinkButton Padding="0" HorizontalAlignment="Left" Click="OnHomepage" Content="项目主页" FontSize="{StaticResource FontCaption}" />
                                             </StackPanel>
                                             <CheckBox Grid.Column="2" MinWidth="0" Margin="0,-4,-8,0" Padding="0" VerticalAlignment="Top" Click="OnCheck" IsChecked="{Binding IsChecked, Mode=TwoWay}" ToolTip="勾选后可批量安装" />
                                             <Grid Grid.Row="1" Grid.ColumnSpan="3" Margin="0,12,0,0">
@@ -106,7 +106,7 @@
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel VerticalAlignment="Center">
                                                     <c:Pill HorizontalAlignment="Left" Text="{Binding StateText}" Tone="Neutral" x:Name="StatePill" />
-                                                    <TextBlock Margin="0,4,8,0" FontSize="11" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Text="{Binding Progress}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Progress}" />
+                                                    <TextBlock Margin="0,4,8,0" FontSize="{StaticResource FontCaption}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Text="{Binding Progress}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Progress}" />
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal">
                                                     <ui:ProgressRing Width="16" Height="16" Margin="0,0,8,0" IsIndeterminate="True" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />

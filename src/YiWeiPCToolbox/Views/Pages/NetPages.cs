@@ -125,7 +125,7 @@ public sealed class NetMonitorPage : ToolPage
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
-                row.Children.Add(Text(g.Key, 13, true, wrap: false));
+                row.Children.Add(Text(g.Key, Fs.BodySmall, true, wrap: false));
                 var bar = UsageBar(g.Count() * 100.0 / max, false, 8);
                 bar.VerticalAlignment = VerticalAlignment.Center;
                 bar.Margin = new Thickness(8, 0, 8, 0);
@@ -169,8 +169,8 @@ public sealed class NetTestPage : ToolPage
     /// <summary>指针式仪表盘（对数刻度 0~1000 Mbps）+ 实时速率曲线。</summary>
     private readonly Speedometer _gauge = new() { Width = 240, Height = 200 };
     private readonly List<double> _curve = new();
-    private readonly Sparkline _spark = new() { Height = 56, Maximum = 0, StrokeColor = Palette.Brand, Margin = new Thickness(0, 10, 0, 0) };
-    private readonly TextBlock _phase = Text("准备就绪", 16, true);
+    private readonly Sparkline _spark = new() { Height = 56, Maximum = 0, StrokeColor = Palette.Brand, Margin = new Thickness(0, 12, 0, 0) };
+    private readonly TextBlock _phase = Text("准备就绪", Fs.Subtitle, true);
     private readonly TextBlock _detail = Caption("点击「开始测速」，依次测量延迟、下载、上传。");
     private readonly StackPanel _pingList = new();
     private readonly StackPanel _history = new();
@@ -224,8 +224,8 @@ public sealed class NetTestPage : ToolPage
         if (list.Count == 0) { _history.Children.Add(Caption("还没有测速记录。")); return; }
         foreach (var r in list.Take(10))
             _history.Children.Add(Card(Row(
-                Text(r.Time.ToString("MM-dd HH:mm"), 13, true),
-                Caption($"　下载 {Fmt(r.DownMbps)}　上传 {Fmt(r.UpMbps)}　延迟 {(r.PingMs is { } p ? $"{p:0} ms" : "未测")}　来源：{r.Source}{(r.Note.Length > 0 ? "　" + r.Note : "")}")),
+                Text(r.Time.ToString("MM-dd HH:mm"), Fs.BodySmall, true, wrap: false),
+                Gap(Caption($"下载 {Fmt(r.DownMbps)} · 上传 {Fmt(r.UpMbps)} · 延迟 {(r.PingMs is { } p ? $"{p:0} ms" : "未测")} · 来源：{r.Source}{(r.Note.Length > 0 ? " · " + r.Note : "")}", false))),
                 new Thickness(0, 0, 0, 4), new Thickness(16, 8, 16, 8)));
     }
 
@@ -343,19 +343,19 @@ public sealed class NetTestPage : ToolPage
             verdictNote = $"依据：ip-api.com 返回 代理/VPN = {(proxy ? "是" : "否")}，机房/托管 = {(hosting ? "是" : "否")}，移动网络 = {(mobile ? "是" : "否")}。不同网站使用的判断数据库不同，结论仅供参考。";
         }
         _ipPanel.Children.Add(Card(Stack(
-            Row(Text("纯净度：", 15, true), new Pill { Text = verdict, Tone = tone }),
+            Row(Text("纯净度：", Fs.Subtitle, true), new Pill { Text = verdict, Tone = tone }),
             Caption(verdictNote),
             Caption($"公网 IPv4：{v4}（来源 api.ipify.org）"),
             Caption($"公网 IPv6：{v6}（来源 api6.ipify.org）"),
             Caption($"你的 DNS 解析器出口 IP：{resolver}（解析 whoami.akamai.net 得到；如果和你设置的 DNS 运营商不一致，说明 DNS 查询被转发或劫持）")),
-            padding: new Thickness(20, 16, 20, 16)));
+            padding: new Thickness(24, 16, 24, 16)));
 
         foreach (var s in sources)
         {
-            var body = Stack(Row(Text(s.Source, 14, true), new Pill { Text = s.Ok ? "已获取" : "不可用", Tone = s.Ok ? PillTone.Success : PillTone.Critical, Margin = new Thickness(8, 0, 0, 0) }));
+            var body = Stack(Row(Text(s.Source, Fs.Body, true), new Pill { Text = s.Ok ? "已获取" : "不可用", Tone = s.Ok ? PillTone.Success : PillTone.Critical, Margin = new Thickness(8, 0, 0, 0) }));
             if (!s.Ok) body.Children.Add(Caption(s.Error));
             foreach (var kv in s.Fields) body.Children.Add(Caption($"{kv.Key}：{(string.IsNullOrWhiteSpace(kv.Value) ? "（未返回）" : kv.Value)}"));
-            _ipPanel.Children.Add(Card(body, padding: new Thickness(20, 12, 20, 12)));
+            _ipPanel.Children.Add(Card(body, padding: new Thickness(16, 12, 16, 12)));
         }
     }
 

@@ -194,7 +194,7 @@ public sealed class MaintenancePage : ToolPage
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 g.Children.Add(cb);
-                var mid = Stack(Text(d.Title, 13, true), Caption(d.Sub));
+                var mid = Stack(Text(d.Title, Fs.BodySmall, true), Caption(d.Sub));
                 Grid.SetColumn(mid, 1);
                 g.Children.Add(mid);
                 var pill = new Pill { Text = d.StateText, Tone = d.InUse ? PillTone.Success : d.IsOld ? PillTone.Caution : PillTone.Neutral };
@@ -269,7 +269,7 @@ public sealed class MaintenancePage : ToolPage
                 var g = new Grid();
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                g.Children.Add(Stack(Text(u.Id, 13, true), Caption($"{u.Description} · 安装于 {(u.InstalledOn.Length > 0 ? u.InstalledOn : "未知")}")));
+                g.Children.Add(Stack(Text(u.Id, Fs.BodySmall, true), Caption($"{u.Description} · 安装于 {(u.InstalledOn.Length > 0 ? u.InstalledOn : "未知")}")));
                 var b = Btn("卸载", Glyphs.Delete, async () =>
                 {
                     if (await Shell.Dialogs.ConfirmAsync("卸载更新", $"将使用系统自带的 wusa 卸载 {u.Id}，系统会再弹出一次确认。\n卸载安全更新会降低安全性，确定继续吗？", "继续", danger: true))
