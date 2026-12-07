@@ -74,9 +74,10 @@ jobs:
         run: |
           $res = Get-ChildItem -Path src/YiWeiPCToolbox/obj -Recurse -Filter YiWeiPCToolbox.g.resources | Select-Object -First 1
           if (-not $res) { throw "找不到 g.resources" }
-          $bytes = [IO.File]::ReadAllBytes($res.FullName)
-          $a = [Text.Encoding]::ASCII.GetString($bytes); $u = [Text.Encoding]::Unicode.GetString($bytes)
-          if (($a -notmatch 'effects/glassrefraction\.ps') -and ($u -notmatch 'effects/glassrefraction\.ps')) { throw "程序资源里没有 effects/glassrefraction.ps" }
+          # 用 .NET 的 ResourceReader 列出资源名（名称是 UTF-16，不能按字节直接搜）
+          $reader = New-Object System.Resources.ResourceReader($res.FullName)
+          $names = @(); $en = $reader.GetEnumerator(); while ($en.MoveNext()) { $names += [string]$en.Key }; $reader.Close()
+          if ($names -notcontains 'effects/glassrefraction.ps') { throw ("程序资源里没有 effects/glassrefraction.ps；现有：" + (($names | Where-Object { $_ -like 'effects/*' }) -join ', ')) }
           Write-Host "已嵌入 effects/glassrefraction.ps"
 
       - name: Publish (single-file, self-contained)
