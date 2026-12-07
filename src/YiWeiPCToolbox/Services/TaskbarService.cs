@@ -67,6 +67,13 @@ public static class TaskbarService
             Stop();
             return;
         }
+        // v1.10.0：Windows 11 22H2 起的 XAML 任务栏改不了，不启动后台线程（以前会每 50ms 白白重设一次）
+        if (!TaskbarCompat.EngineSupported)
+        {
+            Stop();
+            Logger.Info("任务栏效果：当前系统（Windows 11 22H2 及以后）不支持，未启动后台保持。");
+            return;
+        }
         EnsureWatcher();
         var wasRunning = TaskbarEngine.IsRunning;
         TaskbarEngine.Start(BuildConfig(s));
@@ -88,7 +95,7 @@ public static class TaskbarService
     }
 
     /// <summary>Windows 11 22H2 及以后：新任务栏由 XAML 绘制，本方式大多无效。</summary>
-    public static bool IsXamlTaskbar => SystemActions.OsBuild >= 22621;
+    public static bool IsXamlTaskbar => TaskbarCompat.IsXamlTaskbar;
 
     /// <summary>Windows「透明效果」开关（关闭时亚克力 / 毛玻璃不生效）。读不到返回 null。</summary>
     public static bool? SystemTransparencyEnabled
@@ -168,6 +175,25 @@ public static class TaskbarService
     }
 
     public static bool IsAutoStartEnabledSync() => TaskExists(TaskName);
+
+    /// <summary>
+    /// v1.10.0：开机自启任务里记的是程序当时的路径；程序被更新 / 改名 / 移动后任务会指向不存在的文件，开机就不会启动。
+    /// 启动时在后台核对一次，路径不对就按当前路径重新注册（只在任务已存在时）。
+    /// </summary>
+    public static async Task RepairAutoStartPathAsync()
+    {
+        try
+        {
+            if (!await Task.Run(IsAutoStartEnabledSync)) return;
+            var r = await ProcessRunner.PowerShellAsync("try { (Get-ScheduledTask -TaskPath '\\YiWeiPCToolbox\\' -TaskName '后台托盘启动' -ErrorAction Stop).Actions[0].Execute } catch { '' }", 30_000);
+            var path = r.StdOut.Trim();
+            var exe = Environment.ProcessPath ?? "";
+            if (path.Length == 0 || exe.Length == 0 || string.Equals(Path.GetFullPath(path), Path.GetFullPath(exe), StringComparison.OrdinalIgnoreCase)) return;
+            Logger.Info($"开机自启任务指向旧路径（{path}），改为当前程序路径");
+            await SetAutoStartAsync(true);
+        }
+        catch (Exception e) { Logger.Warn("核对开机自启任务失败：" + e.Message); }
+    }
 
     public static bool TaskExists(string taskName)
     {

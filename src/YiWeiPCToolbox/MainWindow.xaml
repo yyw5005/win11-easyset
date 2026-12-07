@@ -80,7 +80,10 @@
                     Height="44"
                     Background="Transparent"
                     ButtonsForeground="White"
-                    ShowHelp="False">
+                    ShowClose="False"
+                    ShowHelp="False"
+                    ShowMaximize="False"
+                    ShowMinimize="False">
                     <ui:TitleBar.Header>
                         <!--  v1.5.1：品牌名 + 版本号小胶囊（半透明），与搜索框之间由标题栏自动留白  -->
                         <StackPanel Margin="16,0,24,0" VerticalAlignment="Center" Orientation="Horizontal" IsHitTestVisible="False">
@@ -195,17 +198,45 @@
                         </Grid>
                     </ui:TitleBar.CenterContent>
                     <ui:TitleBar.TrailingContent>
-                        <!--  与最小化 / 最大化 / 关闭同尺寸（44×44）、同样的悬停底色和图标字号，紧挨在它们左边  -->
-                        <Button
-                            x:Name="MenuButton"
-                            Width="44"
-                            Height="44"
-                            Click="OnMenuClick"
-                            Style="{StaticResource CaptionGlyphButton}"
-                            ToolTip="菜单与设置"
-                            AutomationProperties.Name="菜单与设置">
-                            <TextBlock FontSize="12" Foreground="White" Style="{StaticResource IconText}" Text="&#xE713;" />
-                        </Button>
+                        <!--
+                            v1.9.1：标题栏右侧四个按钮全部自绘、同一尺寸（46×44）、同一图标框（10×10 线条，1px），垂直居中。
+                            以前齿轮用图标字体（Win10 没有 Segoe Fluent Icons，回退到 MDL2 后字形偏上偏小），
+                            最小化 / 最大化 / 关闭用 WPF-UI 自带按钮，在 Win10 LTSC 真机上最小化图标显示不出来。
+                        -->
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Stretch">
+                            <Button
+                                x:Name="MenuButton"
+                                Click="OnMenuClick"
+                                Style="{StaticResource CaptionGlyphButton}"
+                                ToolTip="菜单与设置"
+                                AutomationProperties.Name="菜单与设置">
+                                <Path Width="14" Height="14" Data="{StaticResource GearGeometry}" Fill="White" Stretch="Uniform" />
+                            </Button>
+                            <Button
+                                x:Name="MinButton"
+                                Click="OnMinClick"
+                                Style="{StaticResource CaptionGlyphButton}"
+                                ToolTip="最小化"
+                                AutomationProperties.Name="最小化">
+                                <Path Width="10" Height="10" Data="M0,5.5 L10,5.5" Stroke="White" StrokeThickness="1" SnapsToDevicePixels="True" />
+                            </Button>
+                            <Button
+                                x:Name="MaxButton"
+                                Click="OnMaxClick"
+                                Style="{StaticResource CaptionGlyphButton}"
+                                ToolTip="最大化"
+                                AutomationProperties.Name="最大化">
+                                <Path x:Name="MaxGlyph" Width="10" Height="10" Data="M0.5,0.5 H9.5 V9.5 H0.5 Z" Stroke="White" StrokeThickness="1" SnapsToDevicePixels="True" />
+                            </Button>
+                            <Button
+                                x:Name="CloseButton"
+                                Click="OnCloseClick"
+                                Style="{StaticResource CaptionCloseButton}"
+                                ToolTip="关闭"
+                                AutomationProperties.Name="关闭">
+                                <Path Width="10" Height="10" Data="M0,0 L10,10 M10,0 L0,10" Stroke="White" StrokeThickness="1" />
+                            </Button>
+                        </StackPanel>
                     </ui:TitleBar.TrailingContent>
                 </ui:TitleBar>
 

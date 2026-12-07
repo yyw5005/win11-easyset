@@ -390,8 +390,12 @@ public static class TaskbarEngine
         return (a << 24) | (b << 16) | (g << 8) | r;
     }
 
+    /// <summary>v1.10.0：亚克力从 Windows 10 1803（17134）才有，更早的系统改用毛玻璃（否则任务栏会变成纯黑或不变）。</summary>
+    private static readonly bool AcrylicOk = TaskbarCompat.AcrylicSupported;
+
     private static AccentPolicy PolicyOf(TaskbarRule rule)
     {
+        if (rule.Mode == TaskbarMode.Acrylic && !AcrylicOk) rule = rule with { Mode = TaskbarMode.Blur };
         var abgr = ToAbgr(rule.Argb);
         return rule.Mode switch
         {

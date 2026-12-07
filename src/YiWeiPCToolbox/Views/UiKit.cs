@@ -93,10 +93,35 @@ public static class UiKit
         {
             b.Click += async (_, _) =>
             {
+                if (!b.IsEnabled) return;
                 b.IsEnabled = false;
+                // v1.10.0：执行超过 150ms 时按钮里显示转圈（防重复点击 + 让人知道在干活），结束后恢复原样
+                var original = b.Content;
+                var originalIcon = b.Icon;
+                var spinning = false;
+                var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+                timer.Tick += (_, _) =>
+                {
+                    timer.Stop();
+                    if (b.IsEnabled) return;
+                    spinning = true;
+                    var ring = new ProgressRing { Width = 14, Height = 14, IsIndeterminate = true, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+                    var label = new TextBlock { Text = original as string ?? "", VerticalAlignment = VerticalAlignment.Center };
+                    var row = new StackPanel { Orientation = Orientation.Horizontal };
+                    row.Children.Add(ring);
+                    row.Children.Add(label);
+                    b.Icon = null;
+                    b.Content = row;
+                };
+                if (original is string) timer.Start();
                 try { await onClick(); }
                 catch (Exception e) { Shell.ShowError(text, e); }
-                finally { b.IsEnabled = true; }
+                finally
+                {
+                    timer.Stop();
+                    if (spinning) { if (b.Content is StackPanel) b.Content = original; b.Icon = originalIcon; }
+                    b.IsEnabled = true;
+                }
             };
         }
         return b;
@@ -292,6 +317,35 @@ public static class UiKit
     {
         if (!MotionEnabled) { e.Opacity = 1; return; }
         e.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(ms)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+    }
+
+    /// <summary>
+    /// v1.10.0「修好就消失」：问题项淡出并收起高度（下方的项自然上移），结束后从父容器移除再回调。
+    /// 系统关闭动画时直接移除。用于所有问题列表：修复 / 启用 / 清理 / 卸载成功后调用。
+    /// </summary>
+    public static void RemoveAnimated(FrameworkElement e, Action? done = null)
+    {
+        void Remove()
+        {
+            switch (VisualTreeHelper.GetParent(e) ?? e.Parent)
+            {
+                case Panel p: p.Children.Remove(e); break;
+                case Decorator d: d.Child = null; break;
+                case ContentControl c: c.Content = null; break;
+            }
+            done?.Invoke();
+        }
+        if (!MotionEnabled || !e.IsLoaded || e.ActualHeight <= 0) { Remove(); return; }
+        e.IsHitTestVisible = false;
+        var h = e.ActualHeight;
+        var m = e.Margin;
+        var dur = TimeSpan.FromMilliseconds(260);
+        var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
+        e.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(160)));
+        var collapse = new DoubleAnimation(h, 0, dur) { BeginTime = TimeSpan.FromMilliseconds(120), EasingFunction = ease };
+        collapse.Completed += (_, _) => Remove();
+        e.BeginAnimation(FrameworkElement.MaxHeightProperty, collapse);
+        e.BeginAnimation(FrameworkElement.MarginProperty, new ThicknessAnimation(m, new Thickness(m.Left, 0, m.Right, 0), dur) { BeginTime = TimeSpan.FromMilliseconds(120), EasingFunction = ease });
     }
 
     public static string Bytes(double b) => Services.SystemInfoService.FormatBytes(b);

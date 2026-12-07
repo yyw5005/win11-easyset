@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using YiWeiPCToolbox.Views;
 using YiWeiPCToolbox.Controls;
 using YiWeiPCToolbox.Core;
 using YiWeiPCToolbox.Services;
@@ -21,12 +23,19 @@ public sealed class DriverPage : ToolPage
     private readonly CheckBox _restorePoint = new() { Content = "安装前先创建系统还原点（推荐）", IsChecked = true, Margin = new Thickness(0, 8, 0, 0) };
     private List<InstalledDriver> _drivers = new();
     private List<DriverUpdate> _updates = new();
+    private List<ProblemDevice> _problems = new();
+    private List<StorePackage> _store = new();
+    private bool _searchedThisSession;
+    /// <summary>本次运行里已修复但要重启才生效的设备：不再算作问题，显示「已修复，重启后生效」。</summary>
+    private static readonly HashSet<string> RebootPending = new(StringComparer.OrdinalIgnoreCase);
+    private readonly StackPanel _problemList = new();
+    private readonly TextBlock _badgeExplain = Caption("");
     private string _filter = "";
     private bool _onlyProblem;
     private int _showLimit = 150;
 
-    public DriverPage() : base("驱动管理", Glyphs.Devices,
-        "查看所有设备驱动与有问题的设备；驱动更新只来自 Windows 更新（微软官方渠道），不使用任何第三方驱动库",
+    public DriverPage() : base("驱动检测与更新", Glyphs.Devices,
+        "发现有问题的设备并一键修复；驱动更新只来自 Windows 更新（微软官方渠道），不使用任何第三方驱动库",
         Row(Btn("创建还原点", Glyphs.UpdateRestore, Shell.CreateRestorePointAsync),
             Btn("驱动备份", Glyphs.Save, () => Shell.Navigate(typeof(MaintenancePage))),
             Btn("设备管理器", Glyphs.OpenInNewWindow, () => ProcessRunner.ShellOpen("devmgmt.msc"))))
@@ -42,19 +51,34 @@ public sealed class DriverPage : ToolPage
         _stUpdatesSub.Text = s.DriverUpdateCount >= 0 ? "上次检查的结果" : "点击「检查驱动更新」";
         _stChecked.Text = s.DriverLastChecked?.ToString("MM-dd HH:mm") ?? "从未";
         _stCheckedSub.Text = "数据来自 Windows 更新";
+        _badgeExplain.Margin = new Thickness(4, 4, 0, 0);
+        Add(_badgeExplain);
 
-        Add(Section("有问题的设备"));
+        // v1.10.0：问题设备每项都有对应的修复按钮；顶部「一键修复全部」按顺序处理，修好的项自动消失
+        var head = new Grid { Margin = new Thickness(0, Sp.S5, 0, Sp.S2) };
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var secTitle = Section("有问题的设备");
+        secTitle.Margin = new Thickness(0);
+        secTitle.VerticalAlignment = VerticalAlignment.Center;
+        head.Children.Add(secTitle);
+        var headBtns = Row(Btn("重新扫描", Glyphs.Refresh, () => LoadAsync(quiet: false), BtnKind.Subtle),
+            Btn("一键修复全部", Glyphs.Repair, FixAllAsync, BtnKind.Primary));
+        headBtns.HorizontalAlignment = HorizontalAlignment.Right;
+        Grid.SetColumn(headBtns, 1);
+        head.Children.Add(headBtns);
+        Add(head);
         Add(_problemHost);
 
+        Add(_console);
         Add(Section("驱动更新（来自 Windows 更新）"));
         Add(Info("说明", "通过 Windows 自带的「Windows 更新代理」搜索微软为本机硬件提供的驱动（与「设置 › Windows 更新 › 可选更新」同源）。" +
                        "显卡等驱动若想用最新版，也可以到硬件厂商官网下载。安装驱动有一定风险，建议先创建还原点并备份驱动。"));
         Add(Card(Stack(
             Wrap(Btn("检查驱动更新", Glyphs.Search, SearchAsync, primary: true),
                 Btn("安装选中的更新", Glyphs.Download, InstallAsync),
-                Btn("打开系统的可选更新", Glyphs.OpenInNewWindow, () => ProcessRunner.ShellOpen("ms-settings:windowsupdate-optionalupdates"))),
+                Btn("打开系统的可选更新", Glyphs.OpenInNewWindow, () => ProcessRunner.ShellOpen(SystemActions.OsBuild >= 19041 ? "ms-settings:windowsupdate-optionalupdates" : "ms-settings:windowsupdate"))),
             _restorePoint), padding: new Thickness(16, 12, 16, 12)));
-        Add(_console);
         Add(_updateHost);
 
         Add(Section("已安装的驱动"));
@@ -65,50 +89,322 @@ public sealed class DriverPage : ToolPage
         Add(_driverHost);
     }
 
-    protected override Task OnFirstShownAsync() => LoadAsync();
-
-    private async Task LoadAsync()
+    protected override async Task OnFirstShownAsync()
     {
-        _driverHost.Content = Skeleton.CardList(6);
-        _problemHost.Content = Skeleton.CardList(1);
+        // 上次检查到、还没安装的驱动更新（和角标数字一致）；安装前会重新向 Windows 更新确认
+        _updates = DriverUpdateService.LoadCache();
+        if (_updates.Count > 0) RenderUpdates(fromCache: true);
+        await LoadAsync(quiet: false);
+    }
+
+    private async Task LoadAsync(bool quiet)
+    {
+        if (!quiet)
+        {
+            _driverHost.Content = Skeleton.CardList(6);
+            if (_problems.Count == 0) _problemHost.Content = Skeleton.CardList(1);
+        }
         try
         {
+            var loadStore = DeviceRepairService.EnumDriverStoreAsync();
             var (drivers, problems) = await DriverUpdateService.LoadAsync();
+            try { _store = await loadStore; } catch { _store = new(); }
             _drivers = drivers;
+            _problems = problems;
             _stInstalled.Text = drivers.Count.ToString();
             _stInstalledSub.Text = $"{drivers.Select(d => d.DeviceClass).Distinct().Count()} 类设备";
-            var real = problems.Where(p => p.Code != 22 && p.Code != 45).ToList();
-            _stProblem.Text = real.Count.ToString();
-            _stProblemSub.Text = real.Count == 0 ? "所有设备工作正常" : "需要处理";
-            Shell.RaiseBadgesChanged();
-            RenderProblems(problems);
+            RenderProblems();
             RenderDrivers();
         }
         catch (Exception e)
         {
             _driverHost.Content = new EmptyState { Glyph = Glyphs.Error, Title = "无法读取驱动列表", Description = e.Message };
-            _problemHost.Content = null;
+            _problemHost.Content = new EmptyState { Glyph = Glyphs.Error, Title = "无法读取设备状态", Description = e.Message };
             _stInstalled.Text = "无法读取";
             _stProblem.Text = "无法读取";
+            _stProblemSub.Text = "";
         }
     }
 
-    private void RenderProblems(List<ProblemDevice> problems)
+    /// <summary>需要处理的问题（不含已禁用 / 未连接 / 已修复待重启）——和角标同一口径。</summary>
+    private IEnumerable<ProblemDevice> RealProblems => _problems.Where(p => !p.IsSoft && !RebootPending.Contains(p.DeviceId));
+
+    private void UpdateCounts()
     {
-        if (problems.Count == 0)
+        var real = RealProblems.Count();
+        IssueCounts.SetDriverProblems(real);
+        _stProblem.Text = real.ToString();
+        var soft = _problems.Count(p => p.IsSoft);
+        _stProblemSub.Text = real == 0 ? (soft > 0 ? $"另有 {soft} 个已禁用 / 未连接" : "所有设备工作正常") : "需要处理";
+        var upd = Math.Max(0, IssueCounts.DriverUpdates);
+        _badgeExplain.Text = IssueCounts.DriverBadge > 0
+            ? $"导航上的数字 {IssueCounts.DriverBadge} = 需要处理的问题设备 {real} 个 + 可安装的驱动更新 {upd} 个（已禁用、未连接的设备不计入）。"
+            : "";
+        _badgeExplain.Visibility = _badgeExplain.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void RenderProblems()
+    {
+        _problemList.Children.Clear();
+        var ordered = _problems.OrderBy(p => RebootPending.Contains(p.DeviceId) ? 2 : p.IsSoft ? 1 : 0).ThenBy(p => p.Name).ToList();
+        foreach (var p in ordered) _problemList.Children.Add(ProblemCard(p));
+        _problemHost.Content = _problemList;
+        ShowProblemEmptyIfNeeded();
+        UpdateCounts();
+        FadeIn(_problemList);
+    }
+
+    private void ShowProblemEmptyIfNeeded()
+    {
+        if (_problemList.Children.Count > 0) return;
+        _problemHost.Content = ResultLine(SymbolRegular.CheckmarkCircle24, Palette.Health, "没有问题设备了", "所有设备工作正常。可以接着「检查驱动更新」看看有没有更新的驱动。");
+    }
+
+    /// <summary>一个问题设备：名称、类别、问题代码与中文解释、建议操作、对应的修复按钮、状态行（进度 / 失败原因）。</summary>
+    private Border ProblemCard(ProblemDevice p)
+    {
+        var pending = RebootPending.Contains(p.DeviceId);
+        var warn = !p.IsSoft && !pending;
+        var g = new Grid();
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var tile = pending ? SymbolTile(SymbolRegular.ArrowClockwise24, Palette.Brand, 36)
+            : warn ? SymbolTile(SymbolRegular.Warning24, Palette.Warning, 36) : SymbolTile(SymbolRegular.Info24, Palette.Brand, 36);
+        tile.VerticalAlignment = VerticalAlignment.Top;
+        g.Children.Add(tile);
+
+        var title = Row(Text(p.Name, Fs.Body, true, wrap: false));
+        ((TextBlock)title.Children[0]).TextTrimming = TextTrimming.CharacterEllipsis;
+        title.Children.Add(MakePill(pending ? "已修复，重启后生效" : $"代码 {p.Code}", pending ? PillTone.Success : warn ? PillTone.Caution : PillTone.Neutral));
+        var cls = p.ClassName.Length > 0 ? DriverUpdateService.ClassName(p.ClassName) + " · " : "";
+        var status = Caption("");
+        status.Visibility = Visibility.Collapsed;
+        status.Margin = new Thickness(0, 6, 0, 0);
+        var mid = Stack(title, Caption(cls + p.CodeText), Caption(pending ? "重启电脑后设备会按新驱动工作。" : p.Advice), status);
+        mid.Margin = new Thickness(Sp.S4, 0, Sp.S3, 0);
+        Grid.SetColumn(mid, 1);
+        g.Children.Add(mid);
+
+        var card = Card(g, new Thickness(0, 0, 0, 8), new Thickness(16, 12, 16, 12));
+        card.Tag = p;
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(actions, 2);
+        g.Children.Add(actions);
+        if (pending) return card;
+
+        async Task Run(string what, Func<Action<string>, Task<DeviceFixResult>> op)
         {
-            _problemHost.Content = ResultLine(SymbolRegular.CheckmarkCircle24, Palette.Health, "没有发现有问题的设备。");
+            if (_console.IsRunning) { Shell.Toast.Warning("请稍候", "上一个操作还在进行中。"); return; }
+            var ct = _console.Begin($"{what}：{p.Name}", canCancel: false);
+            status.Visibility = Visibility.Visible;
+            status.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+            status.Text = "正在处理…";
+            void Out(string line) { _console.Append(line); Shell.RunOnUi(() => status.Text = line); }
+            DeviceFixResult r;
+            try { r = await op(Out); }
+            catch (Exception e) { r = new DeviceFixResult(false, false, e.Message); }
+            _console.End(r.Ok, $"{p.Name}：{r.Message}");
+            OnFixed(p, card, status, r);
+        }
+
+        var more = new ContextMenu();
+        void MenuItem(string header, string glyph, Action a)
+        {
+            var mi = new System.Windows.Controls.MenuItem { Header = header, Icon = UiKit.Icon(glyph) };
+            mi.Click += (_, _) => a();
+            more.Items.Add(mi);
+        }
+        switch (p.Code)
+        {
+            case 22:
+                actions.Children.Add(Btn("启用设备", Glyphs.Play, () => Run("启用设备", _ => DeviceRepairService.EnableAsync(p)), BtnKind.Primary));
+                break;
+            case 45:
+                actions.Children.Add(Btn("清理残留设备", Glyphs.Delete, async () =>
+                {
+                    if (!await Shell.Dialogs.ConfirmAsync("清理残留设备",
+                            $"将从系统里移除「{p.Name}」的设备记录。\n\n这个设备当前没有连接到电脑。移除后它不再出现在设备列表里；以后重新插上，Windows 会自动重新识别并安装驱动。\n此操作无法自动撤销。", "移除", danger: true)) return;
+                    await Run("清理残留设备", _ => DeviceRepairService.RemoveAsync(p));
+                }));
+                break;
+            default:
+                actions.Children.Add(Btn("自动修复", Glyphs.Repair, () => Run("自动修复", o => AutoFixAsync(p, o)), BtnKind.Primary));
+                MenuItem("重新安装驱动（移除设备后重新识别）", Glyphs.Refresh, () => _ = ConfirmReinstall());
+                break;
+        }
+        var older = DeviceRepairService.FindRollbackCandidate(p.CurrentInf, _store);
+        if (older != null)
+            MenuItem($"回滚驱动到 {older.VersionText}", Glyphs.Undo, () => _ = ConfirmRollback());
+        MenuItem("打开设备属性", Glyphs.OpenInNewWindow, () => OpenDeviceProperties(p.DeviceId));
+        MenuItem("复制硬件 ID", Glyphs.Copy, () =>
+        {
+            try { Clipboard.SetText(string.Join(Environment.NewLine, p.HardwareIds.Length > 0 ? p.HardwareIds : new[] { p.DeviceId })); Shell.Toast.Success("已复制", "可以到硬件厂商官网或微软更新目录按硬件 ID 搜索驱动。"); }
+            catch (Exception e) { Shell.ShowError("复制硬件 ID", e); }
+        });
+        MenuItem("在微软更新目录按硬件 ID 搜索", Glyphs.Search, () =>
+            ProcessRunner.ShellOpen("https://www.catalog.update.microsoft.com/Search.aspx?q=" + Uri.EscapeDataString(p.FirstHardwareId)));
+        var moreBtn = Btn("更多", Glyphs.More, () => { more.PlacementTarget = actions; more.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom; more.IsOpen = true; return Task.CompletedTask; }, BtnKind.Subtle);
+        moreBtn.Margin = new Thickness(0);
+        moreBtn.ToolTip = "更多修复方式、设备属性、复制硬件 ID";
+        actions.Children.Add(moreBtn);
+        card.ContextMenu = more;
+        return card;
+
+        async Task ConfirmReinstall()
+        {
+            if (!await Shell.Dialogs.ConfirmAsync("重新安装驱动",
+                    $"将移除「{p.Name}」，然后重新扫描硬件，让 Windows 从本机驱动库重新匹配驱动。\n\n过程中这个设备会短暂不可用（显卡会黑屏闪一下、网卡会断网几秒）。", "重新安装")) return;
+            await Run("重新安装驱动", o => DeviceRepairService.ReinstallAsync(p, o));
+        }
+
+        async Task ConfirmRollback()
+        {
+            if (older == null) return;
+            if (!await Shell.Dialogs.ConfirmAsync("回滚驱动",
+                    $"将把「{p.Name}」的驱动从当前的 {p.CurrentInf} 换回驱动库里的旧版本 {older.VersionText}。\n\n会先把当前驱动导出备份，之后可在「操作历史」里撤销（重新装回）。设备会短暂不可用。", "回滚")) return;
+            await Run("回滚驱动", _ => DeviceRepairService.RollbackAsync(p.Name, p.DeviceId, p.CurrentInf, older));
+        }
+    }
+
+    private static void OpenDeviceProperties(string id)
+    {
+        try { ProcessRunner.ShellOpen(Path.Combine(ProcessRunner.System32, "rundll32.exe"), $"devmgr.dll,DeviceProperties_RunDLL /DeviceID \"{id}\""); }
+        catch { ProcessRunner.ShellOpen("devmgmt.msc"); }
+    }
+
+    /// <summary>修复结果落到界面：成功 → 淡出移除、计数减一；需重启 → 改成「已修复，重启后生效」；失败 → 保留并标红原因，按钮变「重试」。</summary>
+    private void OnFixed(ProblemDevice p, Border card, TextBlock status, DeviceFixResult r)
+    {
+        if (r.Ok && r.CodeAfter != null && r.CodeAfter != 0 && r.CodeAfter != 14 && !r.RebootRequired)
+            r = r with { Ok = false };
+        if (r.Ok)
+        {
+            if (r.RebootRequired || r.CodeAfter == 14)
+            {
+                RebootPending.Add(p.DeviceId);
+                var idx = _problemList.Children.IndexOf(card);
+                if (idx >= 0) { _problemList.Children[idx] = ProblemCard(p); }
+                Shell.ToastWithEffect("设备修复", $"「{p.Name}」已修复，重启电脑后生效。", Tweaks.ApplyEffect.Reboot);
+            }
+            else
+            {
+                _problems.Remove(p);
+                RemoveAnimated(card, ShowProblemEmptyIfNeeded);
+                // 可撤销的操作（启用设备、从 Windows 更新装驱动、回滚）在 Toast 上直接给「撤销」
+                var last = Tweaks.HistoryService.Entries.FirstOrDefault();
+                if (last != null && last.Kind != "oneway" && (DateTime.Now - last.Time).TotalSeconds < 120)
+                    Shell.Toast.Success("设备修复", $"「{p.Name}」{r.Message}。", "撤销", async () =>
+                    {
+                        await Tweaks.HistoryService.UndoAsync(last);
+                        Shell.Toast.Info("设备修复", "已撤销，正在重新扫描…");
+                        await LoadAsync(quiet: true);
+                    });
+                else Shell.Toast.Success("设备修复", $"「{p.Name}」{r.Message}。");
+            }
+            UpdateCounts();
+            _ = RescanLaterAsync();
             return;
         }
-        var panel = new StackPanel();
-        foreach (var p in problems.OrderBy(p => p.Code is 22 or 45))
+        status.Visibility = Visibility.Visible;
+        status.Foreground = new SolidColorBrush(Palette.Danger);
+        status.Text = "未能修复：" + r.Message + (p.IsSoft ? "" : "  可在「更多」里复制硬件 ID，到硬件厂商官网或微软更新目录搜索驱动。");
+        if (card.Child is Grid g && g.Children.OfType<StackPanel>().LastOrDefault() is { } actions &&
+            actions.Children.Count > 0 && actions.Children[0] is Wpf.Ui.Controls.Button primary && primary.Content is string txt && !txt.StartsWith("重试"))
+            primary.Content = "重试" + txt;
+        Shell.Toast.Error("设备修复", $"「{p.Name}」未能修复：{r.Message}");
+    }
+
+    private bool _rescanQueued;
+
+    /// <summary>修复后在后台重新扫描一次（不闪骨架屏），确认真实状态并同步计数。</summary>
+    private async Task RescanLaterAsync()
+    {
+        if (_rescanQueued) return;
+        _rescanQueued = true;
+        await Task.Delay(1500);
+        _rescanQueued = false;
+        if (_console.IsRunning) return;
+        await LoadAsync(quiet: true);
+    }
+
+    /// <summary>
+    /// 自动修复（代码 28/1/10/18/31/39/43 等）：
+    /// ① 在 Windows 更新驱动通道里按硬件 ID 找这台设备的驱动并安装；② 找不到或安装失败 → 重新安装驱动（移除设备 + 重新扫描）；
+    /// ③ 仍有问题 → 返回失败并给出硬件 ID 查找建议。
+    /// </summary>
+    private async Task<DeviceFixResult> AutoFixAsync(ProblemDevice p, Action<string> output)
+    {
+        if (!_searchedThisSession)
         {
-            var warn = p.Code is not (22 or 45);
-            panel.Children.Add(SettingRow(warn ? Glyphs.Warning : Glyphs.Info, p.Name, $"{p.CodeText}{(p.ClassName.Length > 0 ? " · " + DriverUpdateService.ClassName(p.ClassName) : "")}\n设备 ID：{p.DeviceId}",
-                Btn("在设备管理器中查看", Glyphs.OpenInNewWindow, () => ProcessRunner.ShellOpen("devmgmt.msc"))));
+            output("第 1 步：在 Windows 更新驱动通道里查找这台设备的驱动（首次搜索可能需要几分钟）…");
+            try
+            {
+                _updates = await DriverUpdateService.SearchAsync(output, CancellationToken.None);
+                _searchedThisSession = true;
+                Shell.RunOnUi(() => RenderUpdates(fromCache: false));
+            }
+            catch (Exception e) { output("搜索 Windows 更新失败：" + e.Message + "，改为重新安装驱动。"); }
         }
-        _problemHost.Content = panel;
-        FadeIn(panel);
+        var matches = DriverUpdateService.MatchFor(p, _updates.Where(u => u.Status != "已安装"));
+        if (matches.Count > 0)
+        {
+            output($"找到 {matches.Count} 个适用于这台设备的驱动：{string.Join("、", matches.Select(m => m.Title))}，开始安装…");
+            try
+            {
+                var r = await DriverUpdateService.InstallAsync(matches, output, null, CancellationToken.None);
+                if (r.Ok > 0)
+                {
+                    var code = await DeviceRepairService.QueryCodeAsync(p.DeviceId);
+                    if (code == 0) return new(true, r.RebootRequired, "已从 Windows 更新安装驱动，设备工作正常", 0);
+                    if (r.RebootRequired || code == 14) return new(true, true, "已从 Windows 更新安装驱动，需重启生效", code);
+                    output("驱动已安装，但设备仍有问题，继续尝试重新安装驱动…");
+                }
+                else output("从 Windows 更新安装失败：" + string.Join("；", r.Messages) + "，继续尝试重新安装驱动…");
+            }
+            catch (Exception e) { output("从 Windows 更新安装失败：" + e.Message + "，继续尝试重新安装驱动…"); }
+        }
+        else output("Windows 更新没有提供这台设备的驱动，第 2 步：重新安装驱动（移除设备后重新识别）…");
+        var re = await DeviceRepairService.ReinstallAsync(p, output);
+        if (re.Ok && (re.CodeAfter == 0 || re.RebootRequired)) return re;
+        return new(false, re.RebootRequired, (re.Ok ? re.Message : "重新安装驱动失败：" + re.Message) + "。Windows 更新和本机驱动库里都没有合适的驱动，需要到硬件厂商官网下载", re.CodeAfter);
+    }
+
+    /// <summary>一键修复全部：按顺序处理每个问题设备（启用 / 自动修复），逐项显示进度与结果。残留设备需要单独确认，不在这里清理。</summary>
+    private async Task FixAllAsync()
+    {
+        if (_console.IsRunning) { Shell.Toast.Warning("请稍候", "上一个操作还在进行中。"); return; }
+        var list = _problems.Where(p => p.Code != 45 && !RebootPending.Contains(p.DeviceId)).ToList();
+        if (list.Count == 0)
+        {
+            Shell.Toast.Info("一键修复", _problems.Any(p => p.Code == 45) ? "只剩未连接的残留设备，需要逐个确认后清理。" : "没有需要修复的设备。");
+            return;
+        }
+        var enable = list.Count(p => p.Code == 22);
+        if (!await Shell.Dialogs.ConfirmAsync("一键修复全部",
+                $"将依次处理 {list.Count} 个设备：" + (enable > 0 ? $"启用 {enable} 个被禁用的设备，" : "") + $"自动修复 {list.Count - enable} 个驱动有问题的设备。\n\n" +
+                "自动修复会先从 Windows 更新安装驱动，找不到再重新安装驱动，过程中设备可能短暂不可用（屏幕闪烁、网络断开几秒）。未连接的残留设备不会被清理。", "开始修复"))
+            return;
+        int ok = 0, fail = 0, reboot = 0;
+        var i = 0;
+        foreach (var p in list)
+        {
+            i++;
+            var card = _problemList.Children.OfType<Border>().FirstOrDefault(b => ReferenceEquals(b.Tag, p));
+            _console.Begin($"一键修复（{i}/{list.Count}）：{p.Name}", canCancel: false);
+            DeviceFixResult r;
+            try { r = p.Code == 22 ? await DeviceRepairService.EnableAsync(p) : await AutoFixAsync(p, _console.Append); }
+            catch (Exception e) { r = new DeviceFixResult(false, false, e.Message); }
+            _console.End(r.Ok, $"{p.Name}：{r.Message}");
+            if (r.Ok && (r.RebootRequired || r.CodeAfter == 14)) reboot++;
+            else if (r.Ok && (r.CodeAfter is null or 0)) ok++;
+            else fail++;
+            if (card != null && card.Child is Grid g && g.Children.OfType<StackPanel>().ElementAtOrDefault(0) is { } mid && mid.Children.OfType<TextBlock>().LastOrDefault() is { } status)
+                OnFixed(p, card, status, r);
+        }
+        var msg = $"处理完成：修好 {ok} 个" + (reboot > 0 ? $"，{reboot} 个重启后生效" : "") + (fail > 0 ? $"，{fail} 个未能修复（原因见各项）" : "") + "。";
+        if (fail == 0) Shell.Toast.Success("一键修复", msg); else Shell.Toast.Warning("一键修复", msg);
+        await LoadAsync(quiet: true);
     }
 
     private void RenderDrivers()
@@ -189,11 +485,13 @@ public sealed class DriverPage : ToolPage
         try
         {
             _updates = await DriverUpdateService.SearchAsync(_console.Append, ct);
+            _searchedThisSession = true;
             _stUpdates.Text = _updates.Count.ToString();
             _stUpdatesSub.Text = _updates.Count == 0 ? "已是最新" : $"共 {SystemInfoService.FormatBytes(_updates.Sum(u => u.Size))}";
             _stChecked.Text = DateTime.Now.ToString("MM-dd HH:mm");
             Shell.RaiseBadgesChanged();
-            RenderUpdates();
+            RenderUpdates(fromCache: false);
+            UpdateCounts();
             _console.End(true, _updates.Count == 0 ? "Windows 更新没有为本机提供新的驱动。" : $"找到 {_updates.Count} 个驱动更新。");
         }
         catch (Exception e)
@@ -203,21 +501,35 @@ public sealed class DriverPage : ToolPage
         }
     }
 
-    private void RenderUpdates()
+    private readonly StackPanel _updateList = new();
+
+    private void RenderUpdates(bool fromCache)
     {
+        _updateList.Children.Clear();
         if (_updates.Count == 0)
         {
             _updateHost.Content = ResultLine(SymbolRegular.CheckmarkCircle24, Palette.Health, "驱动都是最新的", "以 Windows 更新提供的版本为准");
             return;
         }
-        var panel = new StackPanel();
+        var panel = _updateList;
+        if (fromCache)
+        {
+            var note = Caption($"上次检查（{AppSettings.Current.DriverLastChecked:MM-dd HH:mm}）找到的驱动更新。安装前会重新向 Windows 更新确认；也可以点「检查驱动更新」刷新。");
+            note.Margin = new Thickness(4, 0, 0, 8);
+            panel.Children.Add(note);
+        }
         foreach (var u in _updates)
         {
             var cb = new CheckBox { IsChecked = u.IsChecked, VerticalAlignment = VerticalAlignment.Center, MinWidth = 0 };
             cb.Click += (_, _) => u.IsChecked = cb.IsChecked == true;
             var status = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), FontSize = Fs.Caption };
             status.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
-            u.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(DriverUpdate.Status)) status.Text = u.Status; };
+            u.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(DriverUpdate.Status)) return;
+                status.Text = u.Status;
+                if (u.Status == "失败") status.Foreground = new SolidColorBrush(Palette.Danger);
+            };
             var g = new Grid();
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -237,7 +549,9 @@ public sealed class DriverPage : ToolPage
             g.Children.Add(mid);
             Grid.SetColumn(status, 3);
             g.Children.Add(status);
-            panel.Children.Add(HoverLift(Card(g, new Thickness(0, 0, 0, 8), new Thickness(16, 12, 16, 12))));
+            var ucard = Card(g, new Thickness(0, 0, 0, 8), new Thickness(16, 12, 16, 12));
+            ucard.Tag = u;
+            panel.Children.Add(ucard);
         }
         _updateHost.Content = panel;
         FadeIn(panel);
@@ -267,11 +581,16 @@ public sealed class DriverPage : ToolPage
                 Shell.ToastWithEffect("驱动更新", $"已安装 {r.Ok} 个驱动。", Tweaks.ApplyEffect.Reboot);
             else if (r.Ok > 0)
                 Shell.Toast.Success("驱动更新", $"已安装 {r.Ok} 个驱动。");
-            var remain = _updates.Count(u => u.Status != "已安装");
-            AppSettings.Current.DriverUpdateCount = remain;
-            AppSettings.Current.Save();
-            _stUpdates.Text = remain.ToString();
-            Shell.RaiseBadgesChanged();
+            // v1.10.0：装好的驱动从列表里淡出移除，计数与角标同步减少；失败的保留并显示原因
+            foreach (var u in sel.Where(u => u.Status == "已安装"))
+            {
+                _updates.Remove(u);
+                if (_updateList.Children.OfType<Border>().FirstOrDefault(b => ReferenceEquals(b.Tag, u)) is { } c)
+                    RemoveAnimated(c, () => { if (_updates.Count == 0) RenderUpdates(false); });
+            }
+            _stUpdates.Text = _updates.Count.ToString();
+            UpdateCounts();
+            if (r.Ok > 0) _ = RescanLaterAsync();
         }
         catch (Exception e)
         {

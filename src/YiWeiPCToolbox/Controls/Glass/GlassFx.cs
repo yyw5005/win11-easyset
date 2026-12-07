@@ -143,6 +143,10 @@ public static class GlassFx
             var on = Enabled;
             var translucent = GlassBackdrop.IsTranslucent;
 
+            // v1.9.1 数字角标：柔和珊瑚红 + 与背景分离的描边（两种界面效果都用）
+            r["BadgeFill"] = Solid(dark ? "#FFF2555A" : "#FFE5484D");
+            r["BadgeRing"] = Solid(dark ? "#FF1B2130" : "#FFFFFFFF");
+
             // 隐式样式：玻璃开关 / 复选框 / 滑块（简洁模式移除，回到 WPF-UI 默认）
             SetImplicit(r, typeof(Wpf.Ui.Controls.ToggleSwitch), on ? "GlassToggleSwitch" : null);
             SetImplicit(r, typeof(CheckBox), on ? "GlassCheckBox" : null);

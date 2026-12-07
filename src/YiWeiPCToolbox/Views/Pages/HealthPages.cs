@@ -180,18 +180,43 @@ public sealed class HealthCheckPage : ToolPage, IHighlightable
     private async Task FixOneAsync(HealthItem i, Wpf.Ui.Controls.Button btn)
     {
         if (i.AutoFix == null) { i.Navigate?.Invoke(); return; }
-        if (!await Shell.Dialogs.ConfirmAsync("修复：" + i.Title, $"将执行：{i.FixText}\n\n当前状态：{i.Measured}", "修复")) return;
+        if (!await Shell.Dialogs.ConfirmAsync("修复：" + i.Title, $"将执行：{i.FixText}\n\n当前状态：{i.Measured}\n\n注册表修改会自动备份，可在「操作历史」中撤销。", "修复")) return;
         btn.IsEnabled = false;
+        var text = btn.Content;
+        btn.Content = "正在修复…";
         try
         {
             var msg = await i.AutoFix();
-            i.Measured = "已修复：" + msg + "（重新体检后更新得分）";
-            i.FixText = "";
-            i.CanAutoFix = false;
+            MarkFixed(i, msg);
             Shell.Toast.Success(i.Title, msg);
         }
-        catch (Exception e) { Shell.ShowError(i.Title, e); }
-        finally { btn.IsEnabled = true; }
+        catch (Exception e)
+        {
+            btn.Content = "重试";
+            i.Measured = "修复失败：" + e.Message;
+            Shell.Toast.Error(i.Title, "修复失败：" + e.Message);
+        }
+        finally { btn.IsEnabled = true; if (btn.Content as string == "正在修复…") btn.Content = text; }
+    }
+
+    /// <summary>
+    /// v1.10.0「修好就消失」：修复成功的项立即变成正常（不再扣分、按钮消失），分数当场回升，首页「上次体检」得分与角标同步更新。
+    /// </summary>
+    private void MarkFixed(HealthItem i, string msg)
+    {
+        i.Measured = "已修复：" + msg;
+        i.FixText = "";
+        i.CanAutoFix = false;
+        i.Deduction = 0;
+        i.Status = CheckStatus.Good;
+        UpdateScore(live: false);
+        if (_items.All(x => x.IsDone))
+        {
+            AppSettings.Current.LastHealthScore = HealthCheckService.Score(_items);
+            AppSettings.Current.LastHealthTime = DateTime.Now;
+            AppSettings.Current.SaveSoon();
+            Shell.RaiseBadgesChanged();
+        }
     }
 
     private async Task FixAllAsync()
@@ -203,19 +228,27 @@ public sealed class HealthCheckPage : ToolPage, IHighlightable
         if (!await Shell.Dialogs.ConfirmAsync("一键修复", msg, "开始修复")) return;
         _fixAll.IsEnabled = false;
         var ok = 0;
+        var failed = new List<string>();
+        var n = 0;
         foreach (var f in fixable)
         {
+            n++;
+            _sub.Text = $"正在修复第 {n}/{fixable.Count} 项：{f.Title}…";
             try
             {
                 var r = await f.AutoFix!();
-                f.Measured = "已修复：" + r;
-                f.FixText = "";
-                f.CanAutoFix = false;
+                MarkFixed(f, r);
                 ok++;
             }
-            catch (Exception e) { Shell.ShowError(f.Title, e); }
+            catch (Exception e)
+            {
+                // 失败的项保留，写明原因（不再每项弹一个错误框打断）
+                f.Measured = "修复失败：" + e.Message;
+                failed.Add(f.Title);
+            }
         }
-        Shell.Toast.Success("一键修复", $"已修复 {ok} 项，正在重新体检…");
+        if (failed.Count == 0) Shell.Toast.Success("一键修复", $"已修复 {ok} 项，正在重新体检确认…");
+        else Shell.Toast.Warning("一键修复", $"已修复 {ok} 项；{failed.Count} 项失败（{string.Join("、", failed)}），原因写在各项下面。正在重新体检…");
         await RunAsync();
     }
 }

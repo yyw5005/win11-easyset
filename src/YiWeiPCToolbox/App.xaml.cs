@@ -40,6 +40,7 @@ public partial class App : Application
         AppFonts.Apply(this);
         // v1.9.0 液态玻璃：监听系统动画 / 高对比度 / 窗口材质变化；玻璃资源在 ApplyTheme 里写入
         GlassFx.Initialize();
+        Views.InteractionKit.Install();
 
         Logger.LoadToday();
         // v1.3：从旧名称 Win11EasySet 迁移注册表键（暂存的已禁用启动项）
@@ -67,6 +68,8 @@ public partial class App : Application
 
         Logger.Info($"{AppInfo.AppName} {AppInfo.VersionText} 启动，系统内部版本 {SystemActions.OsBuild}");
         MaintenanceService.EnsureRegistered();
+        DeviceRepairService.EnsureRegistered();
+        TaskbarCompat.EnsureRegistered();
         QuickToolsService.EnsureRegistered();
         IconRepairService.EnsureRegistered();
         SecurityExtras.EnsureRegistered();
@@ -79,12 +82,12 @@ public partial class App : Application
         StartInTray = e.Args.Any(a => string.Equals(a, "--tray", StringComparison.OrdinalIgnoreCase));
         if (AppSettings.Current.TaskbarMode != nameof(TaskbarMode.Default))
         {
-            try { TaskbarService.Start(); TrayIcon.Show(); }
+            try { TaskbarService.Start(); if (TaskbarService.IsRunning) TrayIcon.Show(); }
             catch (Exception ex) { Logger.Warn("启动任务栏效果失败：" + ex.Message); }
         }
         if (StartInTray) TrayIcon.Show();
         else window.Show();
-        _ = LegacyMigration.MigrateAutoStartAsync();
+        _ = LegacyMigration.MigrateAutoStartAsync().ContinueWith(_ => TaskbarService.RepairAutoStartPathAsync(), TaskScheduler.FromCurrentSynchronizationContext());
         if (!StartInTray) _ = LegacyMigration.OfferExeRenameAsync();
         if (AppInfo.MigratedFromLegacy) Logger.Info($"已从旧数据目录 {AppInfo.LegacyDataDir} 复制备份、历史与设置到 {AppInfo.DataDir}");
         if (AppSettings.Current.AutoCheckUpdate) _ = UpdateService.BackgroundCheckAsync();

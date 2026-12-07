@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using YiWeiPCToolbox.Controls;
 using YiWeiPCToolbox.Controls.Glass;
 using YiWeiPCToolbox.Core;
 using YiWeiPCToolbox.Services;
@@ -23,7 +24,7 @@ public partial class MainWindow : FluentWindow
     private readonly Dictionary<string, Button> _moduleButtons = new();
     private readonly Dictionary<string, Type> _lastPageOfModule = new();
     private readonly Dictionary<Type, Button> _subNavButtons = new();
-    private readonly Dictionary<string, Border> _moduleBadges = new();
+    private readonly Dictionary<string, CountBadge> _moduleBadges = new();
     private readonly Dictionary<string, (Border Tile, SymbolIcon Icon)> _moduleTiles = new();
     private string? _selectedModuleKey;
 
@@ -69,8 +70,12 @@ public partial class MainWindow : FluentWindow
             Ambience.RowDefinitions[0].Height = new GridLength(e.NewSize.Height);
             GlassFx.ScheduleSnapshot();
         };
-        _moduleLens = new GlassLens(ModuleLensLayer, GlassKind.OnBrand, 14) { Inset = new Thickness(2, 4, 2, 6) };
-        _subNavLens = new GlassLens(SubNavLensLayer, GlassKind.Clear, 10) { Inset = new Thickness(0, 0, 0, 2) };
+        // v1.9.1：模块透镜的内缩与模块按钮的高亮底（Bd，上 4 下 6）完全一致；品牌色带上不画外阴影
+        // （深蓝阴影在蓝底上像一个错位的方框，真机截图里的「蓝色框没对齐」就是它）
+        _moduleLens = new GlassLens(ModuleLensLayer, GlassKind.OnBrand, 10) { Inset = new Thickness(0, 4, 0, 6) };
+        _moduleLens.Surface.Elevation = 0;
+        // v1.9.1：二级导航按钮高 40（下边距 2 不在按钮内），透镜不再额外内缩 2px，圆角与按钮高亮底统一为 8
+        _subNavLens = new GlassLens(SubNavLensLayer, GlassKind.Clear, 8);
         GlassFx.Changed += SyncLenses;
         WindowBackdropType = GlassBackdrop.WpfUiBackdrop;
         if (AppSettings.Current.Theme == "system")
@@ -101,6 +106,7 @@ public partial class MainWindow : FluentWindow
         };
         DpiChanged += (_, e) => AppIconService.SetDpiScale(e.NewDpi.DpiScaleX);
         SizeChanged += (_, e) => ApplyResponsive(e.NewSize.Width);
+        StateChanged += (_, _) => SyncMaxGlyph();
     }
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
@@ -136,12 +142,11 @@ public partial class MainWindow : FluentWindow
             };
             _moduleTiles[m.Key] = (tile, icon);
             var text = new TextBlock { Text = m.Title, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
-            var badge = new Border
+            // v1.9.1：角标放在图标方块外沿的右上角（中心落在圆角弧上），不压图标
+            var badge = new CountBadge(onBrand: true)
             {
-                Background = new SolidColorBrush(Color.FromRgb(0xEF, 0x44, 0x44)), CornerRadius = new CornerRadius(8), MinWidth = 16, Height = 16,
-                Padding = new Thickness(4, 0, 4, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, -2, -10, 0), Visibility = Visibility.Collapsed,
-                Child = new TextBlock { Foreground = Brushes.White, FontSize = 10, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, -6, -10, 0),
             };
             _moduleBadges[m.Key] = badge;
             var iconHost = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
@@ -152,8 +157,8 @@ public partial class MainWindow : FluentWindow
             content.Children.Add(text);
             var b = new Button
             {
+                // v1.9.1：去掉列出全部子页面的大提示框（会挡住页面标题）；模块名本身已经说明用途
                 Content = content, Tag = m.Key, MinWidth = 92, Height = 96, Margin = new Thickness(2, 0, 2, 0),
-                ToolTip = string.Join("、", m.Pages.Select(p => p.Title)),
             };
             b.SetResourceReference(StyleProperty, "ModuleTabButton");
             System.Windows.Automation.AutomationProperties.SetName(b, m.Title);
@@ -206,8 +211,13 @@ public partial class MainWindow : FluentWindow
         var page = GetPage(pageType);
         if (!ReferenceEquals(ContentFrame.Content, page))
         {
+            // v1.10.0：切页时记住离开页面的滚动位置，回来时恢复（页面实例本来就缓存，搜索框 / 筛选也随之保留）
+            if (ContentFrame.Content is Page leaving) _scrollMemory[leaving.GetType()] = ContentScroller.VerticalOffset;
             ContentFrame.Navigate(page);
+            var restore = highlightId == null && _scrollMemory.TryGetValue(pageType, out var y) ? y : 0;
             ContentScroller.ScrollToTop();
+            if (restore > 0)
+                Dispatcher.BeginInvoke(() => ContentScroller.ScrollToVerticalOffset(restore), DispatcherPriority.Loaded);
             PlayEnter();
         }
 
@@ -251,6 +261,7 @@ public partial class MainWindow : FluentWindow
     }
 
     private bool _subNavRebuilt;
+    private readonly Dictionary<Type, double> _scrollMemory = new();
 
     private void SyncLenses() => MoveLenses(animate: false);
 
@@ -285,12 +296,7 @@ public partial class MainWindow : FluentWindow
         {
             var icon = new SymbolIcon { Symbol = p.Icon, FontSize = 18, VerticalAlignment = VerticalAlignment.Center };
             var label = new TextBlock { Text = p.Title, FontSize = 14, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-            var badge = new Border
-            {
-                Background = new SolidColorBrush(Color.FromRgb(0xEF, 0x44, 0x44)), CornerRadius = new CornerRadius(8), MinWidth = 18, Height = 18,
-                Padding = new Thickness(5, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed,
-                Child = new TextBlock { Foreground = Brushes.White, FontSize = 10, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
-            };
+            var badge = new CountBadge(onBrand: false) { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(8, 0, 0, 0) };
             var g = new Grid();
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -300,7 +306,14 @@ public partial class MainWindow : FluentWindow
             g.Children.Add(label);
             Grid.SetColumn(badge, 2);
             g.Children.Add(badge);
-            var b = new Button { Content = g, Tag = badge, ToolTip = p.Desc.Length > 0 ? p.Desc : null };
+            var b = new Button { Content = g, Tag = badge };
+            if (p.Desc.Length > 0)
+            {
+                // v1.10.0：一行简短说明，悬停 0.5 秒后才出现，显示在导航项右侧，不盖住页面标题
+                b.ToolTip = new ToolTip { Content = p.Desc, MaxWidth = 280, Placement = System.Windows.Controls.Primitives.PlacementMode.Right, HorizontalOffset = 6 };
+                ToolTipService.SetInitialShowDelay(b, 500);
+                ToolTipService.SetBetweenShowDelay(b, 400);
+            }
             b.SetResourceReference(StyleProperty, "SubNavButton");
             System.Windows.Automation.AutomationProperties.SetName(b, p.Title);
             var type = p.Page;
@@ -343,20 +356,35 @@ public partial class MainWindow : FluentWindow
     /// <summary>角标：软件可更新数量；驱动问题设备 + 可用驱动更新数量。数据都来自上次真实检查的结果。</summary>
     public void UpdateBadges()
     {
-        var s = AppSettings.Current;
-        var sw = Math.Max(0, s.SoftwareUpdateCount);
-        var drv = Math.Max(0, s.DriverProblemCount) + Math.Max(0, s.DriverUpdateCount);
+        var sw = Math.Max(0, IssueCounts.SoftwareUpdates);
+        var drv = IssueCounts.DriverBadge;
         SetBadge(_moduleBadges.GetValueOrDefault("software"), sw);
         SetBadge(_moduleBadges.GetValueOrDefault("repair"), drv);
-        if (_subNavButtons.TryGetValue(typeof(SoftwareUpdatePage), out var b1)) SetBadge(b1.Tag as Border, sw);
-        if (_subNavButtons.TryGetValue(typeof(DriverPage), out var b2)) SetBadge(b2.Tag as Border, drv);
+        if (_subNavButtons.TryGetValue(typeof(SoftwareUpdatePage), out var b1)) SetBadge(b1.Tag as CountBadge, sw);
+        if (_subNavButtons.TryGetValue(typeof(DriverPage), out var b2)) SetBadge(b2.Tag as CountBadge, drv);
     }
 
-    private static void SetBadge(Border? badge, int n)
+    private static void SetBadge(CountBadge? badge, int n)
     {
-        if (badge == null) return;
-        badge.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (badge.Child is TextBlock t) t.Text = n > 99 ? "99+" : n.ToString();
+        if (badge != null) badge.Count = n;
+    }
+
+    // ───────────────────────── 标题栏按钮（v1.9.1 自绘） ─────────────────────────
+
+    private void OnMinClick(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void OnMaxClick(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void OnCloseClick(object sender, RoutedEventArgs e) => Close();
+
+    /// <summary>最大化 / 还原图标与提示跟随窗口状态。</summary>
+    private void SyncMaxGlyph()
+    {
+        var max = WindowState == WindowState.Maximized;
+        MaxGlyph.Data = Geometry.Parse(max ? "M2.5,0.5 H9.5 V7.5 M0.5,2.5 H7.5 V9.5 H0.5 Z" : "M0.5,0.5 H9.5 V9.5 H0.5 Z");
+        MaxButton.ToolTip = max ? "向下还原" : "最大化";
+        System.Windows.Automation.AutomationProperties.SetName(MaxButton, max ? "向下还原" : "最大化");
     }
 
     // ───────────────────────── 菜单与状态栏 ─────────────────────────

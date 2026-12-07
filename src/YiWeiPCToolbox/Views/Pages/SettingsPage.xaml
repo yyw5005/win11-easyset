@@ -12,7 +12,7 @@
         <!--  v1.9.0：界面效果（液态玻璃 / 简洁），一体玻璃分段按钮，选中项是滑动的玻璃透镜  -->
         <ui:CardControl Margin="0,0,0,8">
             <ui:CardControl.Icon>
-                <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE790;" />
+                <ui:SymbolIcon FontSize="20" Symbol="Sparkle24" />
             </ui:CardControl.Icon>
             <ui:CardControl.Header>
                 <StackPanel>
@@ -25,7 +25,7 @@
         </ui:CardControl>
         <ui:CardControl Margin="0,0,0,8">
             <ui:CardControl.Icon>
-                <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE790;" />
+                <ui:SymbolIcon FontSize="20" Symbol="DarkTheme24" />
             </ui:CardControl.Icon>
             <ui:CardControl.Header>
                 <StackPanel>
@@ -41,7 +41,7 @@
         </ui:CardControl>
         <ui:CardControl Margin="0,0,0,8">
             <ui:CardControl.Icon>
-                <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE7B5;" />
+                <ui:SymbolIcon FontSize="20" Symbol="Color24" />
             </ui:CardControl.Icon>
             <ui:CardControl.Header>
                 <StackPanel>
@@ -53,7 +53,7 @@
         </ui:CardControl>
         <ui:CardControl Margin="0,0,0,8">
             <ui:CardControl.Icon>
-                <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE771;" />
+                <ui:SymbolIcon FontSize="20" Symbol="Image24" />
             </ui:CardControl.Icon>
             <ui:CardControl.Header>
                 <StackPanel>
@@ -72,7 +72,7 @@
         <TextBlock Style="{StaticResource SectionTitle}" Text="行为" />
         <ui:CardControl Margin="0,0,0,8">
             <ui:CardControl.Icon>
-                <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE9D5;" />
+                <ui:SymbolIcon FontSize="20" Symbol="TaskListLtr24" />
             </ui:CardControl.Icon>
             <ui:CardControl.Header>
                 <StackPanel>
@@ -84,7 +84,7 @@
         </ui:CardControl>
         <ui:CardControl Margin="0,0,0,8">
             <ui:CardControl.Icon>
-                <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE777;" />
+                <ui:SymbolIcon FontSize="20" Symbol="History24" />
             </ui:CardControl.Icon>
             <ui:CardControl.Header>
                 <StackPanel>
@@ -122,7 +122,7 @@
         <TextBlock Style="{StaticResource SectionTitle}" Text="检查更新" />
         <ui:CardControl>
             <ui:CardControl.Icon>
-                <ui:FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE895;" />
+                <ui:SymbolIcon FontSize="20" Symbol="Info24" />
             </ui:CardControl.Icon>
             <ui:CardControl.Header>
                 <StackPanel>
@@ -136,17 +136,43 @@
                 <ui:Button Click="OnCheckUpdate" Content="检查更新" />
             </StackPanel>
         </ui:CardControl>
-        <Border Margin="0,4,0,0" Padding="16,12" Style="{StaticResource CardBorder}">
-            <StackPanel>
-                <CheckBox x:Name="AutoCheckBox" Click="OnUpdateOptions" Content="启动时自动检查更新" />
-                <CheckBox x:Name="AutoDownloadBox" Margin="0,4,0,0" Click="OnUpdateOptions" Content="有新版本时自动在后台下载（安装前仍会询问）" />
-                <TextBlock x:Name="SkippedText" Margin="0,4,0,0" Style="{StaticResource CaptionText}" />
-                <TextBlock Margin="0,4,0,0" Style="{StaticResource CaptionText}" Text="更新包从 GitHub Releases 下载，安装前会用发布页提供的 SHA-256 校验文件核对，不一致则拒绝安装；旧版本会备份为 .bak。" />
-            </StackPanel>
-        </Border>
-        <Border Margin="0,4,0,0" Padding="16,12" Style="{StaticResource CardBorder}">
-            <CheckBox x:Name="TrayBox" Click="OnTrayOption" Content="关闭主窗口时最小化到托盘（不退出程序）" />
-        </Border>
+        <ui:CardControl Margin="0,8,0,0">
+            <ui:CardControl.Icon>
+                <ui:SymbolIcon FontSize="20" Symbol="ArrowSync24" />
+            </ui:CardControl.Icon>
+            <ui:CardControl.Header>
+                <StackPanel>
+                    <TextBlock FontWeight="SemiBold" Text="启动时自动检查更新" />
+                    <TextBlock Style="{StaticResource CaptionText}" Text="更新包从 GitHub Releases 下载，安装前用发布页提供的 SHA-256 核对，不一致则拒绝安装；旧版本会备份为 .bak" />
+                    <TextBlock x:Name="SkippedText" Margin="0,4,0,0" Style="{StaticResource CaptionText}" />
+                </StackPanel>
+            </ui:CardControl.Header>
+            <ui:ToggleSwitch x:Name="AutoCheckBox" AutomationProperties.Name="启动时自动检查更新" Click="OnUpdateOptions" />
+        </ui:CardControl>
+        <ui:CardControl Margin="0,8,0,0">
+            <ui:CardControl.Icon>
+                <ui:SymbolIcon FontSize="20" Symbol="ArrowDownload24" />
+            </ui:CardControl.Icon>
+            <ui:CardControl.Header>
+                <StackPanel>
+                    <TextBlock FontWeight="SemiBold" Text="有新版本时自动在后台下载" />
+                    <TextBlock Style="{StaticResource CaptionText}" Text="下载完成后安装前仍会询问" />
+                </StackPanel>
+            </ui:CardControl.Header>
+            <ui:ToggleSwitch x:Name="AutoDownloadBox" AutomationProperties.Name="有新版本时自动在后台下载" Click="OnUpdateOptions" />
+        </ui:CardControl>
+        <ui:CardControl Margin="0,8,0,0">
+            <ui:CardControl.Icon>
+                <ui:SymbolIcon FontSize="20" Symbol="ArrowMinimize24" />
+            </ui:CardControl.Icon>
+            <ui:CardControl.Header>
+                <StackPanel>
+                    <TextBlock FontWeight="SemiBold" Text="关闭主窗口时最小化到托盘" />
+                    <TextBlock Style="{StaticResource CaptionText}" Text="不退出程序；任务栏效果、悬浮监控开启时总会缩到托盘" />
+                </StackPanel>
+            </ui:CardControl.Header>
+            <ui:ToggleSwitch x:Name="TrayBox" AutomationProperties.Name="关闭主窗口时最小化到托盘" Click="OnTrayOption" />
+        </ui:CardControl>
 
         <TextBlock Style="{StaticResource SectionTitle}" Text="关于" />
         <Border Style="{StaticResource CardBorder}">

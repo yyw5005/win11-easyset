@@ -22,8 +22,22 @@ public static class GlassControls
     public static string? GetKind(DependencyObject d) => (string?)d.GetValue(KindProperty);
     public static void SetKind(DependencyObject d, string? v) => d.SetValue(KindProperty, v);
 
+    // v1.9.1：「液态玻璃 ↔ 简洁」来回切换时样式会被移除再加回，Kind 会再次变成 Switch/Check/SliderThumb。
+    // 以前每次都重新挂一遍事件（越切越多），而且开关仍缓存着旧模板里的旋钮——新模板的旋钮永远停在左边，开着的开关看起来是「歪的」。
+    private static readonly DependencyProperty AttachedProperty = DependencyProperty.RegisterAttached("Attached", typeof(bool), typeof(GlassControls));
+
     private static void OnKindChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
+        if (e.NewValue is not string) return;
+        if (d.GetValue(SwitchStateProperty) != null) d.ClearValue(SwitchStateProperty);
+        if ((bool)d.GetValue(AttachedProperty))
+        {
+            // 已挂过事件：只需在新模板就绪后重新对齐
+            if (d is ToggleButton tb && (string)e.NewValue == "Switch")
+                tb.Dispatcher.BeginInvoke(() => { if (EnsureSwitch(tb) is { } st) Sync(tb, st, false); }, System.Windows.Threading.DispatcherPriority.Loaded);
+            return;
+        }
+        d.SetValue(AttachedProperty, true);
         switch (e.NewValue as string)
         {
             case "Switch" when d is ToggleButton t: AttachSwitch(t); break;
@@ -48,6 +62,8 @@ public static class GlassControls
     private static void AttachSwitch(ToggleButton t)
     {
         t.Loaded += (_, _) => { if (EnsureSwitch(t) is { } s) Sync(t, s, false); };
+        if (t.IsLoaded) t.Dispatcher.BeginInvoke(() => { if (EnsureSwitch(t) is { } s) Sync(t, s, false); }, System.Windows.Threading.DispatcherPriority.Loaded);
+        t.SizeChanged += (_, _) => { if (t.GetValue(SwitchStateProperty) is SwitchState s && !s.X.IsMoving) Sync(t, s, false); };
         t.Checked += (_, _) => OnSwitchToggled(t);
         t.Unchecked += (_, _) => OnSwitchToggled(t);
         t.PreviewMouseLeftButtonDown += (_, _) =>
@@ -70,7 +86,13 @@ public static class GlassControls
 
     private static SwitchState? EnsureSwitch(ToggleButton t)
     {
-        if (t.GetValue(SwitchStateProperty) is SwitchState existing) return existing;
+        if (t.GetValue(SwitchStateProperty) is SwitchState existing)
+        {
+            // 模板换过（主题 / 界面效果切换）：缓存的旋钮已不在界面上，重新取
+            if (ReferenceEquals(t.Template?.FindName("Knob", t), existing.Knob)) return existing;
+            t.ClearValue(SwitchStateProperty);
+        }
+        if (t.Template == null) t.ApplyTemplate();
         if (t.Template?.FindName("Knob", t) is not FrameworkElement knob ||
             t.Template.FindName("KnobFill", t) is not FrameworkElement fill ||
             t.Template.FindName("TrackOn", t) is not FrameworkElement on) return null;
@@ -95,7 +117,12 @@ public static class GlassControls
 
     private static void Sync(ToggleButton t, SwitchState s, bool animate)
     {
-        var travel = Math.Max(0, ((t.Template?.FindName("Track", t) as FrameworkElement)?.ActualWidth ?? 44) - s.Knob.ActualWidth - 6);
+        // 轨道 44、旋钮 18、两侧各留 3 → 行程 20（还没布局时 ActualWidth 为 0，按设计尺寸算，避免旋钮停在中间）
+        var trackW = (t.Template?.FindName("Track", t) as FrameworkElement)?.ActualWidth ?? 0;
+        var knobW = s.Knob.ActualWidth;
+        if (trackW <= 0) trackW = 44;
+        if (knobW <= 0) knobW = 18;
+        var travel = Math.Round(Math.Max(0, trackW - knobW - 6));
         if (travel <= 0) travel = 20;
         var on = t.IsChecked == true;
         s.X.To(on ? travel : 0, animate);

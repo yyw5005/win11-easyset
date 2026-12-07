@@ -70,6 +70,8 @@
         <GradientStop Offset="0" Color="#8CFFFFFF" />
         <GradientStop Offset="0.55" Color="#00FFFFFF" />
     </LinearGradientBrush>
+    <SolidColorBrush x:Key="BadgeFill" Color="#E5484D" />
+    <SolidColorBrush x:Key="BadgeRing" Color="#FFFFFF" />
     <SolidColorBrush x:Key="SubNavSelectedFill" Color="#1F2563EB" />
     <SolidColorBrush x:Key="SubNavIndicatorBrush" Color="#2563EB" />
     <SolidColorBrush x:Key="HeaderBandFill" Color="#2563EB" />

@@ -286,10 +286,16 @@
         </Setter>
     </Style>
 
+    <!--  v1.9.1：标题栏按钮统一 46×44，图标居中；齿轮用矢量路径（不依赖系统图标字体）  -->
+    <Geometry x:Key="GearGeometry">M8,5.2 A2.8,2.8 0 1 0 8,10.8 A2.8,2.8 0 1 0 8,5.2 Z M6.9,0 H9.1 L9.5,2.1 A6,6 0 0 1 11,2.7 L12.8,1.5 L14.4,3.1 L13.2,4.9 A6,6 0 0 1 13.9,6.5 L16,6.9 V9.1 L13.9,9.5 A6,6 0 0 1 13.2,11.1 L14.4,12.9 L12.8,14.5 L11,13.3 A6,6 0 0 1 9.5,13.9 L9.1,16 H6.9 L6.5,13.9 A6,6 0 0 1 5,13.3 L3.2,14.5 L1.6,12.9 L2.8,11.1 A6,6 0 0 1 2.1,9.5 L0,9.1 V6.9 L2.1,6.5 A6,6 0 0 1 2.8,4.9 L1.6,3.1 L3.2,1.5 L5,2.7 A6,6 0 0 1 6.5,2.1 Z</Geometry>
     <Style x:Key="CaptionGlyphButton" TargetType="Button">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="FocusVisualStyle" Value="{StaticResource BrandFocusVisual}" />
+        <Setter Property="Width" Value="46" />
+        <Setter Property="Height" Value="44" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="UseLayoutRounding" Value="True" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -302,6 +308,25 @@
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="#40FFFFFF" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="CaptionCloseButton" TargetType="Button" BasedOn="{StaticResource CaptionGlyphButton}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#C42B1C" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#A3261A" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -361,7 +386,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid>
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8">
                             <ContentPresenter Margin="12,0,10,0" HorizontalAlignment="Stretch" VerticalAlignment="Center" />
                         </Border>
                         <Border x:Name="Indicator" Width="3" Height="16" HorizontalAlignment="Left" VerticalAlignment="Center"

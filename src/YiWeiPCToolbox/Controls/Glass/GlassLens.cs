@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace YiWeiPCToolbox.Controls.Glass;
 
@@ -34,7 +35,27 @@ public sealed class GlassLens
         _right = new Spring(0, _ => Apply(), 0.62, 0.34) { Epsilon = 0.25 };
         _bottom = new Spring(0, _ => Apply(), 0.62, 0.34) { Epsilon = 0.25 };
         _layer.LayoutUpdated += (_, _) => FollowLayout();
+        _layer.SizeChanged += (_, _) => FollowLayout(force: true);
+        // v1.9.1：弹簧停稳后再核对一次（移动途中发生的布局变化会被跳过，停稳后补上）
+        foreach (var sp in new[] { _left, _top, _right, _bottom }) sp.Settled += () => FollowLayout(force: true);
+        _layer.Loaded += (_, _) =>
+        {
+            if (PresentationSource.FromVisual(_layer) is System.Windows.Interop.HwndSource src && src.RootVisual is FrameworkElement root && root is Window w)
+            {
+                w.DpiChanged -= OnDpiChanged;
+                w.DpiChanged += OnDpiChanged;
+                w.StateChanged -= OnWindowStateChanged;
+                w.StateChanged += OnWindowStateChanged;
+            }
+        };
     }
+
+    private void OnDpiChanged(object sender, DpiChangedEventArgs e) => ResyncLater();
+    private void OnWindowStateChanged(object? sender, EventArgs e) => ResyncLater();
+
+    /// <summary>窗口最大化 / 还原、DPI 变化后，等布局完成再贴一次（不动画）。</summary>
+    private void ResyncLater() =>
+        _layer.Dispatcher.BeginInvoke(() => FollowLayout(force: true), System.Windows.Threading.DispatcherPriority.Loaded);
 
     /// <summary>移动到目标元素（null 隐藏透镜）。</summary>
     public void MoveTo(FrameworkElement? target, bool animate = true)
@@ -71,25 +92,69 @@ public sealed class GlassLens
         _left.To(rect.Left); _top.To(rect.Top); _right.To(rect.Right); _bottom.To(rect.Bottom);
     }
 
+    /// <summary>
+    /// v1.9.1：目标在透镜层坐标系里的「布局位置」。
+    /// 以前用 TransformToVisual，它会把目标自己（以及祖先）的 RenderTransform 算进去：按钮按下时的弹簧缩放、悬停上移 2px、
+    /// 页面切换的缩放过渡都会让透镜偏几像素，而且这些变换结束时不触发布局，透镜就一直歪着。
+    /// 现在只累加布局偏移（VisualTreeHelper.GetOffset，不含 RenderTransform），再按设备像素取整，125% / 150% 缩放下边缘不发虚。
+    /// </summary>
     private bool TryGetRect(FrameworkElement target, out Rect rect)
     {
         rect = Rect.Empty;
         try
         {
-            if (target.ActualWidth <= 0 || !_layer.IsVisible) return false;
-            var p = target.TransformToVisual(_layer).Transform(new Point(0, 0));
-            rect = new Rect(p.X + Inset.Left, p.Y + Inset.Top,
-                Math.Max(0, target.ActualWidth - Inset.Left - Inset.Right), Math.Max(0, target.ActualHeight - Inset.Top - Inset.Bottom));
+            if (target.ActualWidth <= 0 || !_layer.IsVisible || !target.IsVisible) return false;
+            if (!TryLayoutOffset(target, _layer, out var p)) return false;
+            var dpi = VisualTreeHelper.GetDpi(_layer);
+            double SnapX(double v) => Math.Round(v * dpi.DpiScaleX) / dpi.DpiScaleX;
+            double SnapY(double v) => Math.Round(v * dpi.DpiScaleY) / dpi.DpiScaleY;
+            var l = SnapX(p.X + Inset.Left);
+            var t = SnapY(p.Y + Inset.Top);
+            var r = SnapX(p.X + target.ActualWidth - Inset.Right);
+            var b = SnapY(p.Y + target.ActualHeight - Inset.Bottom);
+            rect = new Rect(l, t, Math.Max(0, r - l), Math.Max(0, b - t));
             return true;
         }
         catch { return false; }
     }
 
+    /// <summary>target 相对 layer 的布局偏移（经过两者的最近公共祖先，忽略所有 RenderTransform）。</summary>
+    internal static bool TryLayoutOffset(Visual target, Visual layer, out Point offset)
+    {
+        offset = default;
+        var chain = new Dictionary<DependencyObject, Vector>();
+        var acc = new Vector();
+        DependencyObject? d = target;
+        while (d is Visual v)
+        {
+            chain[d] = acc;
+            acc += VisualTreeHelper.GetOffset(v);
+            d = VisualTreeHelper.GetParent(d);
+        }
+        var lacc = new Vector();
+        d = layer;
+        while (d is Visual v)
+        {
+            if (chain.TryGetValue(d, out var tacc))
+            {
+                var diff = tacc - lacc;
+                offset = new Point(diff.X, diff.Y);
+                return true;
+            }
+            lacc += VisualTreeHelper.GetOffset(v);
+            d = VisualTreeHelper.GetParent(d);
+        }
+        return false;
+    }
+
     /// <summary>布局变化（窗口缩放、导航栏宽度变化）时，静止的透镜直接贴到目标的新位置。</summary>
-    private void FollowLayout()
+    private void FollowLayout(bool force = false)
     {
         if (_target == null || !_placed || _left.IsMoving || _right.IsMoving || _top.IsMoving || _bottom.IsMoving) return;
-        if (!TryGetRect(_target, out var rect) || rect == _lastTargetRect) return;
+        if (!TryGetRect(_target, out var rect)) return;
+        if (rect == _lastTargetRect && !force) return;
+        if (rect == _lastTargetRect && Math.Abs(_left.Value - rect.Left) < 0.01 && Math.Abs(_top.Value - rect.Top) < 0.01 &&
+            Math.Abs(_right.Value - rect.Right) < 0.01 && Math.Abs(_bottom.Value - rect.Bottom) < 0.01) return;
         _lastTargetRect = rect;
         _left.Snap(rect.Left); _top.Snap(rect.Top); _right.Snap(rect.Right); _bottom.Snap(rect.Bottom);
     }

@@ -165,6 +165,7 @@ public sealed class TaskbarEffectPage : ToolPage
             _ = vm.LoadAsync();
         }
         Add(Caption("「透明效果」是 Windows 自带的开关；关闭后亚克力和毛玻璃会变成不透明。全透明、半透明纯色不受影响。"));
+        BuildRegistrySection();
 
         _statusTimer.Tick += (_, _) => UpdateState();
         Loaded += (_, _) => { UpdateState(); _statusTimer.Start(); };
@@ -194,7 +195,8 @@ public sealed class TaskbarEffectPage : ToolPage
         var bar = new Border { Height = 10, VerticalAlignment = VerticalAlignment.Bottom, Background = SampleBrush(m, 0x40000000) };
         swatch.Child = bar;
         var title = Text(TaskbarService.ModeText(m), Fs.Body, true, wrap: false);
-        var desc = Caption(Descs[m], false);
+        var available = TaskbarCompat.IsAvailable(m, out var reason);
+        var desc = Caption(reason.Length > 0 ? reason : Descs[m], false);
         var mid = Stack(title, desc);
         mid.Margin = new Thickness(Sp.S3, 0, 0, 0);
         mid.VerticalAlignment = VerticalAlignment.Center;
@@ -206,6 +208,15 @@ public sealed class TaskbarEffectPage : ToolPage
         g.Children.Add(mid);
         var card = Card(g, new Thickness(Sp.S1), new Thickness(Sp.S3, Sp.S3, Sp.S3, Sp.S3));
         card.Tag = m;
+        if (!available)
+        {
+            // v1.10.0：本机不可用的效果置灰并写明原因，不能点
+            card.Opacity = 0.5;
+            card.ToolTip = reason;
+            ToolTipService.SetShowOnDisabled(card, true);
+            _modeTiles[m] = card;
+            return card;
+        }
         Clickable(card, () => SelectMode(m), "任务栏效果：" + TaskbarService.ModeText(m));
         // 悬停离开时 HoverLift 会把边框还原成普通描边，这里再按选中状态刷新一次
         card.MouseLeave += (_, _) => RefreshVisuals();
@@ -331,6 +342,11 @@ public sealed class TaskbarEffectPage : ToolPage
 
     private void SelectMode(TaskbarMode mode)
     {
+        if (!TaskbarCompat.IsAvailable(mode, out var why))
+        {
+            Shell.Toast.Warning("任务栏效果", why);
+            return;
+        }
         var s = AppSettings.Current;
         s.TaskbarMode = mode.ToString();
         s.TaskbarColor = CurrentArgb;
@@ -445,13 +461,67 @@ public sealed class TaskbarEffectPage : ToolPage
         var mode = TaskbarService.DesktopMode;
         // 兼容提示：只在真的有问题时出现
         _notices.Children.Clear();
-        if (TaskbarService.IsXamlTaskbar)
-            _notices.Children.Add(Info("这台电脑上可能无效", $"Windows 11 22H2 及以后（当前内部版本 {SystemActions.OsBuild}）的任务栏由新界面框架绘制，本程序不注入资源管理器，所以效果可能完全看不到或只在部分区域生效。", InfoBarSeverity.Warning));
-        else if (SystemActions.OsBuild >= 22000)
-            _notices.Children.Add(Info("Windows 11 提示", "Windows 11 21H2 上效果可能不完整（未在真机验证）。", InfoBarSeverity.Informational));
+        // v1.10.0：如实显示检测到的系统版本与所用方式
+        _notices.Children.Add(Info("检测到 " + TaskbarCompat.VersionText, TaskbarCompat.MethodText,
+            TaskbarCompat.IsXamlTaskbar ? InfoBarSeverity.Warning : InfoBarSeverity.Informational));
         if (TaskbarService.SystemTransparencyEnabled == false && mode is TaskbarMode.Acrylic or TaskbarMode.Blur)
             _notices.Children.Add(Info("系统「透明效果」已关闭", "亚克力和毛玻璃需要打开它才会生效，可在本页最下方打开；或者改用「半透明纯色」。", InfoBarSeverity.Warning));
         foreach (FrameworkElement n in _notices.Children) n.Margin = new Thickness(0, Sp.S2, 0, 0);
+    }
+
+    // ───────────── 注册表增强（只对 Windows 10 有效） ─────────────
+
+    private void BuildRegistrySection()
+    {
+        Add(Section("系统任务栏透明度（注册表）"));
+        if (!TaskbarCompat.RegistryTweaksSupported)
+        {
+            Add(Caption(TaskbarCompat.IsWin11
+                ? "Windows 11 上 TaskbarAcrylicOpacity、UseOLEDTaskbarTransparency 等注册表值都没有可见效果（独立测试在 Windows 11 24H2 上逐一验证过），所以这里不提供。想要更通透，只能打开上面的系统「透明效果」。"
+                : "需要 Windows 10 1803 及以上。"));
+            return;
+        }
+        var opacity = new ComboBox { MinWidth = 200 };
+        foreach (var (v, t) in new (int?, string)[] { (null, "系统默认"), (0, "0 · 全透明"), (2, "2 · 很透"), (5, "5 · 半透明"), (8, "8 · 较实"), (10, "10 · 不透明") })
+            opacity.Items.Add(new ComboBoxItem { Content = t, Tag = v });
+        var cur = TaskbarCompat.AcrylicOpacity;
+        opacity.SelectedItem = opacity.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (int?)i.Tag == cur) ?? opacity.Items[0];
+        opacity.SelectionChanged += async (_, _) =>
+        {
+            if (opacity.SelectedItem is not ComboBoxItem it) return;
+            try
+            {
+                TaskbarCompat.SetRegistry(TaskbarCompat.AdvancedHkcu, TaskbarCompat.OpacityName, (int?)it.Tag, "系统任务栏透明度（TaskbarAcrylicOpacity）", (string)it.Content);
+                await AskRestartExplorerAsync();
+            }
+            catch (Exception e) { Shell.ShowError("系统任务栏透明度", e); }
+        };
+        Add(SettingRow(Glyphs.Taskbar, "系统亚克力任务栏的透明度",
+            "调节 Windows 10 自己画的亚克力任务栏（TaskbarAcrylicOpacity，0 全透明 – 10 不透明）。只在上面选「系统默认」、并且系统「透明效果」打开时看得到；需要重启资源管理器。可在操作历史中撤销。", opacity));
+
+        var oled = new Wpf.Ui.Controls.ToggleSwitch { IsChecked = TaskbarCompat.OledTransparency, IsEnabled = SystemActions.IsAdmin() };
+        oled.Click += async (_, _) =>
+        {
+            try
+            {
+                var on = oled.IsChecked == true;
+                TaskbarCompat.SetRegistry(TaskbarCompat.AdvancedHklm, TaskbarCompat.OledName, on ? 1 : null, "任务栏增强透明（UseOLEDTaskbarTransparency）", on ? "开启" : "系统默认");
+                await AskRestartExplorerAsync();
+            }
+            catch (Exception e) { oled.IsChecked = TaskbarCompat.OledTransparency; Shell.ShowError("任务栏增强透明", e); }
+        };
+        Add(SettingRow(Glyphs.Taskbar, "增强透明（所有用户）",
+            "UseOLEDTaskbarTransparency：让系统任务栏比默认更透一些（效果较轻微）。写在本机范围，需要管理员权限；需要重启资源管理器。可在操作历史中撤销。" + (SystemActions.IsAdmin() ? "" : "（当前未以管理员身份运行，不可修改）"), oled));
+    }
+
+    private static async Task AskRestartExplorerAsync()
+    {
+        if (await Shell.Dialogs.ConfirmAsync("重启资源管理器", "这项设置要重启资源管理器才会生效。\n\n重启时桌面图标和任务栏会消失几秒再出现，已经打开的程序和窗口不受影响。现在重启吗？", "现在重启", "稍后"))
+        {
+            try { await SystemActions.RestartExplorerAsync(); Shell.Toast.Success("资源管理器", "已重启，设置已生效。"); }
+            catch (Exception e) { Shell.ShowError("重启资源管理器", e); }
+        }
+        else Shell.Toast.Info("任务栏", "已保存，下次重启资源管理器或注销后生效。");
     }
 
     private async Task ToggleAutostartAsync()
